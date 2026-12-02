@@ -172,6 +172,9 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   - **total em aberto**.
   - A **chave Pix** é opcional e fica guardada neste aparelho (preferências) para as próximas
     cobranças.
+  - **PDF da cobrança** (`js/ui/charge-pdf.js`, botão “Gerar PDF para enviar”): uma folha com quem cobra, quem deve, o que
+    foi escolhido (do mês ou total), um item por pendência (só as que têm valor a cobrar) e a chave Pix, se marcada. Abre na
+    janela de PDF do app (abrir, baixar ou compartilhar). Não leva o link do Grana Leve; o texto livre da mensagem também não entra.
 - **Compartilhar** (`js/ui/share-charge.js`): gera um link (`#/cobranca/<dados>`) ou um arquivo
   `.json` com quem cobra, o valor, o que já foi pago, as parcelas, o vencimento e a chave Pix.
   - Os dados vão depois do `#`, então não passam pelo servidor.

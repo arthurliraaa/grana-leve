@@ -26,6 +26,7 @@ import {saveTransactions} from './tx-edit.js';
 import {chargeLink, importChargeFile, sharePayloadFor, shareReceivable} from './share-charge.js';
 import {notifyDebtPayment, notifyDebtUndo, notifyReceipt, pendingPaidEvents, saveSharedRow, sharedRowOf} from './shared-sync.js';
 import {accountSelectHtml, fold, installStepperHtml} from './tx-list.js';
+import {showChargePdf} from './charge-pdf.js';
 
 /* ---------- Dívidas ---------- */
 // Nomes já usados em Compromissos (quem te deve e a quem você deve), para sugerir ao digitar.
@@ -758,7 +759,7 @@ export async function chargeReceivable(id, all){
     if (!linkPayload) linkPayload = await sharePayloadFor(r, o.pix ? o.pixKey : '');
     return chargeLink(Object.assign({}, linkPayload, {pix: o.pix ? o.pixKey : undefined}));
   }
-  await openModal({
+  var chosen = await openModal({
     title: 'Cobrar ' + r.person,
     body: '<fieldset class="option-cards charge-what"><legend>O que cobrar</legend>' +
         '<label class="option-card"><input type="radio" name="what" value="month"' + (o.what === 'month' ? ' checked' : '') + (month > 0 ? '' : ' disabled') + '>' +
@@ -773,9 +774,10 @@ export async function chargeReceivable(id, all){
       (list.length === 1 ? '<label class="check"><input type="checkbox" name="link" id="chargeLinkOn"> Incluir link para ' + escapeHtml(r.person.split(' ')[0]) + ' adicionar no Grana Leve dela</label>' : '') +
       '<div class="field"><label for="chargeMsg">Mensagem (pode editar)</label><textarea id="chargeMsg" name="msg" rows="' + (list.length > 1 ? 9 : 6) + '" maxlength="2000"></textarea></div>' +
       '<div class="field"><label for="chargePhone">WhatsApp da pessoa (opcional)</label><input id="chargePhone" name="phone" type="tel" maxlength="20" value="' + escapeHtml(r.phone||'') + '" placeholder="(11) 98888-7777"></div>' +
-      '<div class="pdf-actions"><button type="button" class="btn btn-ghost btn-sm" data-charge="copy">Copiar mensagem</button></div>',
+      '<div class="pdf-actions"><button type="button" class="btn btn-ghost btn-sm" data-charge="copy">Copiar mensagem</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-charge="pdf" title="Uma folha com o que está sendo cobrado, os valores e a chave Pix, para mandar à pessoa">' + icon('list') + 'Gerar PDF para enviar</button></div>',
     submitLabel: 'Abrir no WhatsApp', cancelLabel: 'Fechar',
-    onOpen: function(root){
+    onOpen: function(root, close){
       async function sync(){
         o.what = (qs('input[name=what]:checked', root) || {}).value || 'total';
         o.pix = qs('#chargePixOn', root).checked;
@@ -789,6 +791,17 @@ export async function chargeReceivable(id, all){
       root.addEventListener('change', function(e){ if (e.target.id !== 'chargeMsg' && e.target.id !== 'chargePhone') sync(); });
       qs('#chargePix', root).addEventListener('input', sync);
       sync();
+      // PDF: fecha esta janela e abre a do PDF (as janelas não ficam uma sobre a outra). A chave Pix é conferida e lembrada como no WhatsApp.
+      qs('[data-charge="pdf"]', root).addEventListener('click', function(){
+        var err = qs('[data-modal-error]', root), pixOn = qs('#chargePixOn', root).checked, pixKey = qs('#chargePix', root).value.trim();
+        err.textContent = '';
+        if (pixOn && !pixKey){ err.textContent = 'Digite a chave Pix ou desmarque “Incluir minha chave Pix”.'; return; }
+        if (pixOn && pixKeyProblem(pixKey)){ err.textContent = pixKeyProblem(pixKey); return; }
+        o.what = (qs('input[name=what]:checked', root) || {}).value || 'total'; o.pix = pixOn; o.pixKey = pixKey;
+        setPref('pixKey', pixKey || getPrefs().pixKey || '');
+        setPref('pixInCharge', pixOn);
+        close({pdf: true});
+      });
       qs('[data-charge="copy"]', root).addEventListener('click', function(){
         var text = qs('#chargeMsg', root).value;
         if (navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ toast('Mensagem copiada.'); }, function(){ toast('Não foi possível copiar.'); });
@@ -811,6 +824,16 @@ export async function chargeReceivable(id, all){
       return true;
     }
   });
+  if (chosen && chosen.pdf) await showChargePdf(chargePdfData(r, list, o));
+}
+// O que vai no PDF da cobrança: só o que está sendo cobrado agora (do mês ou o total em aberto), item por item.
+export function chargePdfData(r, list, o){
+  var key = monthBounds(0).key, whole = o.what === 'total';
+  var rows = list.map(function(x){
+    return {title: x.description || labelOf(RECV_KINDS, x.kind), detail: chargeLine(x, o.what, key), amount: whole ? recvRemaining(x) : monthCharge(x, key).amount};
+  }).filter(function(row){ return row.amount > 0; });
+  return {from: State.session ? State.session.name : '', person: r.person, scope: whole ? 'Total em aberto' : 'Deste mês (' + monthLabelOf(key) + ')',
+    sum: sumMoney(rows, function(row){ return row.amount; }), openTotal: sumMoney(list, recvRemaining), rows: rows, pix: o.pix ? o.pixKey : ''};
 }
 // "Compartilhar" no cartão de "Me devem": link/arquivo para a pessoa aceitar no Grana Leve dela.
 export function shareRecv(id){

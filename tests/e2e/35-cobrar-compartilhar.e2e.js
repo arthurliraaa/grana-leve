@@ -41,6 +41,31 @@ L.run(async ({page}) => {
   await page.$eval('#chargePix', el => { el.value = ''; el.dispatchEvent(new Event('input', {bubbles: true})); });
   await L.submitModal(page);
   L.ok(/Digite a chave Pix/.test(await L.modalError(page)), 'marcado sem chave: pede a chave');
+
+  L.section('Cobrança em PDF');
+  await page.$eval('[data-charge="pdf"]', el => el.click()); await L.sleep(150);
+  L.ok(/Digite a chave Pix/.test(await L.modalError(page)) && /Cobrar Gessi/.test(await L.modalTitle(page)), 'PDF com o Pix marcado e sem chave: pede a chave e a janela continua aberta');
+  await page.type('#chargePix', 'arthur@pix.com'); await L.sleep(100);
+  await page.$eval('input[name=what][value=total]', el => el.click()); await L.sleep(100);
+  await page.evaluate(() => {
+    const B = window.Blob;
+    window.Blob = function(parts, o){ if (o && o.type === 'application/pdf') window.__pdfText = parts.map(p => typeof p === 'string' ? p : new TextDecoder('latin1').decode(p)).join(''); return new B(parts, o); };
+    window.Blob.prototype = B.prototype;
+  });
+  await page.$eval('[data-charge="pdf"]', el => el.click());
+  const libOk = await page.waitForFunction(() => window.jspdf && window.jspdf.jsPDF, {timeout: 15000}).then(() => true).catch(() => false);
+  if (!libOk) console.log('Pulado: sem internet para baixar o jsPDF do CDN.');
+  else {
+    await L.sleep(900);
+    L.ok(/Cobrança · Gessi Lira/.test(await L.modalTitle(page)) && /Seu PDF está pronto/.test(await L.text(page, '#modalRoot')), 'abre o PDF da cobrança, pronto para abrir, baixar ou compartilhar');
+    // O app não pode ler o próprio blob (política de segurança): o teste guarda os bytes do PDF quando o Blob é criado.
+    const pdf = await page.evaluate(() => window.__pdfText || '');
+    L.ok(/Valor a pagar/.test(pdf) && /1\.200,00/.test(pdf) && /Gessi Lira/.test(pdf) && /Arthur Teste/.test(pdf), 'o PDF traz quem deve, quem cobra e o total em aberto');
+    L.ok(/arthur@pix\.com/.test(pdf) && /Como pagar/.test(pdf), 'e a chave Pix');
+    L.ok(/TV/.test(pdf) && /faltam 12 de 12 parcelas/.test(pdf), 'e o item cobrado, com as parcelas que faltam');
+  }
+  await page.$eval('[data-recv-charge="r1"]', el => el.click()); await L.sleep(200);
+  L.ok(await page.$eval('#chargePix', el => el.value) === 'arthur@pix.com', 'a chave Pix fica lembrada também ao gerar o PDF');
   await L.closeModal(page);
 
   L.section('Compartilhar');

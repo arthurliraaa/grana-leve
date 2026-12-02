@@ -37,6 +37,12 @@ export function pdfWriter(title, subtitle){
     w.y += 22;
   };
   w.text = function(t){ ensure(20); doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(90,90,85); doc.text(t, marginX, w.y); w.y += 20; };
+  // Texto menor que quebra em várias linhas (a largura toda da página).
+  w.note = function(t){
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(110,108,100);
+    doc.splitTextToSize(String(t), pageW - 2 * marginX).forEach(function(l){ ensure(14); doc.text(l, marginX, w.y); w.y += 13; });
+    w.y += 6;
+  };
   w.space = function(n){ w.y += n; };
   w.footer = function(){
     var pages = doc.getNumberOfPages();

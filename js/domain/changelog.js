@@ -5,6 +5,9 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-05', title: 'Cobrança em PDF', items: [
+    {title: 'Mande a cobrança como PDF', go: 'compromissos', text: 'Em Compromissos, ao cobrar, toque em “Gerar PDF para enviar”: sai uma folha com quem deve, o que está sendo cobrado, os valores e a chave Pix, pronta para mandar.'}
+  ]},
   {id: '2026-12-04', title: 'Sobreaviso do seu jeito', items: [
     {title: 'Escolha como cada hora é paga', go: 'lancamentos', text: 'Na calculadora do salário, o sobreaviso paga 1/3 da hora normal por padrão. Agora você pode escolher 2/3, outra porcentagem ou um valor fixo por hora.'}
   ]},

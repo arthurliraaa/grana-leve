@@ -58,7 +58,7 @@ de pagar as faturas.
 - **Metas**: com ou sem valor alvo e com ou sem prazo, onde o dinheiro está (poupança, CDB, LCI/LCA,
   Tesouro…), taxa atualizada pelo Banco Central (CDI, Selic e IPCA) e previsões em juros compostos.
   Retirar dinheiro diz se foi para o objetivo ou para outra coisa (com aviso e conselho até repor).
-- **Compromissos**: o que você deve e o que te devem, com cobrança por mensagem pronta, Pix e
+- **Compromissos**: o que você deve e o que te devem, com cobrança por mensagem pronta (ou em PDF), Pix e
   cobrança compartilhada entre duas contas.
 
 **Total × realmente meu.** Quando uma compra é paga para outra pessoa, ou dividida, o dinheiro sai
