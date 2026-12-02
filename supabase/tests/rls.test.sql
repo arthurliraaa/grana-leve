@@ -319,3 +319,36 @@ select t.section('Avisos push: conta excluída');
 select t.ok((select count(*) from public.push_subscriptions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 10, 'antes de excluir: 10 aparelhos da Ana');
 delete from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select t.ok((select count(*) from public.push_subscriptions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0 and (select count(*) from public.push_reminders where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0, 'ao excluir a conta, aparelhos e lembretes somem junto');
+
+select t.section('Lembrete de primeiros passos (e-mail, uma vez por pessoa)');
+insert into auth.users (id, email, raw_user_meta_data, created_at, email_confirmed_at) values
+  ('dddddddd-0000-0000-0000-000000000001', 'n1@teste.com', '{"name":"Nina Souza"}', now() - interval '5 days', now() - interval '5 days'),
+  ('dddddddd-0000-0000-0000-000000000002', 'n2@teste.com', '{"name":"Otávio"}', now() - interval '1 day', now() - interval '1 day'),
+  ('dddddddd-0000-0000-0000-000000000003', 'n3@teste.com', '{"name":"Paula"}', now() - interval '5 days', now() - interval '5 days'),
+  ('dddddddd-0000-0000-0000-000000000004', 'n4@teste.com', '{"name":"Rui"}', now() - interval '6 days', null),
+  ('dddddddd-0000-0000-0000-000000000005', 'n5@teste.com', '{"name":"Sara"}', now() - interval '5 days', now() - interval '5 days'),
+  ('dddddddd-0000-0000-0000-000000000006', 'n6@teste.com', '{"name":"Téo"}', now() - interval '5 days', now() - interval '5 days'),
+  ('dddddddd-0000-0000-0000-000000000007', 'n7@teste.com', '{"name":"Uma"}', now() - interval '8 days', now() - interval '8 days');
+insert into public.user_data (user_id, collection, id, doc) values
+  ('dddddddd-0000-0000-0000-000000000003', 'transactions', 't1', '{"amount":1000}'),
+  ('dddddddd-0000-0000-0000-000000000007', 'settings', 'prefs', '{"values":{}}');
+update public.profiles set no_emails = true where id = 'dddddddd-0000-0000-0000-000000000005';
+update public.profiles set blocked = true where id = 'dddddddd-0000-0000-0000-000000000006';
+select t.ok((select count(*) from public.onboarding_nudge_candidates()) = 3, 'recebem o lembrete: quem não começou (Nina e Uma) e quem não confirmou o e-mail (Rui)');
+select t.ok((select array_agg(email order by email) from public.onboarding_nudge_candidates()) = array['n1@teste.com', 'n4@teste.com', 'n7@teste.com'], 'a lista é a esperada');
+select t.ok((select kind from public.onboarding_nudge_candidates() where email = 'n4@teste.com') = 'confirmar' and (select kind from public.onboarding_nudge_candidates() where email = 'n1@teste.com') = 'comecar', 'quem não confirmou recebe o lembrete de confirmar; os demais, o de começar');
+select t.ok(not exists (select 1 from public.onboarding_nudge_candidates() where email in ('n2@teste.com', 'n3@teste.com', 'n5@teste.com', 'n6@teste.com')), 'não recebem: conta de 1 dia, quem já usa (tem dado), quem pediu para não receber e conta bloqueada');
+select t.ok((select count(*) from public.onboarding_nudge_candidates(10)) = 0, 'com 10 dias de espera ninguém se encaixa ainda');
+select t.ok(public.send_onboarding_nudges() = 0 and (select count(*) from public.profiles where nudge_sent_at is not null) = 0, 'sem e-mail configurado (pg_net / chave do Brevo) ninguém é marcado como avisado');
+-- Daqui em diante simula o envio dando certo (no projeto real quem envia é a função user_email, pelo Brevo).
+create or replace function public.user_email(p_to text, p_subject text, p_text text) returns boolean language sql as $$ select true $$;
+select t.ok(public.send_onboarding_nudges(1) = 1, 'o limite de envios por chamada vale');
+select t.ok(public.send_onboarding_nudges() = 2, 'o resto é enviado na chamada seguinte');
+select t.ok((select count(*) from public.profiles where nudge_sent_at is not null) = 3 and (select nudge_kind from public.profiles where id = 'dddddddd-0000-0000-0000-000000000004') = 'confirmar', 'quem recebeu fica marcado, com o tipo do lembrete');
+select t.ok(public.send_onboarding_nudges() = 0 and (select count(*) from public.onboarding_nudge_candidates()) = 0, 'ninguém recebe duas vezes');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+set role authenticated;
+select t.ok(t.fails($$select public.send_onboarding_nudges()$$), 'quem está logado não consegue disparar os lembretes');
+select t.ok(t.fails($$select * from public.onboarding_nudge_candidates()$$), 'nem ver a lista de quem receberia');
+select t.ok(t.fails($$update public.profiles set nudge_sent_at = null, no_emails = false$$), 'a pessoa não mexe nas marcas do lembrete pelo app');
+reset role;

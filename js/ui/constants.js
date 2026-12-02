@@ -102,7 +102,7 @@ export var INFO_PAGES = {
 export var ONLINE_PAGES = {
   'privacidade': {title: 'Política de privacidade', body:
     '<div class="term">' +
-    '<p class="term-meta">Atualizada em 10/10/2026</p>' +
+    '<p class="term-meta">Atualizada em 02/12/2026</p>' +
     '<p>O Grana Leve guarda sua conta e seus dados num servidor no Brasil, para você usar o app em qualquer aparelho. Esta página explica o que guardamos, quem vê e como você controla seus dados.</p>' +
     '<h4>Quem é responsável</h4>' +
     '<p>O Grana Leve é um projeto de extensão do curso de Engenharia de Software, mantido por Arthur Lira, que é o controlador dos dados e o encarregado (LGPD, art. 41). ' +
@@ -119,7 +119,7 @@ export var ONLINE_PAGES = {
     '<h4>Onde os dados ficam</h4>' +
     '<ul><li><strong>Banco de dados e login:</strong> Supabase, na região São Paulo (Brasil).</li>' +
       '<li><strong>Site:</strong> Vercel, que hospeda as páginas e registra dados técnicos de acesso (como o endereço IP) por segurança.</li>' +
-      '<li><strong>E-mails da conta</strong> (confirmação, nova senha e avisos de segurança): enviados pelo Brevo, que recebe só o seu e-mail e o conteúdo da mensagem.</li>' +
+      '<li><strong>E-mails da conta</strong> (confirmação, nova senha e avisos de segurança): enviados pelo Brevo, que recebe só o seu e-mail e o conteúdo da mensagem. Se você criar a conta e não começar a usar o app, enviamos <em>um único</em> e-mail de primeiros passos (ou de confirmação do e-mail); não é propaganda e, para não receber, basta responder pedindo.</li>' +
       '<li><strong>Arquivos públicos:</strong> o gerador de PDF e o leitor de PDF (cdnjs/Cloudflare) são baixados desse serviço, o primeiro quando você gera um PDF e o segundo quando escolhe um PDF para importar, e ele vê o endereço IP de quem pede. As fontes das letras ficam no próprio site. Se você ligar os avisos no celular, o endereço de avisos do seu aparelho (fornecido pelo navegador: Google, Apple ou Mozilla, conforme o aparelho) e os próximos lembretes, sem valores em reais, ficam guardados na sua conta e são enviados por esses serviços.</li>' +
       (TURNSTILE_SITE_KEY ? '<li><strong>Proteção contra robôs:</strong> o cadastro e o “Esqueci minha senha” usam o Cloudflare Turnstile, que analisa dados técnicos do navegador.</li>' : '') +
       '</ul><p>Alguns desses serviços podem processar dados fora do Brasil, com as garantias previstas na LGPD (art. 33).</p>' +

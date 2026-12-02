@@ -193,6 +193,13 @@ textos sem valores; `safeAppUrl` só aceita `./#/rota`). `js/ui/push.js`: `enabl
 `pushRemoveSubscription(endpoint)`, `pushSyncReminders(lista)`. Banco: `push_subscriptions` (gravação só por `save_push_subscription`) e
 `push_reminders` (RLS própria, no máximo 200 pendentes, até 45 dias). Envio: `supabase/functions/send-push`. Tudo em `docs/avisos-push.md`.
 
+## Lembrete de primeiros passos (e-mail)
+Só no banco (`supabase/migrations/20261202000000_lembrete_primeiros_passos.sql`), sem tela. `profiles` ganha `nudge_sent_at`, `nudge_kind`
+(`comecar` | `confirmar`) e `no_emails`. `onboarding_nudge_candidates(p_days = 3)` lista quem receberia (conta com `p_days` dias ou mais, não
+bloqueada, sem `no_emails`, ainda sem lembrete, e: e-mail nunca confirmado, ou confirmado e sem nenhum dado em `user_data` além de `settings`).
+`send_onboarding_nudges(p_limit = 100, p_days = 3)` envia por `user_email` (Brevo), marca só quem teve o pedido aceito e devolve quantos saíram
+(no máximo 250 por chamada). Nenhuma das duas é chamável por `anon`/`authenticated`. Nada é agendado pela migração. Tudo em `docs/lembrete-primeiros-passos.md`.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

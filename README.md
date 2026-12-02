@@ -37,6 +37,7 @@ de pagar as faturas.
   no Início e na página inicial.
 - **Avisos no celular** (opcional, com conta online): aviso quando o salário deveria cair e um dia antes de vencer fatura ou conta
   fixa, sem valores. Precisa ligar o envio no Supabase uma vez: [`docs/avisos-push.md`](docs/avisos-push.md).
+- **Lembrete de primeiros passos** (e-mail, uma vez por pessoa): quem criou a conta e não começou a usar (ou não confirmou o e-mail) recebe um único lembrete. Nada sai sozinho: a lista é conferida e o envio é ligado por quem administra o projeto: [`docs/lembrete-primeiros-passos.md`](docs/lembrete-primeiros-passos.md).
 - **Importar extrato**: lê um OFX (conta ou cartão), um CSV ou, de forma aproximada, um PDF de fatura ou extrato, tudo neste aparelho (o OFX ou o CSV gerado no banco é o mais preciso), mostra os lançamentos com
   categoria sugerida e marca o que já existe, e grava na conta ou no cartão escolhido. Dá para desfazer a importação.
 - **Meu salário**: o líquido calculado vira uma previsão que se repete todo mês (uma por emprego), no dia escolhido (por exemplo, o 5º dia
