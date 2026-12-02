@@ -7,7 +7,7 @@
  */
 import {fmtMoney, money} from '../domain/money.js';
 import {migrateJobs, activeJob, addJob, removeJob, setActive, renameJob, setProfile, ensureJob, jobById, summarizeJobs, MAX_JOBS} from '../domain/jobs.js';
-import {netSalary, thirteenth, vacation, discountAmount, workdaysInMonth, REGIMES, TABLES, DISCOUNT_TYPES, BONUS_TYPES} from '../domain/salary.js';
+import {netSalary, thirteenth, vacation, discountAmount, workdaysInMonth, ON_CALL_MODES, REGIMES, TABLES, DISCOUNT_TYPES, BONUS_TYPES} from '../domain/salary.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {markSynced} from './synced-prefs.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast, autoFocus} from './dom.js';
@@ -110,7 +110,10 @@ function bodyHtml(config){
     '<details class="sc-sec" data-sec="ot" data-for="clt,servidor"><summary>Horas extras, sobreaviso e repouso <span class="opt" data-sum="ot"></span></summary><div class="sc-sec-body"><p class="field-hint">Variam todo mês: entram só no líquido do mês, não no fixo.</p>' +
       '<div class="sc-grid"><div class="field"><label for="scH50">Horas a 50% (dias úteis)</label><input id="scH50" name="h50" type="number" min="0" max="120" step="0.5" placeholder="0"></div>' +
       '<div class="field"><label for="scH100">Horas a 100% (domingos e feriados)</label><input id="scH100" name="h100" type="number" min="0" max="120" step="0.5" placeholder="0"></div>' +
-      '<div class="field"><label for="scSa">Horas de sobreaviso (1/3 da hora normal)</label><input id="scSa" name="sa" type="number" min="0" max="400" step="1" placeholder="0"></div>' +
+      '<div class="field"><label for="scSa">Horas de sobreaviso</label><input id="scSa" name="sa" type="number" min="0" max="800" step="1" placeholder="0"></div>' +
+      '<div class="field"><label for="scSaMode">Quanto paga cada hora de sobreaviso</label><select id="scSaMode" name="samode">' + optionsHtml(ON_CALL_MODES, p.onCallMode || 'third') + '</select></div>' +
+      '<div class="field" data-sa="pct"><label for="scSaPct">Porcentagem da hora normal (%)</label><input id="scSaPct" name="sapct" type="number" min="0" max="1000" step="1" placeholder="Ex.: 50" value="' + (p.onCallMode === 'pct' && p.onCallValue ? p.onCallValue : '') + '"></div>' +
+      '<div class="field" data-sa="value"><label for="scSaVal">Valor por hora de sobreaviso</label><span class="money-input"><span>R$</span><input id="scSaVal" name="saval" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
       '<div class="field"><label for="scWork">Dias de trabalho no mês</label><input id="scWork" name="work" type="number" min="1" max="31" step="1" placeholder="25"></div>' +
       '<div class="field"><label for="scRest">Domingos e feriados (repouso)</label><input id="scRest" name="rest" type="number" min="0" max="12" step="1" placeholder="5"></div></div>' +
       '<label class="check"><input type="checkbox" name="dsr" checked> Incluir o repouso semanal remunerado (DSR) sobre as horas extras</label></div></details>' +
@@ -174,7 +177,7 @@ function readOpts(form){
   var v = function(n){ return form.elements[n] ? form.elements[n].value : ''; };
   return {regime: v('regime') || 'clt', gross: v('gross'), weeklyHours: Number(v('week')) || 44, dependents: Number(v('dep')) || 0,
     rpps: v('rpps') === '' ? 14 : Number(v('rpps')), meiKind: v('mei'), inssKind: v('inss'), simplesRate: v('simples') === '' ? 6 : Number(v('simples')), otherPct: Number(v('otherpct')) || 0,
-    discounts: readRows(form, 'disc'), bonuses: readRows(form, 'bonus'), h50: Number(v('h50')) || 0, h100: Number(v('h100')) || 0, sobreaviso: Number(v('sa')) || 0, varAvg: Number(v('va')) || 0, thirdValue: Number(v('tv')) || 0, thirdMonths: v('tm') === '' ? undefined : Number(v('tm')), vacDays: v('vd') === '' ? undefined : Number(v('vd')), vacSell: !!(form.elements.vs && form.elements.vs.checked), workDays: Number(v('work')) || 0, restDays: v('rest') === '' ? undefined : Number(v('rest')),
+    discounts: readRows(form, 'disc'), bonuses: readRows(form, 'bonus'), h50: Number(v('h50')) || 0, h100: Number(v('h100')) || 0, sobreaviso: Number(v('sa')) || 0, onCallMode: v('samode') || 'third', onCallValue: v('samode') === 'pct' ? Number(v('sapct')) || 0 : v('samode') === 'value' ? money(v('saval')) : 0, varAvg: Number(v('va')) || 0, thirdValue: Number(v('tv')) || 0, thirdMonths: v('tm') === '' ? undefined : Number(v('tm')), vacDays: v('vd') === '' ? undefined : Number(v('vd')), vacSell: !!(form.elements.vs && form.elements.vs.checked), workDays: Number(v('work')) || 0, restDays: v('rest') === '' ? undefined : Number(v('rest')),
     dsr: !!(form.elements.dsr && form.elements.dsr.checked)};
 }
 function resultHtml(r, regime){
@@ -234,7 +237,7 @@ function headlineHtml(res){
 // só fechar a calculadora. Os dias de uso do vale-transporte não ficam: mudam todo mês.
 function saveProfile(o){
   var st = jobsState();
-  saveJobs(setProfile(st, st.active, {updatedAt: Date.now(), regime: o.regime, gross: Number(o.gross) || 0, weeklyHours: o.weeklyHours, dependents: o.dependents, rpps: o.rpps, meiKind: o.meiKind, inssKind: o.inssKind, simplesRate: o.simplesRate, otherPct: o.otherPct,
+  saveJobs(setProfile(st, st.active, {updatedAt: Date.now(), regime: o.regime, gross: Number(o.gross) || 0, weeklyHours: o.weeklyHours, dependents: o.dependents, rpps: o.rpps, meiKind: o.meiKind, inssKind: o.inssKind, simplesRate: o.simplesRate, otherPct: o.otherPct, onCallMode: o.onCallMode, onCallValue: o.onCallValue,
     discounts: o.discounts.map(function(d){ var c = Object.assign({}, d); delete c.days; return c; }), bonuses: o.bonuses}));
 }
 
@@ -281,6 +284,7 @@ async function openCalculatorOnce(config){
     onOpen: function(modal, close){
       var form = qs('form', modal) || modal, saved = profile();
       if (saved.gross > 0) qs('#scGross', modal).value = saved.gross;
+      if (saved.onCallMode === 'value' && saved.onCallValue > 0) qs('#scSaVal', modal).value = String(saved.onCallValue).replace('.', ',');
       // Só o essencial aparece de início (regime e salário bruto, com o líquido logo abaixo). As partes recolhidas abrem sozinhas
       // quando já têm conteúdo guardado, e na confirmação mensal abrem as que mudam de mês para mês.
       qsa('.sc-sec', modal).forEach(function(sec){
@@ -293,6 +297,7 @@ async function openCalculatorOnce(config){
         qsa('[data-for]', modal).forEach(function(el){ el.hidden = el.getAttribute('data-for').split(',').indexOf(o.regime) < 0; });
         qs('#scGrossLbl', modal).textContent = GROSS_LABEL[o.regime];
         var gross = Number(o.gross) || 0;
+        qsa('[data-sa]', modal).forEach(function(el){ el.hidden = el.getAttribute('data-sa') !== o.onCallMode; });   // o campo certo para a forma escolhida
         qsa('.sc-disc-row', modal).forEach(function(row){ applyRow(row, gross); });
         if (config.paid) o.paid = config.paid;   // o que já foi recebido antes neste mês não soma no salário
         var res = netSalary(o);

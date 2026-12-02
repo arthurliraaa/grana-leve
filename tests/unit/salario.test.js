@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {inssEmployee, irrfMonthly, hourlyRate, overtimePay, netSalary, monthBonuses, discountAmount, workdaysInMonth, onCallPay, thirteenth, vacation, DISCOUNT_TYPES, BONUS_TYPES, TABLES} from '../../js/domain/salary.js';
+import {inssEmployee, irrfMonthly, hourlyRate, overtimePay, netSalary, monthBonuses, discountAmount, workdaysInMonth, onCallPay, onCallLabel, thirteenth, vacation, DISCOUNT_TYPES, BONUS_TYPES, TABLES} from '../../js/domain/salary.js';
 
 test('INSS do empregado: progressivo por faixa e limitado ao teto', () => {
   assert.equal(inssEmployee(1621), 121.58, '7,5% sobre o salário mínimo');
@@ -119,6 +119,24 @@ test('desconto por dias do mês: o que foi cobrado num mês vira valor por dia e
   const r = netSalary({regime: 'clt', gross: 3000, discounts: [{type: 'vt', mode: 'perday', charged: 21, refDays: 21, days: 22}]});
   assert.equal(r.net, 2751.4 - 22);
   assert.ok(r.lines.some(l => /Vale-transporte \(22 dias de uso\)/.test(l.label)));
+});
+
+test('sobreaviso com outra forma de pagar: 2/3 (prontidão), porcentagem ou valor por hora', () => {
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'third'}), 100, '1/3 continua o padrão');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {}), 100, 'sem escolha, 1/3');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'two'}), 200, '30 h × R$ 10 × 2/3');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'pct', value: 50}), 150, '50% da hora normal');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'pct', value: 0}), 0, 'porcentagem em branco não paga');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'value', value: 12.5}), 375, 'R$ 12,50 por hora, sem depender do salário');
+  assert.equal(onCallPay(2200, 44, 30, undefined, {mode: 'value', value: -5}), 0, 'valor negativo não vale');
+  assert.equal(onCallLabel({}), '');
+  assert.equal(onCallLabel({mode: 'two'}), '2/3 da hora');
+  assert.equal(onCallLabel({mode: 'pct', value: 37.5}), '37,5% da hora');
+  assert.equal(onCallLabel({mode: 'value', value: 12.5}), 'R$ 12,50 por hora');
+  const r = netSalary({regime: 'clt', gross: 3000, sobreaviso: 30, onCallMode: 'two'});
+  assert.equal(r.onCall, 272.73, '30 h × R$ 13,64 × 2/3');
+  assert.ok(r.lines.some(l => l.id === 'sobreaviso' && /Sobreaviso \(30 h · 2\/3 da hora\)/.test(l.label)));
+  assert.equal(netSalary({regime: 'clt', gross: 3000, sobreaviso: 204, onCallMode: 'two'}).onCall, 1854.55, '204 h a 2/3');
 });
 
 test('sobreaviso (1/3 da hora normal) e FGTS (8% depositado pela empresa, fora do líquido)', () => {

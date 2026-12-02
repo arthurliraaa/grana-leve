@@ -77,10 +77,28 @@ export function overtimePay(salary, weeklyHours, h50, h100, withDsr, tables, day
   return {hourly: money(hourly), pay50: pay50, pay100: pay100, dsr: dsr, total: money(pay50 + pay100 + dsr)};
 }
 
-// Sobreaviso: 1/3 da hora normal por hora à disposição da empresa. Sem reflexo no repouso nesta estimativa.
-export function onCallPay(salary, weeklyHours, hours, tables){
-  var T = tables || TABLES;
-  return money(hourlyRate(salary, weeklyHours) * T.onCall * pct(hours));
+// Sobreaviso: por padrão 1/3 da hora normal por hora à disposição da empresa (CLT, art. 244). Convenções e a prontidão pagam outra
+// fração (2/3), e há quem tenha um valor combinado. how: {mode: 'third' (padrão) | 'two' (2/3) | 'pct' (% da hora normal) | 'value'
+// (R$ por hora), value}. Sem reflexo no repouso nesta estimativa.
+export var ON_CALL_MODES = [
+  {id: 'third', label: '1/3 da hora normal (sobreaviso, o que a CLT prevê)'},
+  {id: 'two', label: '2/3 da hora normal (prontidão)'},
+  {id: 'pct', label: 'Outra porcentagem da hora normal'},
+  {id: 'value', label: 'Valor fixo por hora (R$)'}
+];
+export function onCallPay(salary, weeklyHours, hours, tables, how){
+  var T = tables || TABLES, h = pct(hours), mode = how && how.mode, v = pct(how && how.value);
+  if (mode === 'value') return money(v * h);
+  var factor = mode === 'two' ? 2 / 3 : mode === 'pct' ? Math.min(v, 1000) / 100 : T.onCall;
+  return money(hourlyRate(salary, weeklyHours) * factor * h);
+}
+// Como o sobreaviso aparece na linha do resultado (vazio no padrão de 1/3, que é o esperado).
+export function onCallLabel(how){
+  var mode = how && how.mode, v = pct(how && how.value);
+  if (mode === 'two') return '2/3 da hora';
+  if (mode === 'pct') return (Math.round(Math.min(v, 1000) * 100) / 100).toString().replace('.', ',') + '% da hora';
+  if (mode === 'value') return 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' por hora';
+  return '';
 }
 
 // Tipos de desconto do contracheque. mode: 'pct' (% do salário) ou 'fixed' (R$). varies: costuma mudar de um mês para o outro.
@@ -156,7 +174,7 @@ function separateBonuses(opts, base, withVariable){
 }
 
 // Líquido estimado. opts: {regime, gross, weeklyHours, h50, h100, dsr, workDays, restDays, dependents, discounts, rpps,
-// meiKind, inssKind, simplesRate, otherPct, bonuses, sobreaviso}. fgts: o que a empresa deposita (8%, só CLT), fora do líquido. discounts: [{type, label?, mode: 'pct'|'fixed', value, varies?}];
+// meiKind, inssKind, simplesRate, otherPct, bonuses, sobreaviso, onCallMode, onCallValue}. fgts: o que a empresa deposita (8%, só CLT), fora do líquido. discounts: [{type, label?, mode: 'pct'|'fixed', value, varies?}];
 // bonuses: [{type, label?, mode, value, varies?, taxable?, separate?, day?}] (ganhos extras: ver BONUS_TYPES). paid: [{type, label, amount}] ganhos que
 // a pessoa já recebeu antes, neste mês: saem do líquido DESTE MÊS (não do fixo), para não contar duas vezes.
 // Só o salário (e os descontos que não variam) é fixo: horas extras e descontos “que variam” entram só no líquido
@@ -192,7 +210,7 @@ function runNet(opts, tables, withVariable){
   var T = tables || TABLES, regime = opts.regime || 'clt', gross = money(Math.max(0, Number(opts.gross) || 0));
   var lines = [], ot = {pay50: 0, pay100: 0, dsr: 0, total: 0};
   var canOvertime = regime === 'clt' || regime === 'servidor';
-  var onCall = canOvertime && withVariable ? onCallPay(gross, opts.weeklyHours, opts.sobreaviso, T) : 0;
+  var onCall = canOvertime && withVariable ? onCallPay(gross, opts.weeklyHours, opts.sobreaviso, T, {mode: opts.onCallMode, value: opts.onCallValue}) : 0;
   if (canOvertime && withVariable) ot = overtimePay(gross, opts.weeklyHours, opts.h50, opts.h100, opts.dsr !== false, T, {workDays: opts.workDays, restDays: opts.restDays});
   // Ganhos extras: os que variam só entram no mês. Os tributáveis somam à base do INSS e do imposto; os demais só ao líquido.
   var bonusLines = [], taxableBonus = 0, freeBonus = 0;
@@ -208,7 +226,7 @@ function runNet(opts, tables, withVariable){
   lines.push({id: 'gross', label: 'Salário bruto', amount: gross, kind: 'base'});
   if (ot.pay50) lines.push({id: 'ot50', label: 'Horas extras 50% (' + Number(opts.h50) + ' h)', amount: ot.pay50, kind: 'plus'});
   if (ot.pay100) lines.push({id: 'ot100', label: 'Horas extras 100% (' + Number(opts.h100) + ' h)', amount: ot.pay100, kind: 'plus'});
-  if (onCall) lines.push({id: 'sobreaviso', label: 'Sobreaviso (' + Number(opts.sobreaviso) + ' h)', amount: onCall, kind: 'plus'});
+  if (onCall) lines.push({id: 'sobreaviso', label: 'Sobreaviso (' + Number(opts.sobreaviso) + ' h' + (onCallLabel({mode: opts.onCallMode, value: opts.onCallValue}) ? ' · ' + onCallLabel({mode: opts.onCallMode, value: opts.onCallValue}) : '') + ')', amount: onCall, kind: 'plus'});
   if (ot.dsr) lines.push({id: 'dsr', label: 'Descanso semanal (DSR) sobre as horas extras', amount: ot.dsr, kind: 'plus'});
   bonusLines.forEach(function(l){ lines.push(l); });
   function minus(id, label, v){ v = money(v); if (v > 0){ lines.push({id: id, label: label, amount: v, kind: 'minus'}); disc += v; } return v; }
