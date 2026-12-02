@@ -22,6 +22,17 @@ L.run(async ({page}) => {
     L.ok(s.length === 0, t + ': botões e campos com 44 px e fonte 16 px' + (s.length ? ' → ' + s.slice(0, 5).join(', ') : ''));
   }
 
+  L.section('Setas da fatura e títulos que abrem e fecham');
+  await L.addCard(page, 'Nubank', 3000, 5, 12);
+  await L.tab(page, 'cartoes'); await L.sleep(300);
+  const nav = await page.$$eval('.inv-nav button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+  L.ok(nav.length === 2 && nav.every(n => n >= 44), 'as setas da fatura anterior e próxima têm 44 px (' + nav.join(', ') + ')');
+  const rowTop = await page.$$eval('.inv-nav button', bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
+  L.ok(rowTop[0] === rowTop[1], 'e ficam na mesma linha, uma de cada lado do título');
+  await L.tab(page, 'limites'); await L.sleep(200);
+  const sums = await page.$$eval('main summary', ss => ss.filter(e => e.offsetParent !== null).map(e => Math.round(e.getBoundingClientRect().height)).filter(h => h < 40));
+  L.ok(sums.length === 0, 'os títulos que abrem e fecham têm área de toque de 44 px' + (sums.length ? ' → ' + sums.join(', ') : ''));
+
   L.section('Janela em folha');
   await page.click('#fabAdd'); await L.sleep(350);
   const g = await page.evaluate(() => { const m = document.querySelector('#modalRoot .modal').getBoundingClientRect(), a = document.querySelector('#modalRoot .modal-actions').getBoundingClientRect();

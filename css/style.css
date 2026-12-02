@@ -2434,3 +2434,15 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .sc-paid-notice ul{ margin:0; padding-left:18px; color: var(--text-primary); }
 .sc-paid-notice p{ margin:0; color: var(--text-primary); font-size:.88rem; line-height:1.45; }
 @media (max-width: 620px){ .sc-d-day{ min-height:44px; } }
+
+/* Celular: áreas de toque de 44 px nos títulos que abrem e fecham, nas setas da fatura e no “Desfazer” do aviso. */
+@media (max-width: 620px){
+  .sc-sec > summary, .sc-extra > summary, .goal-more > summary, .inv-more > summary, .budget-more > summary, .term-peek > summary, .howto-more > summary, details.table-toggle > summary{ padding-block:13px; }
+  .bc-details > summary, .notice-rel > summary, .cat-detail > summary{ min-height:44px; align-items:center; box-sizing:border-box; }
+  .cc-invoice .inv-nav{ display:grid; grid-template-columns:44px minmax(0, 1fr) 44px; align-items:center; gap:6px; }
+  .cc-invoice .inv-nav > span:nth-child(2){ text-align:center; }
+  .cc-invoice .inv-nav .status-pill{ grid-column:1 / -1; margin-left:0; justify-self:start; }
+  .inv-nav button{ width:44px; height:44px; }
+  .inv-nav button .ico{ width:18px; height:18px; }
+  .toast-btn{ min-height:44px; padding:6px 12px; }
+}
