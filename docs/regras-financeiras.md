@@ -378,3 +378,8 @@ algum tempo depois da publicação.
   outro valor = “valor diferente”. O que está na fatura vizinha é avisado, e datas fora do período não entram na conta.
 - **Adicionar** grava na fatura conferida (fixa `invoiceKey` se a data cairia em outra), com “Desfazer”. Uma parcela adicionada
   aqui entra sozinha, sem criar as próximas. Nada é apagado nem alterado sem a pessoa tocar.
+- **PDF do Inter** (tabela “03 de jan. 2026 LOJA - R$ 45,00”): positivo = compra, “+” = entra (pagamento, estorno ou valor
+  antecipado). Parcela n vem com a data da compra e é deslocada n−1 meses quando isso cai dentro da fatura; parcelas cobradas
+  adiantadas ficam na data da compra. “PAGAMENTO ON LINE” é ignorado.
+- **Antecipado:** um crédito do banco igual a um pagamento adiantado registrado na fatura conta como conferido (e é descontado do
+  total do app). Sem arquivo, se o total digitado bate melhor com “total − adiantado”, a comparação usa esse valor.

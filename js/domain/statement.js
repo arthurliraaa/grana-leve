@@ -5,6 +5,7 @@
  * Só contas puras: nada de tela nem de acesso ao navegador (o arquivo chega como bytes ou texto).
  */
 import {money} from './money.js';
+import {addMonthsIso} from './dates.js';
 import {categoryFromText} from './parser.js';
 import {FALLBACK_CATEGORY} from './categories.js';
 
@@ -213,7 +214,15 @@ export function learnCategories(transactions){
   return out;
 }
 // Pagamento da própria fatura aparece no extrato do cartão como crédito: não é ganho.
-var CARD_PAYMENT = /pagamento (recebido|de fatura|efetuado|fatura)|pgto\.? ?(de )?fatura|fatura paga|pagto fatura/i;
+var CARD_PAYMENT = /pagamento (on ?line|recebido|de fatura|efetuado|fatura)|pgto\.? ?(de )?fatura|fatura paga|pagto fatura/i;
+
+// Marca de parcela na descrição do banco: "PARC 03/10", "3/10", "(Parcela 03 de 10)".
+export function parcelOf(text){
+  var m = /(?:^|\s|\()(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:\/|\sde\s)\s*(\d{1,2})(?=\s|\)|$)/i.exec(String(text || ''));
+  if (!m) return null;
+  var n = Number(m[1]), total = Number(m[2]);
+  return total >= 2 && n >= 1 && n <= total ? {n: n, total: total} : null;
+}
 
 export function externalIdOf(item, accountId){ return item.id ? 'ofx:' + (accountId || '') + ':' + item.id : ''; }
 
@@ -262,6 +271,31 @@ var PDF_SKIP = /saldo (anterior|final|do dia|dispon|em conta)|total (da |de )?(f
 
 function daysBetween(a, b){ return Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 86400000); }
 
+// Fatura em tabela com a data por extenso (Banco Inter): "03 de jan. 2026 LOJA - R$ 45,00"; o traço é a coluna do beneficiário
+// e o "+" marca o que entra (pagamento, estorno). Positivo = compra.
+var TABLE_LINE = /^(\d{1,2}) de (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.? (?:de )?(\d{4}) (.+?) - (\+ ?)?R\$ ?(\d{1,3}(?:\.\d{3})*,\d{2})$/i;
+function tableItems(lines){
+  var out = [];
+  lines.forEach(function(raw){
+    var m = TABLE_LINE.exec(String(raw || '').replace(/\s+/g, ' ').trim());
+    if (!m) return;
+    var year = Number(m[3]), month = MONTHS_ABBR[m[2].toLowerCase()], day = Number(m[1]), value = Number(m[6].replace(/\./g, '').replace(',', '.'));
+    if (!realDate(year, month, day) || !(value > 0)) return;
+    out.push({id: '', date: iso(year, month, day), amount: money(m[5] ? -value : value), name: m[4].trim().slice(0, 100)});
+  });
+  // Parcela vem com a data da compra original: a parcela n é cobrada n−1 meses depois (é a data que o app usa). Só desloca se
+  // cair dentro desta fatura; parcelas cobradas antes da hora (adiantadas no banco) ficam com a data da compra.
+  var plain = out.filter(function(i){ return !parcelOf(i.name); }).map(function(i){ return i.date; }).sort();
+  var last = plain.length ? plain[plain.length - 1] : out.map(function(i){ return i.date; }).sort().pop() || '';
+  out.forEach(function(i){
+    var p = parcelOf(i.name);
+    if (!p || p.n < 2) return;
+    var moved = addMonthsIso(i.date, p.n - 1);
+    if (last && Date.parse(moved) <= Date.parse(last) + 3 * 86400000) i.date = moved;
+  });
+  return out;
+}
+
 // Linhas de texto de uma fatura ou extrato em PDF → itens {id: '', date, amount, name}, com o valor como aparece (positivo se não
 // houver sinal; "-", parênteses e "D" viram negativo, "C" positivo). Quem decide se o positivo é gasto (fatura de cartão) é quem chama,
 // com looksCard como palpite. opts.today: 'AAAA-MM-DD' (para o ano, quando o PDF só tem dia e mês).
@@ -271,6 +305,8 @@ export function parsePdfLines(lines, opts){
   while ((m = full.exec(all))){ var d0 = parseDateText(m[0]); if (d0 && d0 > refDate) refDate = d0; }
   if (!refDate) refDate = today;
   var looksCard = /fatura/i.test(all) && !/saldo anterior|extrato (de )?conta/i.test(all);
+  var table = looksCard ? tableItems(lines) : [];
+  if (table.length) return {items: table, skipped: 0, looksCard: true, refDate: refDate};
   var items = [], skipped = 0;
   function yearFor(day, month){
     var y = Number(refDate.slice(0, 4)), cand = iso(y, month, day);

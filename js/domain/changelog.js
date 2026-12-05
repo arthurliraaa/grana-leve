@@ -5,6 +5,9 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-09', title: 'Fatura do Inter em PDF agora é lida', items: [
+    {title: 'Datas, parcelas e valor antecipado', go: 'cartoes', text: 'O app lê a fatura do Inter (com datas como “06 de nov. 2026”), põe cada parcela no mês dela, ignora os pagamentos e, em “Conferir fatura”, entende o valor antecipado.'}
+  ]},
   {id: '2026-12-08', title: 'Conferir a fatura sem sofrimento', items: [
     {title: 'Ache o que faltou anotar', go: 'cartoes', text: 'Em cada cartão, “Conferir fatura”: digite o total do banco e veja a diferença, marcando o que já achou. As marcas ficam guardadas.'},
     {title: 'Ou deixe o app comparar', go: 'cartoes', text: 'Escolha a fatura em PDF, OFX ou CSV (lida só no seu aparelho): o app mostra o que falta, o que está a mais e o que tem outro valor, e você adiciona com um toque.'}

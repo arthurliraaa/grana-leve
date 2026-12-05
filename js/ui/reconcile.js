@@ -76,13 +76,15 @@ function bankItems(file){
 }
 function compare(card, key){
   var elsewhere = [];
-  [-1, 1].forEach(function(n){
-    var other = shiftMonthKey(key, n);
-    itemsOf(card, other).forEach(function(a){ elsewhere.push(Object.assign(a, {key: other})); });
+  // As faturas vizinhas (compra perto do fechamento) e as parcelas das seguintes (o banco pode cobrar várias de uma vez).
+  Cards.invoiceKeys(State.transactions, card).forEach(function(other){
+    if (other === key) return;
+    var near = other === shiftMonthKey(key, -1) || other === shiftMonthKey(key, 1);
+    itemsOf(card, other).forEach(function(a){ if (near || (a.installment && other > key)) elsewhere.push(Object.assign(a, {key: other})); });
   });
   var bank = bankItems(session.file);
   return reconcileInvoice(bank, itemsOf(card, key), {from: addDays(Cards.invoiceDates(shiftMonthKey(key, -1), card).closing, -5),
-    to: addDays(Cards.invoiceDates(key, card).closing, 3), elsewhere: elsewhere});
+    to: addDays(Cards.invoiceDates(key, card).closing, 3), elsewhere: elsewhere, advances: Cards.invoiceAdvances(card, key)});
 }
 // Uma data que caia nesta fatura: hoje, se ela é a de hoje; senão a véspera do fechamento.
 function dateInside(card, key){ var t = todayKey(); return Cards.invoiceKeyFor(t, card) === key ? t : addDays(Cards.invoiceDates(key, card).closing, -1); }
@@ -114,25 +116,31 @@ function fileHtml(card, key){
       // A diferença é o saldo de tudo: sem avisar, ela parece não bater com a soma do que falta.
       (r.onlyApp.length || r.differ.length ? ' <small>É o saldo: já desconta o que só está no app e as diferenças de valor.</small>' : '') + '</p>' +
     block('Falta no app', r.onlyBank.map(function(b){
-      return line(b.date, b.description || 'Sem descrição', b.value, b.value > 0 ? escapeHtml(catLabel(b.category, 'expense')) : 'crédito ou estorno: registre dentro da compra',
+      return line(b.date, b.description || 'Sem descrição', b.value, b.value > 0 ? escapeHtml(catLabel(b.category, 'expense')) : 'crédito: se você antecipou, registre em “Pagar fatura → Adiantei uma parte”; se foi estorno, dentro da compra',
         b.value > 0 ? '<button type="button" class="btn btn-primary btn-sm" data-rc-add="' + b.key + '">Adicionar</button>' : '');
     }), 'Está no banco e não está nesta fatura no app. Uma parcela adicionada aqui entra sozinha: para criar as próximas, use o botão +.',
       missing.length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-rc-add-all>Adicionar os ' + missing.length + ' (' + fmtMoney(sumMoney(missing, function(b){ return b.value; })) + ')</button>' : '') +
     block('Valor diferente', r.differ.map(function(p){ return line(p.app.date, p.app.description, p.app.value, 'no banco: ' + fmtMoney(p.bank.value), openBtn(p.app.id, 'Corrigir')); })) +
     block('Está em outra fatura', r.elsewhere.map(function(p){ return line(p.app.date, p.app.description, p.app.value, 'no app, na fatura de ' + Cards.invoiceLabel(p.app.key, card), openBtn(p.app.id)); }),
-      'O banco pôs nesta fatura e o app em outra (compra perto do fechamento). Mude a data se quiser que bata.') +
+      'O banco cobrou nesta fatura e o app tem em outra: compra perto do fechamento ou parcelas adiantadas no banco. Abra para mudar a data, se quiser que bata.') +
     block('Só no app', r.onlyApp.map(function(a){ return line(a.date, a.description, a.value, '', openBtn(a.id)); }), 'Não achei no arquivo: pode estar em outro cartão, em outra fatura ou repetido.') +
+    block('Antecipado', r.advanced.map(function(x){ return line(x.bank.date, x.bank.description, x.bank.value, 'igual ao pagamento que você adiantou', ''); }), '', '', false) +
     block('Conferem', r.matched.map(function(p){ return line(p.app.date, p.app.description, p.app.value, p.daysApart ? 'no banco em ' + formatDateBr(p.bank.date) : '', ''); }), '', '', false) +
     block('Fora do período desta fatura', r.outside.map(function(b){ return line(b.date, b.description, b.value, '', ''); }), 'Estão no arquivo, mas são de outras datas: não entram na comparação.', '', false);
 }
 function manualHtml(card, key){
   var app = itemsOf(card, key), s = saved(), total = Cards.invoiceTotal(State.transactions, card, key), carry = Cards.carryTotal(card, key);
-  var typed = s.total !== '' && s.total !== undefined, e = typed ? explainDiff(s.total, total, app) : {diff: 0, suspects: [], repeated: []};
+  // O banco mostra o total já sem o que foi antecipado: se o digitado bate com o que falta no app, é com ele que se compara.
+  var advanced = Cards.invoiceAdvanced(card, key), net = money(total - advanced);
+  var typed = s.total !== '' && s.total !== undefined, useNet = typed && advanced > 0 && Math.abs(Number(s.total) - total) > Math.abs(Number(s.total) - net);
+  if (useNet) total = net;
+  var e = typed ? explainDiff(s.total, total, app) : {diff: 0, suspects: [], repeated: []};
   var done = app.filter(function(a){ return s.ticks[a.id]; });
   return totalsHtml(typed ? fmtMoney(s.total) : '—', total) +
     '<p class="rc-diff" aria-live="polite">' + (typed ? diffText(e.diff) : 'Digite acima o total que o banco mostra.') + '</p>' +
     (typed && e.diff > 0.004 ? '<button type="button" class="btn btn-primary btn-sm rc-wide" data-rc-diff="' + e.diff + '">Anotar o que falta</button>' : '') +
     (carry > 0 ? '<p class="field-hint">O total no app inclui ' + fmtMoney(carry) + ' de saldo de faturas anteriores.</p>' : '') +
+    (advanced > 0 ? '<p class="field-hint">' + (useNet ? 'Comparando sem os ' + fmtMoney(advanced) + ' que você já adiantou.' : 'Você adiantou ' + fmtMoney(advanced) + ' nesta fatura: se o banco já desconta isso, o total no app fica ' + fmtMoney(net) + '.') + '</p>' : '') +
     (app.length ? '<p class="rc-progress">Marque o que você já achou no banco: <strong>' + done.length + ' de ' + app.length + '</strong> conferidos (' + fmtMoney(sumMoney(done, function(a){ return a.value; })) + ').</p>' +
       '<ul class="rc-list">' + app.map(function(a){
         var tag = e.suspects.indexOf(a.id) >= 0 ? '<em class="rc-tag">pode ser a sobra</em>' : e.repeated.indexOf(a.id) >= 0 ? '<em class="rc-tag">parece repetido</em>' : '';

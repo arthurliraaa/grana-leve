@@ -221,3 +221,34 @@ test('PDF de extrato de conta: D e C marcam débito e crédito, a segunda coluna
 test('PDF: texto que não é extrato não vira lançamento', () => {
   assert.equal(parsePdfLines(['Olá, tudo bem?', 'Reunião dia 10/11 às 14h'], {today: '2026-11-18'}).items.length, 0);
 });
+
+test('PDF de fatura em tabela com a data por extenso (Inter): compras, pagamentos, parcelas e totais fora', () => {
+  // Fatura inventada, no formato do banco.
+  const r = parsePdfLines([
+    'Resumo da fatura', 'Total da sua fatura', 'R$ 512,00', 'Data de Vencimento 15/12/2026', 'Data de corte: 08/01/2027',
+    '1 + 2 de R$ 180,00 R$ 540,00', 'Despesas da fatura', 'Data Movimentação Bene fi ciário Valor',
+    '06 de nov. 2026 PAGAMENTO ON LINE - + R$ 1.234,50',
+    '09 de nov. 2026 OPERADORA PGTO FATU MENSAL - R$ 45,00',
+    '12 de mai. 2026 LOJA ONLINE (Parcela 07 de 10) - R$ 21,50',
+    '30 de nov. 2026 IOF - R$ 0,01',
+    '27 de nov. 2026 MARKET*XPTO (Parcela 01 de 05) - R$ 80,00',
+    '27 de nov. 2026 MARKET*XPTO (Parcela 04 de 05) - R$ 80,00',
+    '28 de nov. 2026 MARKET*XPTO (Parcela 01 de 05) - + R$ 400,00',
+    'Total CARTÃO 0000**** 1111 R$ 206,51', '0000**** 1111 15/12/2026 R$ 512,00',
+    'Próxima fatura', 'LOJA ONLINE (Parcela 08 de 10) R$ 21,50'
+  ], {today: '2026-12-05'});
+  assert.equal(r.looksCard, true);
+  assert.deepEqual(r.items.map(i => [i.date, i.amount, i.name]), [
+    ['2026-11-06', -1234.5, 'PAGAMENTO ON LINE'],
+    ['2026-11-09', 45, 'OPERADORA PGTO FATU MENSAL'],
+    ['2026-11-12', 21.5, 'LOJA ONLINE (Parcela 07 de 10)'],
+    ['2026-11-30', 0.01, 'IOF'],
+    ['2026-11-27', 80, 'MARKET*XPTO (Parcela 01 de 05)'],
+    ['2026-11-27', 80, 'MARKET*XPTO (Parcela 04 de 05)'],
+    ['2026-11-28', -400, 'MARKET*XPTO (Parcela 01 de 05)']
+  ], 'a parcela 7 de maio cai em novembro; a parcela cobrada adiantada fica na data da compra');
+  const drafts = buildDrafts(r.items.map(i => ({...i, amount: -i.amount})), {isCard: true, existing: []});
+  assert.equal(drafts[0].ignore, 'pagamento da fatura');
+  assert.equal(drafts[1].ignore, '', 'conta paga no cartão é compra, não pagamento da fatura');
+  assert.equal(drafts[1].type, 'expense');
+});
