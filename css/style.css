@@ -2453,3 +2453,23 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .pay-covers .check{ align-items:flex-start; min-height:44px; }
 .pay-covers .check input{ flex:none; margin-top:2px; }
 .cc-mine strong{ color: var(--text-primary); }
+
+/* Valores da frase do mês não quebram no meio (o sinal de menos ficava sozinho na linha). */
+.month-status strong{ white-space:nowrap; }
+
+/* Início: quanto posso gastar por dia, até o próximo salário. Sem vermelho quando falta: o tom é de aviso, não de susto. */
+.daily-card{ display:grid; gap:6px; padding:14px 16px; margin-bottom:12px; background: var(--brand-tint); border:1px solid color-mix(in srgb, var(--brand) 30%, transparent); }
+.daily-card[hidden]{ display:none; }
+.daily-card.short{ background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.daily-head{ margin:0; font-size:1.02rem; font-weight:600; color: var(--text-primary); }
+.daily-head strong{ font-size:1.45rem; white-space:nowrap; }
+.daily-sub{ margin:0; font-size:.86rem; line-height:1.5; color: var(--text-secondary); }
+.daily-sub strong{ color: var(--text-primary); white-space:nowrap; }
+.daily-how > summary{ cursor:pointer; font-size:.84rem; font-weight:700; color: var(--text-primary); padding-block:6px; }
+.daily-how ul{ list-style:none; margin:4px 0 0; padding:0; display:grid; gap:4px; }
+.daily-how li{ display:flex; justify-content:space-between; gap:12px; font-size:.84rem; color: var(--text-secondary); }
+.daily-how li > span:first-child{ min-width:0; overflow-wrap:anywhere; }
+.daily-how li > span:last-child{ white-space:nowrap; color: var(--text-primary); }
+.daily-how li.daily-total{ border-top:1px solid color-mix(in srgb, var(--brand) 25%, transparent); padding-top:6px; font-weight:700; color: var(--text-primary); }
+.daily-note{ margin:8px 0 0; font-size:.78rem; line-height:1.5; color: var(--text-secondary); }
+@media (max-width: 620px){ .daily-how > summary{ padding-block:13px; } .daily-note button.linklike{ padding:12px 2px; margin:-12px -2px; } }

@@ -11,6 +11,7 @@ import * as Cards from '../domain/cards.js';
 import * as Budgets from '../domain/budgets.js';
 import {recvInstallInfo, recvNextAmount, recvRemaining} from '../domain/receivables.js';
 import {invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
+import {dailyAllowance} from '../domain/daily.js';
 import {urgencyOf} from '../domain/urgency.js';
 import {billMonth, pendingBills} from './bills.js';
 import {State, URGENCY_RANK, accountMoves, expenseCategoryTotals, forecastOccurrences, installmentGroups, monthOthers, monthTotals, totalAccountsBalance} from './state.js';
@@ -138,6 +139,54 @@ export function monthPayments(){
     invoices: money(parts.invoices), invoicesMine: money(mineParts.invoices), bills: money(parts.bills), scheduled: money(parts.scheduled),
     // O que as outras pessoas ainda vão devolver do que falta pagar (faturas e gastos agendados).
     invoicesOwed: invoicesOwed, owedBack: money(invoicesOwed + parts.scheduled - mineParts.scheduled)};
+}
+// “Quanto posso gastar por dia”: o que há nas contas menos o que vence antes do próximo salário (sem salário informado,
+// até o fim do mês). Vence antes: faturas ainda não pagas (inclusive atrasadas), contas fixas que faltam (no cartão, só se a
+// fatura delas vencer antes) e gastos agendados fora do cartão. Dívidas sem data, vales e ganhos que ainda vão entrar não contam.
+// null quando não há contas (sem saber quanto há, não dá para sugerir).
+export function dailyFigures(){
+  if (!State.accounts.length) return null;
+  var cur = monthBounds(0).key, today = todayKey(), salary = null;
+  [0, 1, 2].forEach(function(i){
+    forecastOccurrences(shiftMonthKey(cur, i)).forEach(function(o){
+      if (o.f.category === 'salario' && o.received === undefined && o.date > today && (!salary || o.date < salary)) salary = o.date;
+    });
+  });
+  var until = salary || shiftMonthKey(cur, 1) + '-01', due = [], pending = [], later = [];
+  State.cards.forEach(function(c){
+    Cards.invoiceKeys(State.transactions, c).forEach(function(key){
+      if (Cards.invoiceStatus(c, key, today, State.transactions) === 'paga') return;
+      var left = Cards.invoiceLeft(State.transactions, c, key), date = Cards.invoiceDates(key, c).due;
+      if (!(left > 0)) return;
+      if (date >= until){ later.push({card: c, key: key}); return; }
+      pending.push({card: c, key: key});
+      due.push({name: 'Fatura ' + c.name, date: date, amount: left});
+    });
+  });
+  for (var key = shiftMonthKey(cur, -1); key <= until.slice(0, 7); key = shiftMonthKey(key, 1)){
+    billMonth(key).forEach(function(o){
+      if (o.paid || o.skipped) return;
+      var pay = String(o.b.pay || ''), date = o.date;
+      if (pay.indexOf('card:') === 0){
+        var card = State.cards.filter(function(c){ return 'card:' + c.id === pay; })[0];
+        if (card) date = Cards.invoiceDates(Cards.invoiceKeyFor(o.date, card), card).due;
+      } else if (pay.indexOf('vale') === 0) return;
+      due.push({name: o.b.name, date: date, amount: o.amount});
+    });
+  }
+  var scheduledOthers = 0;
+  State.transactions.forEach(function(t){
+    if (t.type !== 'expense' || t.reversal || t.paymentMethod !== 'conta' || !(t.date > today && t.date < until)) return;
+    due.push({name: t.description || 'Gasto agendado', date: t.date, amount: Number(t.amount) || 0});
+    scheduledOthers += othersShare(t);
+  });
+  var incoming = 0;   // o que ainda deve entrar antes do salário (não é somado: só avisado)
+  [0, 1, 2].forEach(function(i){
+    forecastOccurrences(shiftMonthKey(cur, i)).forEach(function(o){ if (o.received === undefined && o.date > today && o.date < until) incoming += Number(o.f.amount) || 0; });
+  });
+  var owed = money(othersOwedBack(State.transactions, State.receivables, pending, later) + scheduledOthers);
+  var r = dailyAllowance({today: today, until: until, available: totalAccountsBalance(), due: due, owed: owed});
+  return Object.assign(r, {hasSalary: !!salary, incoming: money(incoming)});
 }
 // Faturas que vencem no mês seguinte (o que falta pagar delas) e a parte que é minha. Para ver, em
 // "Contas e cartões", como o mês que vem começa.

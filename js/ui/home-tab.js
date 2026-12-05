@@ -19,7 +19,7 @@ import {renderNewsCard} from './mascot.js';
 import {deltaBadge, renderBackupBanner, routeOf, setForecastOpen, showTab, withPart} from './shell.js';
 import {State, URGENCY_MARK, accountBalance, catBadge, catLabel, expenseCats, forecastOccurrences, k, sortTransactions, totalAccountsBalance, voucherOf} from './state.js';
 import {accountSelectHtml, fold, renderTransactionsTab} from './tx-list.js';
-import {DASH_MAX, DASH_MIN, dashMonth, dashboardFigures, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
+import {DASH_MAX, DASH_MIN, dailyFigures, dashMonth, dashboardFigures, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
 import {openAllBanksDetail, openAllInvoicesDetail, openBankDetail, openCategoryDetail, openCompareDetail, openInvoiceDetail} from './dash-details.js';
 import {renderBarChart, renderCreditDebit, renderDonut, renderInvoiceSplit} from './dash-charts.js';
 export * from './dash-data.js';
@@ -190,6 +190,42 @@ export async function openParcels(){
     }
   });
 }
+// “Quanto posso gastar por dia”, logo abaixo da frase do mês. Sem contas cadastradas (ou sem nada nelas e nada a pagar), some.
+export function renderDailyCard(){
+  var el = document.getElementById('dailyCard');
+  if (!el) return;
+  var d = dailyFigures(), wasOpen = !!(el.querySelector('details') || {}).open;
+  if (!d || (!d.available && !d.total)){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.classList.toggle('short', !(d.free > 0));
+  function v(n){ return '<strong class="tabular">' + fmtMoney(n) + '</strong>'; }
+  var until = d.hasSalary ? 'até ' + formatDateBr(d.until) + ', quando cai o salário' : 'até o fim do mês';
+  var days = d.days + (d.days === 1 ? ' dia' : ' dias');
+  var head, sub;
+  if (d.free > 0){
+    head = 'Você pode gastar ' + v(d.perDay) + ' por dia';
+    sub = until + ' (' + days + '). Sobram ' + v(d.free) + ' depois de pagar o que vence antes.' + (d.owed > 0.004 ? ' Se te devolverem: ' + v(d.perDayBack) + ' por dia.' : '');
+  } else if (d.freeBack > 0){
+    head = 'Só se te devolverem: ' + v(d.perDayBack) + ' por dia';
+    sub = until + ' (' + days + '). Sem a devolução, faltam ' + v(-d.free) + ' para pagar o que vence antes.';
+  } else {
+    head = d.free < 0 ? 'Faltam ' + v(-d.free) + ' para pagar o que vence antes' : 'O que há nas contas dá justo para o que vence antes';
+    sub = until + ' (' + days + ').' + (d.owed > 0.004 && d.free < 0 ? ' Contando a devolução, faltam ' + v(-d.freeBack) + '.' : '') +
+      (d.biggest && d.free < 0 ? ' O maior pagamento é ' + escapeHtml(d.biggest.name) + ': ' + v(d.biggest.amount) + ' (' + formatDateBr(d.biggest.date) + ').' : '');
+  }
+  function row(label, value, cls){ return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + label + '</span><span class="tabular">' + value + '</span></li>'; }
+  var shown = d.due.slice(0, 8), rest = d.due.slice(8);
+  el.innerHTML = '<p class="daily-head">' + head + '</p><p class="daily-sub">' + sub.charAt(0).toUpperCase() + sub.slice(1) + '</p>' +
+    '<details class="daily-how"' + (wasOpen ? ' open' : '') + '><summary>Como chegamos nesse valor</summary><ul>' +
+      row('Nas contas hoje', fmtMoney(d.available)) +
+      shown.map(function(x){ return row('− ' + escapeHtml(x.name) + ' <small>' + (x.date < todayKey() ? 'atrasada, ' : '') + formatDateBr(x.date) + '</small>', fmtMoney(x.amount)); }).join('') +
+      (rest.length ? row('− mais ' + rest.length + (rest.length === 1 ? ' pagamento' : ' pagamentos'), fmtMoney(sumMoney(rest, function(x){ return x.amount; }))) : '') +
+      (d.due.length ? '' : row('Nada vence antes disso', fmtMoney(0))) +
+      row(d.free < 0 ? 'Falta' : 'Sobra', fmtMoney(Math.abs(d.free)), 'daily-total') +
+      (d.owed > 0.004 ? row('Parte de outras pessoas nesses pagamentos', fmtMoney(d.owed)) : '') +
+    '</ul><p class="daily-note">Não conta dívidas sem data, vales' + (d.incoming > 0.004 ? ' nem os ' + fmtMoney(d.incoming) + ' que ainda devem entrar antes disso' : ' nem ganhos que ainda vão entrar') + '.' +
+      (d.hasSalary ? '' : ' <button type="button" class="linklike" data-salary-open="">Informe quando cai o seu salário</button>') + '</p></details>';
+}
 // Linha do topo do Início: a situação do mês numa frase.
 export function monthStatusHtml(){
   var sp = spendFigures(), f = sp.f, t = f.t;
@@ -310,6 +346,7 @@ export function renderSummary(){
     pdfBar.innerHTML = State.cards.length ? '<p class="ipb-title">Faturas dos cartões</p><p class="ipb-sub">Todas as faturas num só PDF, com a sua parte e a de outras pessoas separadas.</p>' + invoicePdfButtonsHtml() : '';
   }
   document.getElementById('monthStatus').innerHTML = monthStatusHtml();
+  renderDailyCard();
   document.getElementById('summaryCards').innerHTML = c1 + c2 + c3;
 }
 
@@ -325,6 +362,7 @@ export var CALC_RULES = [
   ['Dívidas: falta pagar', 'Soma das dívidas em Compromissos → Eu devo: valor original menos o que já foi pago. Compras parceladas no cartão não entram aqui: ficam em “Parcelas no cartão”, porque já estão nas próximas faturas.'],
   ['A receber neste mês', 'O que vence neste mês (parcelas e combinados até o fim do mês, inclusive atrasados) em “Me devem”. Embaixo, o total que ainda falta receber.'],
   ['Parcelas', 'Cada parcela é um gasto no mês dela. Os centavos que sobram da divisão ficam na 1ª parcela. “Parcelas em andamento” mostra quantas já foram pagas e quantas faltam, com filtros.'],
+  ['Quanto posso gastar por dia', 'O que há nas contas menos o que vence antes do próximo salário (faturas ainda não pagas, inclusive atrasadas, contas fixas e gastos agendados), dividido pelos dias que faltam. Sem salário informado, vale até o fim do mês. Não conta dívidas sem data, vales nem ganhos que ainda vão entrar.'],
   ['Próximos pagamentos', 'Junta o que vem para pagar: faturas fechadas e abertas, contas fixas do mês e dívidas (pela urgência e pela data). Cada item leva para a área dele.'],
   ['Disponível nas contas', 'Parte do saldo que você informou e soma o que veio depois: ganhos e gastos ligados à conta, transferências e faturas pagas com ela. Transferência não é ganho nem gasto. Aparece em “Ganhos do mês”.']
 ];

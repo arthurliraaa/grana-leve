@@ -353,3 +353,18 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   saldo e continua contando. Quem “não vai devolver” não entra. Parcelas de meses seguintes não entram no mês.
 - Vale no Início (frase, quadros, “Gastos do mês” por banco, próximos pagamentos), em Contas e cartões, nos PDFs das faturas e
   no simulador.
+
+## Quanto posso gastar por dia (`js/domain/daily.js`, `dailyFigures` em `js/ui/dash-data.js`)
+- **Até quando:** a próxima data de uma previsão de salário (categoria `salario`) depois de hoje; sem ela, o fim do mês.
+- **Conta:** disponível nas contas − o que vence antes dessa data, dividido pelos dias até ela (o dia do salário fica de fora),
+  arredondado para baixo no centavo.
+- **Entra:** faturas não pagas que vencem antes (inclusive atrasadas), contas fixas ainda não lançadas (no cartão, só se a
+  fatura delas vencer antes) e gastos agendados fora do cartão.
+- **Não entra:** dívidas sem data, vales e ganhos que ainda vão entrar (só são avisados).
+- **Devolução:** o valor principal não conta com ela; “se te devolverem” aparece à parte. Faltando dinheiro, não há valor por
+  dia: mostra quanto falta e o maior pagamento.
+
+## Atalho “Anotar gasto”
+`manifest.webmanifest` → `shortcuts` abre `./#/anotar`; `captureQuickAdd` (shell.js) limpa o endereço e abre o lançamento depois do
+login, sem outros popups nessa abertura. O iPhone costuma não mostrar atalhos de app instalado; o Android atualiza o ícone
+algum tempo depois da publicação.

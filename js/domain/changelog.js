@@ -5,6 +5,10 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-07', title: 'Quanto posso gastar por dia?', items: [
+    {title: 'Um valor por dia até o salário', go: 'dashboard', text: 'No Início, o app divide o que sobra nas contas (depois do que vence antes) pelos dias até o salário. Se faltar, mostra quanto e qual pagamento pesa mais.'},
+    {title: 'Atalho “Anotar gasto”', go: 'dashboard', text: 'Com o app instalado, segure o ícone (no Android) ou clique com o botão direito (no computador) e vá direto ao lançamento.'}
+  ]},
   {id: '2026-12-06', title: 'Pagou a fatura? Os números acompanham', items: [
     {title: 'O que você paga abate primeiro a sua parte', go: 'cartoes', text: 'Adiantou ou pagou parte de uma fatura? A coluna “Seu”, o “Se te devolverem” e as frases do Início agora diminuem junto. Se o dinheiro era de outras pessoas, marque isso na hora de pagar.'},
     {title: 'Sem contar devolução duas vezes', go: 'dashboard', text: 'O que já devolveram para uma das suas contas está no saldo e não entra de novo no “se te devolverem”.'}

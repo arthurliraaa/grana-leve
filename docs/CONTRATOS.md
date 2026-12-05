@@ -207,6 +207,12 @@ bloqueada, sem `no_emails`, ainda sem lembrete, e: e-mail nunca confirmado, ou c
 = disponível − falta + `owedBack`. Não calcule “a minha parte do que falta” com `min(falta, minha parte)`: use `invoiceLeftMine`.
 Regras em `docs/regras-financeiras.md`.
 
+## Gasto por dia e atalho do ícone
+`js/domain/daily.js`: `daysUntil(today, until)`, `dailyAllowance({today, until, available, due, owed})` →
+`{days, total, free, freeBack, perDay, perDayBack, biggest, due}`. `dailyFigures()` (dash-data) junta os dados; `renderDailyCard()`
+(home-tab) desenha `#dailyCard`. Atalho: `#/anotar` (manifest `shortcuts`, `captureQuickAdd` em shell.js). Regras em
+`docs/regras-financeiras.md`.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

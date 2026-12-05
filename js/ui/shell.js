@@ -363,6 +363,14 @@ async function enterAppFlow(profileHint){
   hideSplash(700);   // app pronto: a tela de carregamento sai (se não houve pressa, depois de ~0,7 s para a animação ser vista)
   // Contas fixas cujo dia chegou entram sozinhas em Ganhos e gastos.
   if (await runAutoBills()) renderAll();
+  // Abriu pelo atalho “Anotar gasto”: vai direto ao lançamento, sem outros popups por cima nesta abertura.
+  if (takeQuickAdd()){
+    openTxModal();
+    syncShared({quiet: true});
+    preloadPdfLibWhenIdle();
+    maybeSyncPush();
+    return;
+  }
   // Planejamento: categorias que já estavam perto do limite ou passaram avisam uma vez, num popup.
   setTimeout(function(){ showBudgetPopup(null); }, 1200);
   // Abriu por um link de cobrança: mostra para aceitar antes das boas-vindas.
@@ -463,8 +471,30 @@ export function setForecastOpen(open){
   document.getElementById('forecastPanel').hidden = !open;
 }
 
+// Atalho “Anotar gasto” do ícone do app (manifest.webmanifest, endereço #/anotar): guarda o pedido, limpa o endereço e,
+// já dentro da conta, abre o lançamento. Guardado na sessão para sobreviver a um login que recarregue a página.
+var QUICK_ADD = 'granaleve_anotar', quickAdd = false;
+export function captureQuickAdd(){
+  if (location.hash !== '#/anotar') return false;
+  quickAdd = true;
+  try { sessionStorage.setItem(QUICK_ADD, '1'); } catch(e){ /* sem armazenamento: vale só nesta abertura */ }
+  history.replaceState(null, '', location.pathname + location.search + '#/inicio');
+  return true;
+}
+function takeQuickAdd(){
+  var asked = quickAdd;
+  try { asked = asked || sessionStorage.getItem(QUICK_ADD) === '1'; sessionStorage.removeItem(QUICK_ADD); } catch(e){ /* idem */ }
+  quickAdd = false;
+  return asked;
+}
+
 // Links do menu: o endereço muda e o hashchange troca a área (também funciona com Voltar/Avançar).
 export function syncFromAddress(){
+  // Atalho usado com o app já aberto: abre o lançamento, sem passar por cima de uma janela que a pessoa esteja usando.
+  if (captureQuickAdd()){
+    if (State.session){ takeQuickAdd(); showTab('dashboard'); if (document.getElementById('modalRoot').hidden) openTxModal(); }
+    return;
+  }
   if (!State.session) return;
   var t = tabFromHash();
   if (t) showTab(t);
@@ -473,6 +503,7 @@ export function syncFromAddress(){
 /* ============ Boot ============ */
 export async function boot(){
   capturePendingCharge();
+  captureQuickAdd();
   Store.onWriteError = function(){ toast('Não foi possível salvar: o armazenamento do navegador está cheio ou bloqueado.'); };
   await Store.init();
   // Captcha nas ações de login, quando houver site key (o Supabase precisa estar com o captcha ligado).
