@@ -724,6 +724,7 @@ async function clickWallet(t, e){
     }
     if ((el = t.closest('[data-inv-pdf]'))){ generateInvoicePdf(el.getAttribute('data-inv-pdf'), el.getAttribute('data-key')); return true; }
     if ((el = t.closest('[data-allinv-pdf]'))){ generateAllInvoicesPdf(Number(el.getAttribute('data-allinv-pdf'))); return true; }
+    if ((el = t.closest('[data-inv-check]'))){ var rcCard = el.getAttribute('data-inv-check'), rcKey = el.getAttribute('data-key'); withPart('reconcile', function(m){ m.openReconcile(rcCard, rcKey); }); return true; }
     if ((el = t.closest('[data-inv-paid]'))){ toggleInvoicePaid(el.getAttribute('data-inv-paid'), el.getAttribute('data-key')); return true; }
     if ((el = t.closest('[data-invadv-undo]'))){ undoInvoiceAdvance(el.getAttribute('data-invadv-undo')); return true; }
     // Contas bancárias
@@ -889,6 +890,7 @@ var PARTS = {
   },
   simulator: function(){ return import('./simulator.js').then(function(m){ m.wireSimulator(); return m; }); },
   statement: function(){ return import('./import-statement.js'); },
+  reconcile: function(){ return import('./reconcile.js'); },
   mascotChat: function(){ return import('./mascot-chat.js'); },
   setup: function(){ return import('./setup.js'); },
   salary: function(){ return import('./salary-plan.js').then(function(m){ return import('./salary-calc.js').then(function(c){ return Object.assign({}, m, c); }); }); }

@@ -2473,3 +2473,30 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .daily-how li.daily-total{ border-top:1px solid color-mix(in srgb, var(--brand) 25%, transparent); padding-top:6px; font-weight:700; color: var(--text-primary); }
 .daily-note{ margin:8px 0 0; font-size:.78rem; line-height:1.5; color: var(--text-secondary); }
 @media (max-width: 620px){ .daily-how > summary{ padding-block:13px; } .daily-note button.linklike{ padding:12px 2px; margin:-12px -2px; } }
+
+/* Conferir fatura: totais lado a lado, listas curtas e marcáveis, boas para o dedo. */
+.rc-body{ display:grid; gap:12px; min-width:0; }
+.rc-totals{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0; }
+.rc-totals > div{ border:1px solid var(--border); border-radius:12px; padding:10px 12px; background: var(--surface-2); }
+.rc-totals dt{ font-size:.74rem; font-weight:700; color: var(--text-secondary); }
+.rc-totals dd{ margin:2px 0 0; font-size:1.2rem; font-weight:700; }
+.rc-diff, .rc-progress, .rc-file-name{ margin:0; font-size:.9rem; color: var(--text-secondary); }
+.rc-diff strong, .rc-progress strong, .rc-file-name strong{ color: var(--text-primary); }
+.rc-diff strong.pos-text{ color: var(--good-text, var(--brand)); }
+.rc-wide{ justify-self:stretch; }
+.rc-body ul.rc-list{ list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.rc-file[hidden], #rcManualHead[hidden]{ display:none; }
+.rc-row{ display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:6px 10px; min-width:0; }
+.rc-row.done{ background: var(--brand-tint); }
+.rc-tick{ display:flex; align-items:center; gap:10px; flex:1; min-width:0; min-height:44px; cursor:pointer; }
+.rc-tick input{ flex:none; width:20px; height:20px; }
+.rc-what{ display:grid; flex:1; min-width:0; }
+.rc-desc{ font-size:.88rem; font-weight:600; overflow-wrap:anywhere; }
+.rc-what small{ font-size:.76rem; color: var(--text-muted); }
+.rc-val{ white-space:nowrap; font-weight:700; font-size:.9rem; }
+.rc-tag{ font-style:normal; font-weight:700; color: var(--text-primary); background: color-mix(in srgb, var(--warning) 28%, transparent); border-radius:6px; padding:0 6px; }
+.rc-block > summary{ cursor:pointer; font-weight:700; font-size:.92rem; padding-block:10px; }
+.rc-block .field-hint{ margin:0 0 8px; }
+.rc-block > .btn{ margin-top:8px; width:100%; }
+.rc-count{ display:inline-block; min-width:22px; text-align:center; border-radius:999px; background: var(--surface-2); border:1px solid var(--border); font-size:.76rem; padding:0 6px; }
+@media (max-width: 620px){ .rc-block > summary{ padding-block:13px; } .rc-row{ gap:8px; padding:8px; } .rc-row > .btn{ flex:none; min-height:44px; } .rc-tick{ gap:8px; } .rc-body .linklike{ padding:12px 2px; margin:-12px -2px; } }

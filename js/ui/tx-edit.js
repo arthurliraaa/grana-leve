@@ -91,7 +91,7 @@ export async function openTxModal(t){
         if (!onCard){ instSel.value = '1'; fillInstall(); }
       }
       var payOpts = paymentOptions();
-      paySel.innerHTML = optionsHtml(payOpts, isEdit ? paymentValue(t) : payOpts[0].id);
+      paySel.innerHTML = optionsHtml(payOpts, isEdit ? paymentValue(t) : t.pay && findById(payOpts, t.pay) ? t.pay : payOpts[0].id);
       fillCats(t.category); fillInstall(); sync();
       qs('#mType', modal).addEventListener('click', function(e){
         var b = e.target.closest('button[data-type]');

@@ -368,3 +368,13 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 `manifest.webmanifest` → `shortcuts` abre `./#/anotar`; `captureQuickAdd` (shell.js) limpa o endereço e abre o lançamento depois do
 login, sem outros popups nessa abertura. O iPhone costuma não mostrar atalhos de app instalado; o Android atualiza o ícone
 algum tempo depois da publicação.
+
+## Conferir fatura (`js/domain/reconcile.js`, `js/ui/reconcile.js`)
+- **Sem arquivo:** total digitado − total da fatura no app. Sobra no app: destaca o item que sozinho a explica e os repetidos
+  (mesmo dia, valor e descrição). “Anotar o que falta” abre o lançamento com valor, cartão e uma data dentro da fatura. O total
+  digitado e as marcas ficam nas preferências deste aparelho (as 24 conferências mais recentes).
+- **Com arquivo (PDF, OFX, CSV):** lido só no aparelho; o pagamento da própria fatura fica de fora. Casa, nesta ordem: mesmo
+  valor e dia; mesmo valor até 5 dias; mesma parcela (“3/10”); mesmo valor dentro do período. Depois, descrição parecida com
+  outro valor = “valor diferente”. O que está na fatura vizinha é avisado, e datas fora do período não entram na conta.
+- **Adicionar** grava na fatura conferida (fixa `invoiceKey` se a data cairia em outra), com “Desfazer”. Uma parcela adicionada
+  aqui entra sozinha, sem criar as próximas. Nada é apagado nem alterado sem a pessoa tocar.

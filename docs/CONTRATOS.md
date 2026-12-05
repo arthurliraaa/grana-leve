@@ -213,6 +213,11 @@ Regras em `docs/regras-financeiras.md`.
 (home-tab) desenha `#dailyCard`. Atalho: `#/anotar` (manifest `shortcuts`, `captureQuickAdd` em shell.js). Regras em
 `docs/regras-financeiras.md`.
 
+## Conferir fatura
+Parte `reconcile` (`withPart('reconcile', m => m.openReconcile(cardId, key))`, botão `[data-inv-check]`). Domínio:
+`reconcileInvoice(bank, app, {from, to, elsewhere})`, `explainDiff(bankTotal, appTotal, app)`, `parcelOf(texto)`; valores
+assinados (compra positiva). `openTxModal(t)` aceita `t.pay` (forma de pagamento inicial) num lançamento novo.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

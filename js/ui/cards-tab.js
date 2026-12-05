@@ -262,8 +262,9 @@ export function cardHtml(c){
           ' <span class="' + (status === 'vencida' ? 'neg-text' : '') + '">(' + dueNote(dates.due, status) + ')</span></span>' +
         mineLineHtml(c, key, status, left) +
         '<span class="kpi-sub">' + situation + '</span>' +
-        (total > 0 ? '<div class="cc-actions"><button class="btn ' + (status === 'paga' ? 'btn-ghost' : 'btn-primary') + ' btn-sm" type="button" data-inv-paid="' + c.id + '" data-key="' + key + '">' +
-          (status === 'paga' ? (partial ? 'Desfazer pagamento' : 'Desmarcar paga') : advanced > 0 ? 'Pagar o que falta' : 'Pagar fatura') + '</button></div>' : '') +
+        '<div class="cc-actions">' + (total > 0 ? '<button class="btn ' + (status === 'paga' ? 'btn-ghost' : 'btn-primary') + ' btn-sm" type="button" data-inv-paid="' + c.id + '" data-key="' + key + '">' +
+          (status === 'paga' ? (partial ? 'Desfazer pagamento' : 'Desmarcar paga') : advanced > 0 ? 'Pagar o que falta' : 'Pagar fatura') + '</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" type="button" data-inv-check="' + c.id + '" data-key="' + key + '" title="Compare com a fatura do banco e ache o que faltou anotar">Conferir fatura</button></div>' +
       '</div>' +
       '<div class="kpi avail cc-limit"><span class="kpi-lbl">Limite disponível</span><strong class="tabular">' + fmtMoney(Math.max(0, limit - used)) + '</strong>' +
         '<div class="progress thin" role="img" aria-label="Limite usado: ' + Math.round(pct * 100) + '%"><span style="width:' + (pct*100) + '%; background:' + (pct >= 0.9 ? 'var(--critical)' : pct >= 0.7 ? 'var(--warning)' : 'var(--brand)') + '"></span></div>' +

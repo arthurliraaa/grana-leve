@@ -5,6 +5,10 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-08', title: 'Conferir a fatura sem sofrimento', items: [
+    {title: 'Ache o que faltou anotar', go: 'cartoes', text: 'Em cada cartão, “Conferir fatura”: digite o total do banco e veja a diferença, marcando o que já achou. As marcas ficam guardadas.'},
+    {title: 'Ou deixe o app comparar', go: 'cartoes', text: 'Escolha a fatura em PDF, OFX ou CSV (lida só no seu aparelho): o app mostra o que falta, o que está a mais e o que tem outro valor, e você adiciona com um toque.'}
+  ]},
   {id: '2026-12-07', title: 'Quanto posso gastar por dia?', items: [
     {title: 'Um valor por dia até o salário', go: 'dashboard', text: 'No Início, o app divide o que sobra nas contas (depois do que vence antes) pelos dias até o salário. Se faltar, mostra quanto e qual pagamento pesa mais.'},
     {title: 'Atalho “Anotar gasto”', go: 'dashboard', text: 'Com o app instalado, segure o ícone (no Android) ou clique com o botão direito (no computador) e vá direto ao lançamento.'}

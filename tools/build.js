@@ -21,7 +21,9 @@ export async function buildSite(){
   // As fontes ficam em fonts/ (copiadas abaixo); o CSS (sem bundle) só aponta para elas com ../fonts/.
   const css = await build({...common, entryPoints: {style: 'css/style.css'}, outdir: 'dist/css', entryNames: '[name]-[hash]'});
   const outputs = meta => Object.keys(meta.outputs).filter(f => !f.endsWith('.map')).map(f => f.replace(/^dist\//, ''));
-  const jsFile = outputs(js.metafile).find(f => js.metafile.outputs['dist/' + f].entryPoint), cssFile = outputs(css.metafile)[0];
+  // As partes sob demanda também aparecem com entryPoint no relatório: o principal é o que nasce de js/app.js (a ordem da lista muda).
+  const jsFile = outputs(js.metafile).find(f => js.metafile.outputs['dist/' + f].entryPoint === 'js/app.js'), cssFile = outputs(css.metafile)[0];
+  if (!jsFile) throw new Error('build: não achei o arquivo principal (js/app.js)');
   const chunkFiles = outputs(js.metafile).filter(f => f !== jsFile);
 
   // index.html: troca o CSS e o módulo pelos arquivos com hash.

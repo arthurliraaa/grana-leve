@@ -40,6 +40,8 @@ de pagar as faturas.
 - **Lembrete de primeiros passos** (e-mail, uma vez por pessoa): quem criou a conta e não começou a usar (ou não confirmou o e-mail) recebe um único lembrete. Nada sai sozinho: a lista é conferida e o envio é ligado por quem administra o projeto: [`docs/lembrete-primeiros-passos.md`](docs/lembrete-primeiros-passos.md).
 - **Quanto posso gastar por dia**: no Início, o que sobra nas contas depois do que vence antes do salário, dividido pelos
   dias que faltam. Com o app instalado, o atalho **Anotar gasto** no ícone vai direto ao lançamento.
+- **Conferir fatura**: em cada cartão, compare com o banco digitando o total (com marcas do que já achou) ou escolhendo a
+  fatura em PDF, OFX ou CSV: o app mostra o que falta, o que está a mais e o que tem outro valor.
 - **Importar extrato**: lê um OFX (conta ou cartão), um CSV ou, de forma aproximada, um PDF de fatura ou extrato, tudo neste aparelho (o OFX ou o CSV gerado no banco é o mais preciso), mostra os lançamentos com
   categoria sugerida e marca o que já existe, e grava na conta ou no cartão escolhido. Dá para desfazer a importação.
 - **Meu salário**: o líquido calculado vira uma previsão que se repete todo mês (uma por emprego), no dia escolhido (por exemplo, o 5º dia
