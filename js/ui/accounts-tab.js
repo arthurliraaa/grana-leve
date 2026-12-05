@@ -7,6 +7,7 @@ import {creditDay, nextCredit, creditedOn, creditDate} from '../domain/vouchers.
 import {money, fmtMoney, splitAmount} from '../domain/money.js';
 import {findById, sum, uid} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
+import {invoiceLeftMine} from '../domain/invoice-split.js';
 import {invoiceLabel} from '../domain/cards.js';
 
 import {badgeHtml, pickerHtml, readPicker, wirePicker} from './brand-picker.js';
@@ -239,7 +240,9 @@ var PAY_MODES = [
 // Pagamento adiantado: a fatura continua aberta e o valor sai da conta escolhida.
 async function addInvoiceAdvance(card, key, choice){
   var adv = Object.assign({}, card.invoiceAdvances || {});
-  adv[key] = Cards.invoiceAdvances(card, key).concat([{id: uid(), date: choice.date, amount: choice.paidNow, accountId: choice.accountId || null, createdAt: Date.now()}]);
+  var item = {id: uid(), date: choice.date, amount: choice.paidNow, accountId: choice.accountId || null, createdAt: Date.now()};
+  if (choice.covers) item.covers = choice.covers;
+  adv[key] = Cards.invoiceAdvances(card, key).concat([item]);
   await Store.update(k(), 'cards', card.id, {invoiceAdvances: adv});
   card.invoiceAdvances = adv;
   renderAll();
@@ -286,13 +289,15 @@ export async function toggleInvoicePaid(cardId, key){
     // O que falta pagar (sem o que já foi adiantado); full é o valor da fatura.
     var full = Cards.invoiceDueTotal(State.transactions, card, key), advanced = Cards.invoiceAdvanced(card, key);
     var total = Cards.invoiceLeft(State.transactions, card, key);
+    // Quanto do que falta é meu: só faz sentido perguntar de quem é o dinheiro quando há parte de outras pessoas.
+    var mineLeft = invoiceLeftMine(State.transactions, card, key), shared = mineLeft > 0.004 && total - mineLeft > 0.004;
     var stillOpen = Cards.invoiceStatus(card, key, todayKey()) === 'aberta';
     var accOpts = State.accounts.map(function(a){ return {id: a.id, label: a.name + ' (saldo ' + fmtMoney(accountBalance(a)) + ')'}; }).concat([{id:'', label:'Não descontar de nenhuma conta'}]);
     var choice = await openModal({
       title: 'Pagar fatura',
       body: '<p>Fatura de ' + label + ' do ' + escapeHtml(card.name) + ': ' + (advanced > 0 ?
           'falta <strong class="tabular">' + fmtMoney(total) + '</strong> (total ' + fmtMoney(full) + ', já pago ' + fmtMoney(advanced) + ').' :
-          '<strong class="tabular">' + fmtMoney(total) + '</strong>.') + '</p>' +
+          '<strong class="tabular">' + fmtMoney(total) + '</strong>.') + (shared ? ' Do que falta, <strong class="tabular">' + fmtMoney(mineLeft) + '</strong> é seu.' : '') + '</p>' +
         (reopened ? '<p class="field-hint">Esta fatura já tinha sido paga, mas chegaram compras novas. Aqui você paga só o que chegou.</p>' :
           stillOpen ? '<p class="field-hint">Esta fatura ainda recebe compras: se você passar algo no cartão depois, o valor novo volta a aparecer para pagar.</p>' : '') +
         '<fieldset class="option-cards pay-modes"><legend class="sr-only">Como você pagou?</legend>' + PAY_MODES.filter(function(m){ return !reopened || m.id === 'total' || m.id === 'adiantado'; }).map(function(m, i){
@@ -309,6 +314,9 @@ export async function toggleInvoicePaid(cardId, key){
           '<div class="field"><label for="ipParcel">Valor de cada parcela</label><span class="money-input"><span>R$</span>' +
             '<input id="ipParcel" name="parcel" type="text" data-money autocomplete="off" inputmode="decimal"></span>' +
             '<span class="field-hint">O que o banco mostrou, já com juros.</span></div></div>' +
+        (shared ? '<fieldset class="radio-group pay-covers" data-part hidden><legend>Este dinheiro é</legend>' +
+          '<label class="check"><input type="radio" name="covers" value="mine" checked> meu: abate primeiro a minha parte (' + fmtMoney(mineLeft) + ')</label>' +
+          '<label class="check"><input type="radio" name="covers" value="others"> de outras pessoas, que me passaram: a minha parte continua faltando</label></fieldset>' : '') +
         '<p class="pay-sum tabular" id="ipSum" aria-live="polite"></p>' +
         (State.accounts.length ? '<div class="field"><label for="ipAcc">Paguei com a conta</label><select id="ipAcc" name="acc">' + optionsHtml(accOpts, payAccountFor(card)) + '</select>' +
           '<span class="field-hint">Pode ser a conta de outro banco: o valor sai do saldo da conta escolhida.</span></div>' : '') +
@@ -353,6 +361,7 @@ export async function toggleInvoicePaid(cardId, key){
         var mode = form.mode.value || 'total';
         var out = {mode: mode, accountId: form.acc ? form.acc.value : '', date: date, paidNow: total};
         if (mode === 'total') return out;
+        if (form.covers && form.covers.value === 'others') out.covers = 'others';
         var paidNow = money(form.paidNow.value), rest = money(total - paidNow);
         if (form.paidNow.value === '' || !(paidNow >= 0)) return {error: 'Informe quanto você pagou agora.'};
         if ((mode === 'aberto' || mode === 'adiantado') && !(paidNow > 0)) return {error: 'Informe quanto você pagou. Se não pagou nada, deixe a fatura em aberto.'};
@@ -374,6 +383,7 @@ export async function toggleInvoicePaid(cardId, key){
     var rec = {accountId: choice.accountId, amount: choice.paidNow, date: choice.date, createdAt: Date.now()};
     if (choice.mode !== 'total'){
       Object.assign(rec, {mode: choice.mode, total: total, rest: choice.rest});
+      if (choice.covers) rec.covers = choice.covers;
       if (choice.mode === 'parcelado') Object.assign(rec, {n: choice.n, parcel: choice.parcel});
       fees = feeTxs(card, key, choice);
     }

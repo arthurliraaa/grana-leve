@@ -97,16 +97,40 @@ L.run(async ({page}) => {
   await L.tab(page, 'lancamentos');
   L.ok(/gastos R\$\s?900,00 \(seus R\$\s?300,00 · de outras pessoas R\$\s?600,00\)/.test(await L.text(page, '#txSummary')), 'resumo da lista: total, seus e de outras pessoas');
 
-  L.section('Fatura paga em parte: a sua parte continua toda a pagar');
+  L.section('Fatura paga em parte: o que se paga abate primeiro a sua parte');
   const key = await page.evaluate(async (c, d) => { const {invoiceKeyFor} = await import('/js/domain/cards.js'); return invoiceKeyFor(d, c); }, card, L.monthKey(-2) + '-15');
-  await L.patchDb(page, `u.cards[0].invoiceAdvances = {[arg.key]: [{id: 'ad1', amount: 350, date: arg.today}]};`, {key, today});
+  await L.patchDb(page, `u.cards[0].invoiceAdvances = {[arg.key]: [{id: 'ad1', amount: 40, date: arg.today}]};`, {key, today});
+  await L.tab(page, 'dashboard'); await L.sleep(200);
+  const f1 = await tile('Falta pagar');
+  L.ok(L.moneyOf(f1.val) === 360 && /Desse total, seu\s*R\$\s?60,00/.test(f1.text), 'pagou 40 de 400: falta 360, dos quais 60 são seus');
+  await L.patchDb(page, `u.cards[0].invoiceAdvances = {[arg.key]: [{id: 'ad1', amount: 100, date: arg.today}]};`, {key, today});
   await L.tab(page, 'dashboard'); await L.sleep(200);
   const f2 = await tile('Falta pagar');
-  L.ok(L.moneyOf(f2.val) === 400 - 350 && /Desse total, seu\s*R\$\s?50,00/.test(f2.text), 'pagou 350 de 400: falta 50, e os 50 são seus (a sua parte de 100 limitada ao que falta)');
-  await L.patchDb(page, `u.cards[0].invoiceAdvances = {[arg.key]: [{id: 'ad1', amount: 150, date: arg.today}]};`, {key, today});
+  L.ok(L.moneyOf(f2.val) === 300 && /Desse total, seu\s*R\$\s?0,00/.test(f2.text) && /Outras pessoas\s*R\$\s?300,00/.test(f2.text), 'pagou a sua parte (100): falta 300, nada seu, tudo de outras pessoas');
+  const c2b = await L.text(page, '#summaryCards .sum-card:nth-child(2)');
+  L.ok(/Falta pagar R\$\s?300,00 neste mês, dos quais R\$\s?0,00 são seus/.test(c2b), 'a frase do cartão de gastos acompanha');
+  await page.click('[data-sum-more="2"]'); await L.sleep(150);
+  const rows2 = await page.$$eval('#sumD2 .bp-row', els => els.map(e => [...e.children].map(c => c.textContent.trim()).join(' | ')));
+  L.ok(rows2.some(r => /^Itaú \| R\$\s?[\d.,]+ \| R\$\s?300,00 \| R\$\s?0,00$/.test(r)), 'por banco: Itaú falta 300 e nada disso é seu');
+  await page.click('[data-sum-more="2"]'); await L.sleep(100);
+  // O pagamento aqui não saiu de conta, então o saldo segue 3.100; falta 300, que Maria ainda vai devolver.
+  const st2 = await L.text(page, '#monthStatus');
+  L.ok(/ainda faltam R\$\s?300,00 para pagar, então sobram R\$\s?2\.800,00, ou R\$\s?3\.100,00 se te devolverem/.test(st2), 'a frase do Início se atualiza com o pagamento');
+  await L.tab(page, 'cartoes'); await L.sleep(200);
+  L.ok(/Faturas a pagar\s*R\$\s?300,00\s*Desse total, seu: R\$\s?0,00/.test(await L.text(page, '#walletSummary')), 'Contas e cartões mostra o mesmo');
+  L.section('Pagamento com dinheiro de outras pessoas e devolução já recebida');
+  await L.patchDb(page, `u.cards[0].invoiceAdvances = {[arg.key]: [{id: 'ad1', amount: 150, date: arg.today, covers: 'others'}]};`, {key, today});
   await L.tab(page, 'dashboard'); await L.sleep(200);
   const f3 = await tile('Falta pagar');
-  L.ok(L.moneyOf(f3.val) === 250 && /Desse total, seu\s*R\$\s?100,00/.test(f3.text), 'pagou 150 de 400: falta 250, dos quais 100 são seus e 150 de outras pessoas');
+  L.ok(L.moneyOf(f3.val) === 250 && /Desse total, seu\s*R\$\s?100,00/.test(f3.text), 'pagou 150 com dinheiro dos outros: falta 250, e os seus 100 continuam');
+  await L.patchDb(page, `u.cards[0].invoiceAdvances = {};
+    u.receivables = [{id: 'r2', person: 'Maria', kind: 'cartao', totalAmount: 300, receivedAmount: 300, linked: true, createdAt: 1, payments: [{id: 'p1', date: arg.today, amount: 300, accountId: 'a1', asIncome: false, txId: 'dev'}]}];
+    u.transactions.push({id: 'dev', type: 'income', refund: true, amount: 300, category: 'recebimento', date: arg.today, accountId: 'a1', receivableId: 'r2', createdAt: 5});`, {today});
+  await L.tab(page, 'dashboard'); await L.sleep(200);
+  const s4 = await tile('Saldo do mês');
+  L.ok(/R\$\s?3\.000,00/.test(s4.text) && !/R\$\s?3\.300,00/.test(s4.text), 'Maria já devolveu para a conta (saldo 3.400): paga a fatura de 400 e sobram 3.000, sem contar os 300 duas vezes');
+  await L.patchDb(page, `u.transactions = u.transactions.filter(t => t.id !== 'dev');`);
+  await L.patchDb(page, `u.receivables = [];`);
   await L.patchDb(page, `u.cards[0].invoiceAdvances = {};`);
 
   L.section('Celular');

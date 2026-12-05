@@ -5,6 +5,10 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-06', title: 'Pagou a fatura? Os números acompanham', items: [
+    {title: 'O que você paga abate primeiro a sua parte', go: 'cartoes', text: 'Adiantou ou pagou parte de uma fatura? A coluna “Seu”, o “Se te devolverem” e as frases do Início agora diminuem junto. Se o dinheiro era de outras pessoas, marque isso na hora de pagar.'},
+    {title: 'Sem contar devolução duas vezes', go: 'dashboard', text: 'O que já devolveram para uma das suas contas está no saldo e não entra de novo no “se te devolverem”.'}
+  ]},
   {id: '2026-12-05', title: 'Cobrança em PDF', items: [
     {title: 'Mande a cobrança como PDF', go: 'compromissos', text: 'Em Compromissos, ao cobrar, toque em “Gerar PDF para enviar”: sai uma folha com quem deve, o que está sendo cobrado, os valores e a chave Pix, pronta para mandar.'}
   ]},

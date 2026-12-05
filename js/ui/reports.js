@@ -8,6 +8,7 @@ import {sum} from '../domain/util.js';
 import {myShare, othersShare, whoLabel} from '../domain/transactions.js';
 import {findById} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
+import {carryMine, invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
 import {invoiceDates, invoiceLabel} from '../domain/cards.js';
 
 import {labelOf, toast, icon} from './dom.js';
@@ -21,11 +22,12 @@ import {State, catLabel, expenseCategoryTotals, expenseCats, installmentGroups, 
 // Parte da fatura que é minha: minhas compras + saldo de faturas anteriores pago em parte (é dívida minha).
 function invoiceParts(c, key){
   var items = invoiceItems(c, key).filter(function(t){ return !(t.installment && t.installment.settled); });
-  var carry = Cards.carryTotal(c, key);
-  var mine = money(sum(items, myShare) + carry), others = money(sum(items, othersShare));
-  var left = invoiceStatus(c, key) === 'paga' ? 0 : Cards.invoiceLeft(State.transactions, c, key);
-  return {items: items, carry: carry, mine: mine, others: others, total: money(mine + others), left: left,
-    leftMine: money(Math.min(left, Math.max(0, mine)))};
+  var carry = Cards.carryTotal(c, key), cm = carryMine(State.transactions, c, key);
+  var mine = money(sum(items, myShare) + cm), others = money(sum(items, othersShare) + carry - cm);
+  var paid = invoiceStatus(c, key) === 'paga';
+  var left = paid ? 0 : Cards.invoiceLeft(State.transactions, c, key);
+  return {items: items, carry: carry, carryMine: cm, mine: mine, others: others, total: money(mine + others), left: left,
+    leftMine: paid ? 0 : invoiceLeftMine(State.transactions, c, key)};
 }
 var PURCHASE_COLS = [60, 148, 86, 66, 66, 68];
 function purchaseHeader(w){ w.header(['Data', 'Descrição', 'Categoria', 'Minha parte', 'Outras pessoas', 'Total'], PURCHASE_COLS); }
@@ -92,7 +94,7 @@ export async function generateAllInvoicesPdf(offset){
       purchaseHeader(w);
       f.P.items.forEach(function(t){ purchaseRow(w, t); });
     }
-    f.P.carry && w.row(['', 'Saldo de faturas anteriores', '', fmtMoney(f.P.carry), fmtMoney(0), fmtMoney(f.P.carry)], PURCHASE_COLS);
+    f.P.carry && w.row(['', 'Saldo de faturas anteriores', '', fmtMoney(f.P.carryMine), fmtMoney(money(f.P.carry - f.P.carryMine)), fmtMoney(f.P.carry)], PURCHASE_COLS);
     w.row(['', 'Total de ' + f.card.name, '', fmtMoney(f.P.mine), fmtMoney(f.P.others), fmtMoney(f.P.total)], PURCHASE_COLS, {bold:true});
     w.space(14);
   });
@@ -109,7 +111,12 @@ export async function generateAllInvoicesPdf(offset){
     w.row(['Nas contas hoje', fmtMoney(cash)], [260, 140]);
     w.row(['Faltam pagar (todos os cartões)', fmtMoney(tot.left)], [260, 140]);
     w.row(['Sobra se ninguém devolver', fmtMoney(money(cash - tot.left))], [260, 140], {bold:true});
-    w.row(['Sobra se te devolverem (só a sua parte)', fmtMoney(money(cash - tot.leftMine))], [260, 140], {bold:true});
+    var pending = found.filter(function(f){ return f.P.left > 0; }).map(function(f){ return {card: f.card, key: f.key}; }), later = [];
+    State.cards.forEach(function(c){
+      Cards.invoiceKeys(State.transactions, c).forEach(function(kk){ if (Cards.invoiceDates(kk, c).due.slice(0, 7) > mk.key && invoiceStatus(c, kk) !== 'paga') later.push({card: c, key: kk}); });
+    });
+    w.row(['Do que falta, a sua parte', fmtMoney(tot.leftMine)], [260, 140]);
+    w.row(['Sobra se te devolverem o que falta devolver', fmtMoney(money(cash - tot.left + othersOwedBack(State.transactions, State.receivables, pending, later)))], [260, 140], {bold:true});
   }
   w.footer();
   showPdf(w.doc, 'grana-leve-faturas-' + mk.key + '.pdf', 'Faturas · ' + title);

@@ -7,6 +7,7 @@ import {todayKey, formatDateBr, monthLabelOf, shiftMonthKey} from '../domain/dat
 import {money, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
+import {invoiceLeftMine} from '../domain/invoice-split.js';
 import {invoiceKeyFor, invoiceDates, invoiceLabel} from '../domain/cards.js';
 import {pickerHtml, readPicker, wirePicker} from './brand-picker.js';
 
@@ -164,6 +165,13 @@ export async function cardReport(cardId){
 /* ---------- Cartões e faturas ---------- */
 
 export var INVOICE_PILL = {aberta:'good', fechada:'warning', vencida:'critical', paga:'good'};
+// No cartão: quanto do que falta é meu (só quando há parte de outras pessoas na fatura).
+function mineLineHtml(card, key, status, left){
+  if (status === 'paga' || !(left > 0)) return '';
+  var others = Cards.invoiceItems(State.transactions, card, key).some(function(t){ return othersShare(t) > 0; });
+  if (!others) return '';
+  return '<span class="kpi-sub cc-mine tabular">Do que falta, seu: <strong>' + fmtMoney(invoiceLeftMine(State.transactions, card, key)) + '</strong></span>';
+}
 
 // Resumo de "Contas e cartões": dinheiro nas contas, faturas que se pagam neste mês e quanto sobra.
 // "Faturas a pagar" é o total das faturas (inclusive a parte de outras pessoas); embaixo, quanto é seu.
@@ -171,7 +179,7 @@ export var INVOICE_PILL = {aberta:'good', fechada:'warning', vencida:'critical',
 function nextMonthHtml(next, cash, after, afterMine){
   function neg(v){ return '<strong class="tabular ' + (v < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(v) + '</strong>'; }
   var hasMine = next.mine < next.total - 0.004 || Math.abs(after - afterMine) >= 0.005;
-  var out = money(next.total + next.fixedTotal), outMine = money(next.mine + next.fixedTotal);
+  var out = money(next.total + next.fixedTotal), outMine = money(next.total - next.owed + next.fixedTotal);
   var lines = '<span class="ws-next-title">Mês que vem · ' + monthLabelOf(next.key) + '</span>' +
     (next.total > 0 ? '<span class="ws-next-line">Faturas dos cartões: <strong class="tabular">' + fmtMoney(next.total) + '</strong>' + (next.mine < next.total - 0.004 ? ', dos quais <strong class="tabular">' + fmtMoney(next.mine) + '</strong> são seus' : '') + '</span>' : '') +
     (next.fixedTotal > 0 ? '<span class="ws-next-line">Contas fixas previstas: <strong class="tabular">' + fmtMoney(next.fixedTotal) + '</strong> <small class="tx-meta">(' + next.fixed.slice(0, 4).map(function(o){ return escapeHtml(o.name) + ' ' + fmtMoney(o.amount); }).join(', ') + (next.fixed.length > 4 ? ' e mais ' + (next.fixed.length - 4) : '') + '; ainda não lançadas)</small></span>' : '') +
@@ -190,7 +198,7 @@ export function renderWalletSummary(){
   var cash = State.accounts.length ? totalAccountsBalance() : null;
   function box(label, value, sub, cls){ return '<div class="ws-box"><span class="tile-lbl">' + label + '</span><strong class="tabular ' + (cls || '') + '">' + fmtMoney(value) + '</strong>' + (sub ? '<span class="tile-sub">' + sub + '</span>' : '') + '</div>'; }
   // Três caixas que se leem como uma conta: o que há nas contas − o que falta nas faturas do mês = o que sobra.
-  var rest = mp.invoices, after = cash === null ? 0 : money(cash - rest), afterMine = cash === null ? 0 : money(cash - mp.invoicesMine), showCards = State.cards.length > 0;
+  var rest = mp.invoices, after = cash === null ? 0 : money(cash - rest), afterMine = cash === null ? 0 : money(cash - rest + mp.invoicesOwed), showCards = State.cards.length > 0;
   el.innerHTML = (showCards ? invoicePdfButtonsHtml() : '') + '<div class="ws-eq">' +
     (cash !== null ? box('Nas contas', cash, State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta'), cash < 0 ? 'neg-text' : '') : '') +
     (showCards ? (cash !== null ? '<span class="ws-op" aria-hidden="true">−</span>' : '') + box('Faturas a pagar', rest, rest > 0 ? 'Desse total, seu: ' + fmtMoney(mp.invoicesMine) : 'nenhuma fatura a pagar neste mês') : '') +
@@ -199,7 +207,7 @@ export function renderWalletSummary(){
       two('Se ninguém devolver', after, after < 0 ? 'neg-text' : 'pos-text', true) + two('Se te devolverem', afterMine, afterMine < 0 ? 'neg-text' : 'pos-text', true) + '</span></div>') : '') +
     '</div>' +
     (showCards && (next.total > 0 || next.fixedTotal > 0) ? nextMonthHtml(next, cash, after, afterMine) : '') +
-    (showCards ? '<p class="ws-note">“Faturas a pagar” é o que ainda falta das faturas que vencem neste mês (o que você já pagou ou adiantou não entra), com tudo o que está nelas, inclusive a parte de outras pessoas.</p>' : '');
+    (showCards ? '<p class="ws-note">“Faturas a pagar” é o que ainda falta das faturas que vencem neste mês (o que você já pagou ou adiantou não entra), com tudo o que está nelas, inclusive a parte de outras pessoas. O que você paga abate primeiro a sua parte; “se te devolverem” soma a parte das outras pessoas que ainda não entrou numa conta.</p>' : '');
 }
 // Cartões aparecem dentro do bloco do banco (renderBanks, em accounts-tab.js).
 export function renderCards(){
@@ -252,6 +260,7 @@ export function cardHtml(c){
         '<span class="cc-facts tabular">' + (status !== 'paga' && advanced > 0 ? 'Total ' + fmtMoney(total) + ' · já pago ' + fmtMoney(advanced) + ' · ' : status !== 'paga' ? 'Total ' + fmtMoney(total) + ' · ' : '') +
           (status === 'aberta' ? 'fecha ' + formatDateBr(dates.closing) + ' · ' : '') + 'vence ' + formatDateBr(dates.due) +
           ' <span class="' + (status === 'vencida' ? 'neg-text' : '') + '">(' + dueNote(dates.due, status) + ')</span></span>' +
+        mineLineHtml(c, key, status, left) +
         '<span class="kpi-sub">' + situation + '</span>' +
         (total > 0 ? '<div class="cc-actions"><button class="btn ' + (status === 'paga' ? 'btn-ghost' : 'btn-primary') + ' btn-sm" type="button" data-inv-paid="' + c.id + '" data-key="' + key + '">' +
           (status === 'paga' ? (partial ? 'Desfazer pagamento' : 'Desmarcar paga') : advanced > 0 ? 'Pagar o que falta' : 'Pagar fatura') + '</button></div>' : '') +

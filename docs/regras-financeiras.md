@@ -341,3 +341,15 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - **"Teve gastos ou ganhos?"**: aparece só logo depois de um login de verdade (entrar, criar a conta
   ou o link do e-mail). Recarregar a página ou reabrir com a conta já aberta não pergunta de novo.
 - O backup inclui as contas fixas.
+
+## De quem é o que falta pagar (`js/domain/invoice-split.js`)
+- **Pagamento de uma parte** (adiantamento, rotativo ou parcelamento) abate **primeiro a sua parte** da fatura; o que passar
+  disso abate a parte das outras pessoas. No pagamento dá para dizer que “o dinheiro é de outras pessoas” (`covers: 'others'`):
+  aí a sua parte continua inteira, até o que falta.
+- **Saldo levado** para as próximas faturas segue como seu só na fração que continuou sua depois do pagamento.
+- **Fatura paga que recebeu compra nova:** o “seu” é o das compras que chegaram depois.
+- **Se te devolverem** = nas contas − o que falta pagar + a parte das outras pessoas no que falta, **menos o que já entrou numa
+  conta** (recebimento com conta escolhida). Recebimento sem conta (em mãos, ou o registro automático pelas faturas) não mexe no
+  saldo e continua contando. Quem “não vai devolver” não entra. Parcelas de meses seguintes não entram no mês.
+- Vale no Início (frase, quadros, “Gastos do mês” por banco, próximos pagamentos), em Contas e cartões, nos PDFs das faturas e
+  no simulador.

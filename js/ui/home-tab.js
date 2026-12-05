@@ -207,7 +207,7 @@ export function monthStatusHtml(){
   if (sp.saldoMine < 0) out += ' <span class="neg-text">Atenção: o mês fecha no vermelho.</span>';
   else if (sp.saldoAll < 0) out += ' Fica negativo até te devolverem.';
   if (!sp.hasAcc && f.balanceEnd !== f.balanceDone) out += ' Previsão para o fim do mês: ' + sal(f.balanceEnd) + '.';
-  else if (sp.hasAcc && Math.abs(sp.endAll - sp.saldoAll) >= 0.005) out += ' Com o que ainda vai entrar (' + m(f.expectedIncome) + '), termina o mês com ' + sal(sp.endAll) + '.';
+  else if (sp.hasAcc && Math.abs(sp.endAll - sp.saldoAll) >= 0.005) out += ' Com o que ainda vai entrar (' + m(f.expectedIncome) + '), termina o mês com ' + sal(sp.endAll) + (two2 ? ', ou ' + sal(sp.endMine) + ' se te devolverem' : '') + '.';
   return out;
 }
 export function sumCard(n, iconName, title, value, valueCls, sub, extra, details){
@@ -261,7 +261,9 @@ export function renderSummary(){
     (hasAcc ? State.accounts.map(function(a){ var b = accountBalance(a); return detailRow(escapeHtml(a.name), fmtMoney(b), b < 0 ? 'neg-text' : ''); }).join('') : '') +
     detailRow('Ganhos do mês', fmtMoney(t.incomeDone) + (f.expectedIncome > 0 ? ' <small>+ ' + fmtMoney(f.expectedIncome) + ' esperado</small>' : '')) +
     (hasAcc ? detailRow('Ganhos − gastos do mês', fmtMoney(f.balanceDone), f.balanceDone < 0 ? 'neg-text' : '') + detailRow('Sobra depois de pagar o que falta', fmtMoney(sp0.saldoAll), sp0.saldoAll < 0 ? 'neg-text' : '') : '') +
+    (hasAcc && Math.abs(sp0.saldoMine - sp0.saldoAll) >= 0.005 ? detailRow('E se te devolverem', fmtMoney(sp0.saldoMine), sp0.saldoMine < 0 ? 'neg-text' : '') : '') +
     (hasAcc ? (Math.abs(sp0.endAll - sp0.saldoAll) >= 0.005 ? detailRow('Previsto no fim do mês', fmtMoney(sp0.endAll), sp0.endAll < 0 ? 'neg-text' : '') : '') : (f.balanceEnd !== f.balanceDone ? detailRow('Previsto no fim do mês', fmtMoney(f.balanceEnd), f.balanceEnd < 0 ? 'neg-text' : '') : '')) +
+    (hasAcc && Math.abs(sp0.endAll - sp0.saldoAll) >= 0.005 && Math.abs(sp0.endMine - sp0.endAll) >= 0.005 ? detailRow('Previsto, se te devolverem', fmtMoney(sp0.endMine), sp0.endMine < 0 ? 'neg-text' : '') : '') +
     detailRow('Guardado nas metas', fmtMoney(f.savedInGoals)) +
     detailRow('Me devem', fmtMoney(f.toReceive)) +
     goLink(hasAcc ? 'cartoes' : 'lancamentos', hasAcc ? 'Ver contas' : 'Ver ganhos e gastos'));
@@ -287,7 +289,7 @@ export function renderSummary(){
           '<span role="cell" class="tabular">' + fmtMoney(r.mine) + '</span></a>';
       }).join('') +
       '<div class="bp-row bp-total" role="row"><span role="cell">Total</span><span role="cell" class="tabular">' + fmtMoney(mp.paid) + '</span><strong role="cell" class="tabular">' + fmtMoney(mp.left) + '</strong><span role="cell" class="tabular">' + fmtMoney(mp.leftMine) + '</span></div></div>' +
-      '<p class="sum-caption sum-explain">“Seu” é a parte do que falta que é realmente sua; o resto é de outras pessoas, que vão te devolver.</p>' :
+      '<p class="sum-caption sum-explain">“Seu” é a parte do que falta que é realmente sua: o que você paga ou adianta da fatura abate primeiro a sua parte. O resto é de outras pessoas.</p>' :
       '<p class="sum-caption">Nenhum pagamento neste mês ainda.</p>') +
     goLink('limites', 'Planejar gastos'));
   // 3. Próximos pagamentos: faturas, contas fixas e dívidas (cada um leva para a sua área)
@@ -316,7 +318,7 @@ export var CALC_RULES = [
   ['Esperado', 'Soma as previsões de entrada ainda não recebidas e os ganhos com data futura no mês.'],
   ['Total × realmente meu', 'Quando você paga uma compra para outra pessoa ou divide uma compra, o dinheiro sai do seu cartão ou conta, mas só a sua parte é gasto seu. O app mostra sempre as duas versões: o total (o que sai de verdade) e o que é realmente seu.'],
   ['Cartão de crédito', 'Cada compra no cartão (ou parcela) conta como gasto no mês em que vence a fatura dela, como no app do banco: compra de 04/10 com fatura vencendo em novembro conta em novembro. No mês da compra ela aparece só como aviso. A compra feita no dia do fechamento (ou depois) já vai para a fatura seguinte.'],
-  ['Pagar a fatura', 'Não é um gasto novo (as compras já contaram). Se você escolher uma conta ao marcar a fatura como paga, o valor sai do saldo dessa conta.'],
+  ['Pagar a fatura', 'Não é um gasto novo (as compras já contaram). Se você escolher uma conta ao marcar a fatura como paga, o valor sai do saldo dessa conta. Pagando só uma parte, ela abate primeiro o que é seu; se o dinheiro era de outras pessoas, marque isso no pagamento.'],
   ['Falta pagar', 'Tudo o que ainda vai sair neste mês, no valor total das faturas (com a parte de outras pessoas): o que falta das faturas que vencem no mês (já sem o que foi adiantado ou pago), as contas fixas ainda não lançadas e os gastos agendados. Embaixo, quanto desse total é realmente seu.'],
   ['Saldo do mês', 'Com contas cadastradas: o disponível nas contas menos o que ainda falta pagar. O que já foi pago (como uma fatura quitada) já saiu do disponível e não é descontado de novo. São dois saldos: “com a fatura total” desconta tudo o que falta (inclusive a parte de outras pessoas) e “só com os meus gastos” desconta apenas a parte que é sua. Sem contas: ganhos menos gastos.'],
   ['Gastos do mês', 'O número grande é tudo o que saiu no mês, inclusive o que é de outras pessoas e elas vão te devolver. Embaixo, quanto disso é realmente seu. “Falta pagar” soma o que ainda vai sair (faturas que vencem no mês, contas fixas ainda não lançadas e gastos agendados) e diz quanto é seu. No +, o mesmo por banco: pago, falta e a parte sua.'],
@@ -330,7 +332,8 @@ export function explainReturn(){
   openModal({title: 'Os dois saldos', submitLabel: null, cancelLabel: 'Entendi',
     body: '<p>Quando você paga algo para outra pessoa ou divide uma compra, o dinheiro sai da sua conta ou do seu cartão, mas só a sua parte é gasto seu.</p>' +
       '<p><strong>Se ninguém devolver</strong>: quanto sobra pagando tudo o que falta, inclusive a parte das outras pessoas.</p>' +
-      '<p><strong>Se te devolverem</strong>: quanto sobra quando elas pagarem a parte delas. Só a sua parte sai do seu bolso.</p>'});
+      '<p><strong>Se te devolverem</strong>: quanto sobra contando com a parte delas no que falta pagar. O que já entrou numa das suas contas está no saldo e não é contado de novo.</p>' +
+      '<p>O que você paga ou adianta de uma fatura abate primeiro a sua parte (no pagamento dá para dizer que o dinheiro era das outras pessoas).</p>'});
 }
 export async function calcHelp(){
   await openModal({

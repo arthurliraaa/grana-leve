@@ -2446,3 +2446,10 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
   .inv-nav button .ico{ width:18px; height:18px; }
   .toast-btn{ min-height:44px; padding:6px 12px; }
 }
+
+/* Pagar fatura: de quem é o dinheiro; no cartão, quanto do que falta é meu. */
+.pay-covers{ display:grid; gap:6px; }
+.pay-covers[hidden]{ display:none; }
+.pay-covers .check{ align-items:flex-start; min-height:44px; }
+.pay-covers .check input{ flex:none; margin-top:2px; }
+.cc-mine strong{ color: var(--text-primary); }

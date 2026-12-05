@@ -7,8 +7,9 @@ import {todayKey, monthKeyOf, monthBounds, monthLabelOf, shiftMonthKey, monthsBe
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
+import {invoiceLeftMine} from '../domain/invoice-split.js';
 import * as Tx from '../domain/transactions.js';
-import {myShare, isPersonal} from '../domain/transactions.js';
+import {isPersonal} from '../domain/transactions.js';
 import {projectCash, firstRedMonth, splitInstallments, goalUseImpact} from '../domain/simulate.js';
 import {Store} from '../data/store.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast} from './dom.js';
@@ -30,10 +31,7 @@ function invoicesMineDue(key){
   State.cards.forEach(function(c){
     Cards.invoiceKeys(State.transactions, c).forEach(function(ik){
       if (Cards.invoiceDates(ik, c).due.slice(0, 7) !== key) return;
-      var left = Cards.invoiceLeft(State.transactions, c, ik);
-      if (!(left > 0)) return;
-      var its = Cards.invoiceItems(State.transactions, c, ik).filter(function(t){ return !(t.installment && t.installment.settled); });
-      tot += Math.min(left, Math.max(0, sum(its, myShare) + Cards.carryTotal(c, ik)));
+      tot += invoiceLeftMine(State.transactions, c, ik);
     });
   });
   return money(tot);
@@ -64,7 +62,7 @@ function baselineMonths(n, useSalary){
   var debtMonthly = sumMoney(State.debts, function(d){ var left = Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)); return left > 0 && Number(d.monthlyPayment) > 0 ? Math.min(Number(d.monthlyPayment), left) : 0; });
   for (var i = 0; i < n; i++){
     var key = shiftMonthKey(cur, i);
-    var out = i === 0 ? mp.leftMine : money(invoicesMineDue(key) + sumMoney(billMonth(key).filter(function(o){ return !o.paid && !o.skipped; }), function(o){ return o.amount; }) + debtMonthly);
+    var out = i === 0 ? Math.max(0, money(mp.left - mp.owedBack)) : money(invoicesMineDue(key) + sumMoney(billMonth(key).filter(function(o){ return !o.paid && !o.skipped; }), function(o){ return o.amount; }) + debtMonthly);
     var pending = forecastOccurrences(key).filter(function(o){ return o.received === undefined; });
     var inc = i === 0 ? f.expectedIncome : sumMoney(pending, function(o){ return o.f.amount; });
     var hasSalary = pending.some(function(o){ return o.f.category === 'salario'; }) || (i === 0 && txForMonth(curKey).some(function(t){ return t.type === 'income' && t.category === 'salario' && isPersonal(t); }));

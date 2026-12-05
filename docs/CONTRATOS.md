@@ -200,6 +200,13 @@ bloqueada, sem `no_emails`, ainda sem lembrete, e: e-mail nunca confirmado, ou c
 `send_onboarding_nudges(p_limit = 100, p_days = 3)` envia por `user_email` (Brevo), marca só quem teve o pedido aceito e devolve quantos saíram
 (no máximo 250 por chamada). Nenhuma das duas é chamável por `anon`/`authenticated`. Nada é agendado pela migração. Tudo em `docs/lembrete-primeiros-passos.md`.
 
+## De quem é o que falta nas faturas
+`js/domain/invoice-split.js`: `invoiceLeftMine(list, card, key)`, `invoiceMineTotal`, `carryMine`,
+`othersOwedBack(list, receivables, pending, later)` (`pending`/`later`: `[{card, key}]`). `invoiceAdvances[key][]` e
+`invoicePayments[key]` aceitam `covers: 'others'`. `monthPayments()` devolve também `invoicesOwed` e `owedBack`; “se te devolverem”
+= disponível − falta + `owedBack`. Não calcule “a minha parte do que falta” com `min(falta, minha parte)`: use `invoiceLeftMine`.
+Regras em `docs/regras-financeiras.md`.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e
