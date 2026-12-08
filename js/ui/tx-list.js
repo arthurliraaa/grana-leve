@@ -348,7 +348,7 @@ export function renderTransactionsTab(){
   document.getElementById('txSummary').innerHTML = bits.map(function(x){ return '<span>' + escapeHtml(x) + '</span>'; }).join(' ');
   var list = document.getElementById('txList');
   if (view === 'cal'){ renderTxCalendar(mb, tx, list); return; }
-  if (!tx.length){ list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + '<p class="empty-state">' + (searchAll ? 'Nada encontrado em nenhum mês. Tente o nome, o valor (150 ou 150,75), a data (10/12) ou o cartão.' : filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>'; return; }
+  if (!tx.length){ list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + '<p class="empty-state">' + (searchAll ? 'Nada encontrado em nenhum mês. Tente o nome, o cartão, o valor (150 ou 150,75) ou a data (10/12).' : filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>'; return; }
   var shown = sortTxView(tx), cut = searchAll && shown.length > 300;
   if (cut) shown = shown.slice(0, 300);
   list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + listWithRefundGroups(shown) + (cut ? '<p class="tx-meta">Mostrando 300 de ' + tx.length + '. Digite mais para afinar a busca.</p>' : '');

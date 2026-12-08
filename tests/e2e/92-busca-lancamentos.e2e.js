@@ -43,5 +43,5 @@ L.run(async ({page}) => {
   L.ok(/Nada encontrado em nenhum mês/.test(await search('zzzz')), 'sem resultado, sugere o que digitar');
   await search('');
   L.ok(!/Todos os meses/.test(await L.text(page, '#txMonthLabel')), 'apagando a busca, volta ao mês');
-  L.ok(/Nome, valor, data ou cartão/.test(await page.$eval('#txSearch', e => e.placeholder)), 'o campo diz o que dá para digitar');
+  L.ok(/Nome, valor ou data/.test(await page.$eval("#txSearch", e => e.placeholder)), 'o campo diz o que dá para digitar');
 });
