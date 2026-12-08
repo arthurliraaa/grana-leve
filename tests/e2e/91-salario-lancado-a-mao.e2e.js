@@ -14,8 +14,7 @@ L.run(async ({page}) => {
   L.section('O Início diz o que ainda vai entrar');
   let st = await L.text(page, '#monthStatus');
   L.ok(/Com o que ainda vai entrar \(R\$\s?1\.830,62\)/.test(st) && /Ainda a entrar: Salário R\$\s?1\.830,62 \(dia 25\/11\)/.test(st), 'nomeia o que falta entrar, com o valor e o dia');
-  await page.$eval('#monthStatus [data-open-forecasts]', e => e.click()); await L.sleep(400);
-  L.ok(!(await page.$eval('#forecastPanel', e => e.hidden)), '“Ver as previsões” leva às Previstas, já abertas');
+  L.ok(!/Previsto e não confirmado/.test(st), 'salário que ainda vai cair (dia 25) não é tratado como atrasado');
 
   L.section('Salário lançado pelo botão +');
   await page.click('#fabAdd'); await L.sleep(400);
@@ -53,4 +52,16 @@ L.run(async ({page}) => {
   await L.submitModal(page); await L.sleep(900);
   await L.tab(page, 'dashboard'); await L.sleep(400);
   L.ok(!/Ainda a entrar: Salário/.test(await L.text(page, '#monthStatus')), 'um lançamento de valor um pouco diferente também cobre a previsão');
+
+  L.section('Previsto que já devia ter caído: não é somado e pergunta');
+  await L.patchDb(page, `u.transactions = u.transactions.filter(t => t.category !== 'salario'); u.forecasts[0].salary.rule = {type: 'day', day: 5}; u.forecasts[0].date = arg.d; u.forecasts[0].received = {};`, {d: month + '-05'});
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(600);
+  if (await L.modalOpen(page)) await L.closeModal(page);
+  st = await L.text(page, '#monthStatus');
+  L.ok(/Previsto e não confirmado: Salário R\$\s?1\.830,62 \(era para 05\/11\)/.test(st) && !/Com o que ainda vai entrar/.test(st), 'a data passou: sai da conta do fim do mês e aparece como pergunta');
+  L.ok(!!(await page.$('#monthStatus [data-salary-confirm]')) && !!(await page.$('#monthStatus [data-salary-skip]')), 'com “Registrar que caiu” e “Já lancei, não contar”');
+  await page.$eval('#monthStatus [data-salary-skip]', e => e.click()); await L.sleep(400);
+  await L.submitModal(page); await L.sleep(700);
+  await L.tab(page, 'dashboard'); await L.sleep(400);
+  L.ok(!/Previsto e não confirmado|Ainda a entrar/.test(await L.text(page, '#monthStatus')), '“Já lancei, não contar” tira a pergunta');
 });

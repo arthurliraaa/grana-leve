@@ -392,5 +392,8 @@ algum tempo depois da publicação.
 - Quantos lançamentos cobrem previsões: os ganhos de salário do mês menos as previsões que já estão como recebidas (pelo “Já caiu”,
   que registra o dia em `salary.months[mês].date`, ou por “Pular este mês”). Com mais de um emprego, o lançamento cobre a
   previsão de valor mais parecido.
-- A frase do mês lista o que ainda está previsto (`pendingIncomeList`: previsões não recebidas e ganhos agendados), com o dia
-  (“era para” se já passou) e o caminho para as Previstas.
+- “Ainda vai entrar” (frase do mês, quadro “Esperado ainda”, fim do mês) soma **só o que ainda está por vir** (data depois de hoje):
+  previsões não recebidas e ganhos agendados. A previsão que **já devia ter caído e não foi confirmada** não é somada: a frase a
+  mostra à parte, “Previsto e não confirmado: … (era para dd/mm)”, com “Registrar que caiu” e “Já lancei, não contar” (salário) ou
+  “Ver as previsões” (outros), para não dar a falsa impressão de dinheiro a caminho (`pendingIncomeList`, dash-data.js).
+- Também cobre a previsão de salário um ganho do mês com o mesmo valor (no centavo), mesmo com outra categoria ou descrição.

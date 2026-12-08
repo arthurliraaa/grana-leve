@@ -35,7 +35,13 @@ function receivedMonth(f, key){
   return m && m.date ? monthKeyOf(m.date) : key;
 }
 export function assumeManualSalary(occs, key, forecasts, transactions){
-  var txs = (transactions || []).filter(function(t){ return isSalaryIncome(t) && monthKeyOf(t.date) === key; });
+  // Também vale um ganho do mês com o MESMO valor (no centavo) de uma previsão de salário pendente, mesmo com outra categoria ou
+  // descrição (quem anotou como “recebimento” ou “pagamento”).
+  var sameAmount = occs.filter(function(o){ return o.f.category === 'salario' && o.received === undefined; }).map(function(o){ return Math.round(Number(o.f.amount) * 100); });
+  var txs = (transactions || []).filter(function(t){
+    if (monthKeyOf(t.date) !== key) return false;
+    return isSalaryIncome(t) || (t.type === 'income' && !t.refund && !t.receivableId && !t.reversal && sameAmount.indexOf(Math.round(Number(t.amount) * 100)) >= 0);
+  });
   if (!txs.length) return occs;
   var accounted = 0;
   forecasts.forEach(function(f){

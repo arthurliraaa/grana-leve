@@ -22,7 +22,9 @@ import {State, URGENCY_RANK, accountMoves, expenseCategoryTotals, forecastOccurr
 export function dashboardFigures(){
   var cur = monthBounds(0), today = todayKey();
   var t = monthTotals(cur.key);
-  var pendingForecast = sumMoney(forecastOccurrences(cur.key).filter(function(o){ return o.received === undefined; }), function(o){ return o.f.amount; });
+  // Só o que ainda está por vir (a data não passou) entra em “ainda vai entrar”. Previsão que já devia ter caído e não foi confirmada
+  // não é somada (daria a falsa impressão de dinheiro a caminho): ela aparece à parte, para a pessoa dizer se já caiu.
+  var pendingForecast = sumMoney(forecastOccurrences(cur.key).filter(function(o){ return o.received === undefined && o.date > todayKey(); }), function(o){ return o.f.amount; });
   var expectedIncome = money(pendingForecast + t.incomeScheduled);
   var balanceDone = money(t.incomeDone - t.expenseDone);
   return {
@@ -36,12 +38,15 @@ export function dashboardFigures(){
     toReceive: sumMoney(State.receivables, recvRemaining)
   };
 }
-// O que ainda vai entrar neste mês (previsões não recebidas e ganhos agendados): [{name, amount, date}], pela data.
+// O que ainda está previsto neste mês: [{name, amount, date, late, id, salary}], pela data. late: a data já passou e a previsão não
+// foi confirmada (não entra nas somas; a tela pergunta se já caiu).
 export function pendingIncomeList(){
   var cur = monthBounds(0).key, today = todayKey();
-  var list = forecastOccurrences(cur).filter(function(o){ return o.received === undefined; }).map(function(o){ return {name: o.f.description || 'Ganho previsto', amount: o.f.amount, date: o.date}; });
+  var list = forecastOccurrences(cur).filter(function(o){ return o.received === undefined; }).map(function(o){
+    return {name: o.f.description || 'Ganho previsto', amount: o.f.amount, date: o.date, late: o.date <= today, id: o.f.id, salary: !!(o.f.salary && o.f.salary.rule)};
+  });
   State.transactions.forEach(function(t){
-    if (t.type === 'income' && !t.refund && t.date > today && t.date.slice(0, 7) === cur) list.push({name: t.description || 'Ganho agendado', amount: Number(t.amount) || 0, date: t.date});
+    if (t.type === 'income' && !t.refund && t.date > today && t.date.slice(0, 7) === cur) list.push({name: t.description || 'Ganho agendado', amount: Number(t.amount) || 0, date: t.date, late: false, id: '', salary: false});
   });
   return list.filter(function(x){ return x.amount > 0; }).sort(function(a, b){ return a.date.localeCompare(b.date); });
 }

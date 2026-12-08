@@ -40,3 +40,11 @@ test('13º, férias e estorno não contam como salário', () => {
   assert.equal(um(inc('y', '2026-12-05', 900, {refund: true})), undefined);
   assert.equal(um(inc('z', '2026-12-05', 1800, {category: 'outros_receita', description: 'Salário de dezembro'})), 1800, 'descrição “salário” em outra categoria vale');
 });
+
+test('ganho com o mesmo valor da previsão vale mesmo com outra categoria e descrição', () => {
+  const f = [{id: 'f1', category: 'salario', received: {}}];
+  const o = assumeManualSalary([occ('f1', '2026-12-05', 1830.62)], KEY, f, [inc('t', '2026-12-05', 1830.62, {category: 'recebimento', description: 'Pix da empresa'})]);
+  assert.equal(o[0].received, 1830.62);
+  const outro = assumeManualSalary([occ('f1', '2026-12-05', 1830.62)], KEY, f, [inc('t', '2026-12-05', 1800, {category: 'recebimento', description: 'Pix'})]);
+  assert.equal(outro[0].received, undefined, 'valor diferente e sem a palavra salário: não é adotado');
+});
