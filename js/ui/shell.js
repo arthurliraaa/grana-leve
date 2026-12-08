@@ -621,6 +621,12 @@ async function clickHome(t, e){
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
     if (t.closest('[data-closing-open]')){ withPart('closing', function(m){ m.openClosing(); }); return true; }
     if (t.closest('[data-closing-hide]')){ setPref('closingSeen', shiftMonthKey(monthBounds(0).key, -1)); renderClosingCard(); return true; }
+    if ((el = t.closest('[data-dc-toggle]'))){
+      var dk = el.getAttribute('data-dc-toggle'), card = el.closest('.debt-card'), nowOpen = !card.classList.contains('dc-open');
+      card.classList.toggle('dc-open', nowOpen); el.setAttribute('aria-expanded', String(nowOpen));
+      State.dcOpen = State.dcOpen || {}; State.dcOpen[dk] = nowOpen;
+      return true;
+    }
     if ((el = t.closest('[data-toggle-form]'))){
       var box = document.getElementById(el.getAttribute('data-toggle-form')), opening = !box.classList.contains('open');
       box.classList.toggle('open', opening); el.setAttribute('aria-expanded', String(opening));

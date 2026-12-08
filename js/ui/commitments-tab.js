@@ -92,13 +92,28 @@ function listWithDone(list, isDone, cardFn, label, stateKey, grid){
   return open.map(cardFn).join('') + (done.length ? '<details class="done-items" data-done-key="' + escapeHtml(stateKey) + '"' + (State.doneOpen[stateKey] ? ' open' : '') + '><summary>' +
     label + ' (' + done.length + ')</summary><div class="debt-grid">' + done.map(cardFn).join('') + '</div></details>' : '');
 }
+// No celular cada compromisso é uma linha compacta (nome, o que vem e quanto falta) que abre o cartão completo ao tocar. No computador a linha
+// não aparece e o cartão fica inteiro, como sempre. O que a pessoa abriu fica aberto ao atualizar; o que pede atenção (aviso da outra pessoa,
+// parcelas para atualizar) já vem aberto. kind: 'd' (dívida) ou 'r' (a receber).
+function compactCard(kind, id, o){
+  State.dcOpen = State.dcOpen || {};
+  var key = kind + id, open = State.dcOpen[key] === undefined ? !!o.attention : !!State.dcOpen[key];
+  return {cls: (open ? ' dc-open' : '') + (o.late ? ' dc-late' : ''), sum:
+    '<button type="button" class="dc-sum" data-dc-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '">' +
+      '<span class="dc-main"><strong>' + escapeHtml(o.name) + '</strong><small' + (o.late ? ' class="neg-text"' : '') + '>' + escapeHtml(o.detail) + (o.attention ? ' · precisa de atenção' : '') + '</small></span>' +
+      '<span class="dc-amt tabular">' + fmtMoney(o.amount) + '</span>' + icon('chevron-right') +
+      '<span class="dc-bar" aria-hidden="true"><span style="width:' + Math.round(o.pct * 100) + '%"></span></span></button>'};
+}
 function debtCardHtml(d){
   var remaining = debtLeft(d);
   var pct = d.totalAmount > 0 ? Math.min(1, Number(d.paidAmount||0)/Number(d.totalAmount)) : 0;
   var done = remaining <= 0;
   var per = Number(d.monthlyPayment) || 0;
   var total = per ? Math.ceil(Number(d.totalAmount || 0) / per - 0.0001) : 0, left = per ? Math.ceil(remaining / per - 0.0001) : 0;
-  return '<div class="debt-card">' +
+  var dpend = d.shared && d.shared.sid ? pendingPaidEvents(sharedRowOf(d.shared.sid)) : [];
+  var cc = compactCard('d', d.id, {name: d.name, amount: remaining, pct: pct, attention: dpend.length > 0, late: false,
+    detail: done ? 'Quitada' : per ? 'Parcela ' + fmtMoney(per) + ' · faltam cerca de ' + left + ' de ' + total : 'Falta pagar'});
+  return '<div class="debt-card' + cc.cls + '">' + cc.sum +
     '<div class="budget-top"><h4>'+escapeHtml(d.name)+'</h4><span class="card-tags"><span class="pill">' + escapeHtml(labelOf(DEBT_KINDS, d.kind) || 'Dívida') + '</span>' +
       (done ? '' : urgencySelectHtml('debts', d, d.name)) + '</span></div>' +
     (d.shared ? '<span class="tx-meta">Cobrança enviada por ' + escapeHtml(d.shared.from) + ' em ' + formatDateBr(d.shared.at) + '</span>' : '') +
@@ -453,7 +468,10 @@ export function recvCardHtml(r){
   var due = recvNextDue(r);
   var late = !done && due && due < todayKey();
   var lateHtml = late ? ' · <strong style="color:var(--critical)">atrasado</strong>' : '';
-  return '<div class="debt-card">' +
+  var rpend = r.sharedId ? pendingPaidEvents(sharedRowOf(r.sharedId)) : [];
+  var cc = compactCard('r', r.id, {name: r.description || labelOf(RECV_KINDS, r.kind), amount: remaining, pct: pct, late: late, attention: !done && (rpend.length > 0 || !!recvBehind(r)),
+    detail: r.forgiven ? 'Não vai devolver' : done ? 'Recebido' : (info ? 'Parcela ' + info.next + ' de ' + info.n + (due ? ' · vence ' + formatDateBr(due) : '') : due ? 'Combinado para ' + formatDateBr(due) : 'Sem data') + (late ? ' · atrasado' : '')});
+  return '<div class="debt-card' + cc.cls + '">' + cc.sum +
     '<div class="budget-top"><h4>'+escapeHtml(r.description || labelOf(RECV_KINDS, r.kind))+'</h4><span class="card-tags"><span class="pill brand">' + escapeHtml(labelOf(RECV_KINDS, r.kind)) + (info ? ' · ' + info.n + 'x' : '') + '</span>' +
       (done ? '' : urgencySelectHtml('receivables', r, r.person)) + '</span></div>' +
     (recvCardLine(r) && !done ? '<span class="tx-meta">' + recvCardLine(r) + '</span>' : '') +

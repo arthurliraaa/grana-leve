@@ -231,6 +231,11 @@ faturas seguintes” abre fechado, a menos que a pessoa tenha escolhido abrir. E
 linha (só quando é a versão simples, sem `.tr`) e os dois PDFs ficam lado a lado. No fim do `style.css` há o **piso de 12 px** para rótulos, dicas e etiquetas
 no celular (só o número do selinho do sino fica menor); ao criar um rótulo novo, use pelo menos `.75rem`.
 
+## Compromissos: linha compacta (celular)
+`compactCard(tipo, id, {name, detail, amount, pct, late, attention})` em commitments-tab.js devolve a classe do cartão e a linha `.dc-sum`
+(`[data-dc-toggle="d|r + id"]`); `debtCardHtml` e `recvCardHtml` a usam. CSS: a linha só existe até 620 px, e `.debt-card:not(.dc-open) > :not(.dc-sum)`
+esconde o resto. O clique é tratado em shell.js e guarda o estado em `State.dcOpen`.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

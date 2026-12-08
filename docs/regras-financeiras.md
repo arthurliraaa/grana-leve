@@ -422,3 +422,10 @@ O Início não mostra saldo negativo nem “o mês fecha no vermelho”: “Quan
 - Compromissos (≤ 620 px): sem textos de ajuda; a lista vem primeiro e o formulário abre pelo botão “Nova dívida” / “Novo valor a receber”
   (e se recolhe sozinho depois de salvar). No computador nada muda.
 - Avisos (“Gasto registrado… Desfazer”) têm a largura do texto, até a largura da tela.
+
+## Compromissos no celular: linhas compactas
+- Até 620 px, cada dívida e cada valor a receber é uma **linha de ~87 px** (nome, o que vem — parcela, data ou “atrasado” — e quanto falta, com uma barra fina);
+  tocar abre o cartão completo (urgência, barra, total, recebido e todos os botões) e tocar de novo fecha. O atrasado ganha uma faixa vermelha.
+- O que a pessoa abriu fica aberto enquanto o app está aberto (`State.dcOpen`). O que pede atenção (aviso da outra pessoa esperando confirmação,
+  parcelas para atualizar pelas faturas) já vem aberto e a linha diz “precisa de atenção”.
+- Os botões do grupo (“Registrar tudo”, “Cobrar tudo”) ficam à vista. No computador a linha não aparece e o cartão é o de sempre.
