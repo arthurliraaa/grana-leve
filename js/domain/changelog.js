@@ -5,13 +5,6 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
-  {id: '2026-12-10', title: 'Salário contado uma vez só', items: [
-    {title: 'Lançou o salário? Ele deixa de ser “a entrar”', go: 'dashboard', text: 'Ao anotar um ganho de salário pelo botão +, o salário previsto do mês passa a valer como recebido. Antes ele podia aparecer duas vezes: já entrou e ainda vai entrar.'},
-    {title: 'O que ainda vai entrar, com nome', go: 'dashboard', text: 'A frase do mês agora diz o que está previsto (nome, valor e dia) e leva às Previstas.'}
-  ]},
-  {id: '2026-12-09', title: 'Fatura do Inter em PDF agora é lida', items: [
-    {title: 'Datas, parcelas e valor antecipado', go: 'cartoes', text: 'O app lê a fatura do Inter (com datas como “06 de nov. 2026”), põe cada parcela no mês dela, ignora os pagamentos e, em “Conferir fatura”, entende o valor antecipado.'}
-  ]},
   {id: '2026-12-08', title: 'Conferir a fatura sem sofrimento', items: [
     {title: 'Ache o que faltou anotar', go: 'cartoes', text: 'Em cada cartão, “Conferir fatura”: digite o total do banco e veja a diferença, marcando o que já achou. As marcas ficam guardadas.'},
     {title: 'Ou deixe o app comparar', go: 'cartoes', text: 'Escolha a fatura em PDF, OFX ou CSV (lida só no seu aparelho): o app mostra o que falta, o que está a mais e o que tem outro valor, e você adiciona com um toque.'}
@@ -20,18 +13,8 @@ export var CHANGELOG = [
     {title: 'Um valor por dia até o salário', go: 'dashboard', text: 'No Início, o app divide o que sobra nas contas (depois do que vence antes) pelos dias até o salário. Se faltar, mostra quanto e qual pagamento pesa mais.'},
     {title: 'Atalho “Anotar gasto”', go: 'dashboard', text: 'Com o app instalado, segure o ícone (no Android) ou clique com o botão direito (no computador) e vá direto ao lançamento.'}
   ]},
-  {id: '2026-12-06', title: 'Pagou a fatura? Os números acompanham', items: [
-    {title: 'O que você paga abate primeiro a sua parte', go: 'cartoes', text: 'Adiantou ou pagou parte de uma fatura? A coluna “Seu”, o “Se te devolverem” e as frases do Início agora diminuem junto. Se o dinheiro era de outras pessoas, marque isso na hora de pagar.'},
-    {title: 'Sem contar devolução duas vezes', go: 'dashboard', text: 'O que já devolveram para uma das suas contas está no saldo e não entra de novo no “se te devolverem”.'}
-  ]},
   {id: '2026-12-05', title: 'Cobrança em PDF', items: [
     {title: 'Mande a cobrança como PDF', go: 'compromissos', text: 'Em Compromissos, ao cobrar, toque em “Gerar PDF para enviar”: sai uma folha com quem deve, o que está sendo cobrado, os valores e a chave Pix, pronta para mandar.'}
-  ]},
-  {id: '2026-12-04', title: 'Sobreaviso do seu jeito', items: [
-    {title: 'Escolha como cada hora é paga', go: 'lancamentos', text: 'Na calculadora do salário, o sobreaviso paga 1/3 da hora normal por padrão. Agora você pode escolher 2/3, outra porcentagem ou um valor fixo por hora.'}
-  ]},
-  {id: '2026-12-03', title: 'Salário em menos espaço', items: [
-    {title: 'Lista que abre e fecha', go: 'dashboard', text: 'O cartão do salário ficou compacto. Os ganhos além do salário ficam numa lista que você abre ou fecha, e o app lembra a sua escolha.'}
   ]},
   {id: '2026-12-02', title: 'O saldo do vale segue o dia em que ele cai', items: [
     {title: 'Só conta o crédito depois que cai', go: 'cartoes', text: 'Com o dia informado, o saldo do vale espera o crédito. Caiu antes? Toque em “Já caiu”. Não caiu no dia? Toque em “Ainda não caiu”.'},
