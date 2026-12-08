@@ -36,6 +36,15 @@ export function dashboardFigures(){
     toReceive: sumMoney(State.receivables, recvRemaining)
   };
 }
+// O que ainda vai entrar neste mês (previsões não recebidas e ganhos agendados): [{name, amount, date}], pela data.
+export function pendingIncomeList(){
+  var cur = monthBounds(0).key, today = todayKey();
+  var list = forecastOccurrences(cur).filter(function(o){ return o.received === undefined; }).map(function(o){ return {name: o.f.description || 'Ganho previsto', amount: o.f.amount, date: o.date}; });
+  State.transactions.forEach(function(t){
+    if (t.type === 'income' && !t.refund && t.date > today && t.date.slice(0, 7) === cur) list.push({name: t.description || 'Ganho agendado', amount: Number(t.amount) || 0, date: t.date});
+  });
+  return list.filter(function(x){ return x.amount > 0; }).sort(function(a, b){ return a.date.localeCompare(b.date); });
+}
 // Os números do mês nas duas versões: o TOTAL (tudo o que saiu, inclusive o que é de outras pessoas e
 // elas vão devolver) e o que é REALMENTE MEU. Mesma regra em todas as telas.
 export function spendFigures(){

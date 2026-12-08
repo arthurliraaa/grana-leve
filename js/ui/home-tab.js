@@ -19,7 +19,7 @@ import {renderNewsCard} from './mascot.js';
 import {deltaBadge, renderBackupBanner, routeOf, setForecastOpen, showTab, withPart} from './shell.js';
 import {State, URGENCY_MARK, accountBalance, catBadge, catLabel, expenseCats, forecastOccurrences, k, sortTransactions, totalAccountsBalance, voucherOf} from './state.js';
 import {accountSelectHtml, fold, renderTransactionsTab} from './tx-list.js';
-import {DASH_MAX, DASH_MIN, dailyFigures, dashMonth, dashboardFigures, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
+import {DASH_MAX, DASH_MIN, dailyFigures, dashMonth, dashboardFigures, pendingIncomeList, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
 import {openAllBanksDetail, openAllInvoicesDetail, openBankDetail, openCategoryDetail, openCompareDetail, openInvoiceDetail} from './dash-details.js';
 import {renderBarChart, renderCreditDebit, renderDonut, renderInvoiceSplit} from './dash-charts.js';
 export * from './dash-data.js';
@@ -226,6 +226,15 @@ export function renderDailyCard(){
     '</ul><p class="daily-note">Não conta dívidas sem data, vales' + (d.incoming > 0.004 ? ' nem os ' + fmtMoney(d.incoming) + ' que ainda devem entrar antes disso' : ' nem ganhos que ainda vão entrar') + '.' +
       (d.hasSalary ? '' : ' <button type="button" class="linklike" data-salary-open="">Informe quando cai o seu salário</button>') + '</p></details>';
 }
+// “Ainda a entrar”: o que a previsão do mês ainda espera, com nome e dia, e o caminho para marcar o que já caiu.
+function pendingIncomeHtml(){
+  var list = pendingIncomeList();
+  if (!list.length) return '';
+  var today = todayKey();
+  return ' <span class="pending-in">Ainda a entrar: ' + list.slice(0, 3).map(function(x){
+    return escapeHtml(x.name) + ' <strong class="tabular">' + fmtMoney(x.amount) + '</strong> <small>(' + (x.date <= today ? 'era para ' : 'dia ') + formatDateBr(x.date) + ')</small>';
+  }).join(', ') + (list.length > 3 ? ' e mais ' + (list.length - 3) : '') + '. Já recebeu? <button type="button" class="linklike" data-open-forecasts>Ver as previsões</button>.</span>';
+}
 // Linha do topo do Início: a situação do mês numa frase.
 export function monthStatusHtml(){
   var sp = spendFigures(), f = sp.f, t = f.t;
@@ -242,8 +251,8 @@ export function monthStatusHtml(){
     (two2 ? ' <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button>' : '');
   if (sp.saldoMine < 0) out += ' <span class="neg-text">Atenção: o mês fecha no vermelho.</span>';
   else if (sp.saldoAll < 0) out += ' Fica negativo até te devolverem.';
-  if (!sp.hasAcc && f.balanceEnd !== f.balanceDone) out += ' Previsão para o fim do mês: ' + sal(f.balanceEnd) + '.';
-  else if (sp.hasAcc && Math.abs(sp.endAll - sp.saldoAll) >= 0.005) out += ' Com o que ainda vai entrar (' + m(f.expectedIncome) + '), termina o mês com ' + sal(sp.endAll) + (two2 ? ', ou ' + sal(sp.endMine) + ' se te devolverem' : '') + '.';
+  if (!sp.hasAcc && f.balanceEnd !== f.balanceDone) out += ' Previsão para o fim do mês: ' + sal(f.balanceEnd) + '.' + pendingIncomeHtml();
+  else if (sp.hasAcc && Math.abs(sp.endAll - sp.saldoAll) >= 0.005) out += ' Com o que ainda vai entrar (' + m(f.expectedIncome) + '), termina o mês com ' + sal(sp.endAll) + (two2 ? ', ou ' + sal(sp.endMine) + ' se te devolverem' : '') + '.' + pendingIncomeHtml();
   return out;
 }
 export function sumCard(n, iconName, title, value, valueCls, sub, extra, details){

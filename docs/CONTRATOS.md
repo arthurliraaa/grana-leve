@@ -218,6 +218,11 @@ Parte `reconcile` (`withPart('reconcile', m => m.openReconcile(cardId, key))`, b
 `reconcileInvoice(bank, app, {from, to, elsewhere})`, `explainDiff(bankTotal, appTotal, app)`, `parcelOf(texto)`; valores
 assinados (compra positiva). `openTxModal(t)` aceita `t.pay` (forma de pagamento inicial) num lançamento novo.
 
+## Previsão de salário marcada por lançamento manual
+`adoptSalaryIncome(listaDeLancamentosSalvos)` (salary-plan.js, chamada por `saveTransactions`): grava `received[mês]` e `autoTx[mês]` na
+previsão. `liveForecasts()` (state.js) ignora `received[mês]` quando o lançamento de `autoTx[mês]` não existe mais.
+`pendingIncomeList()` (dash-data.js) alimenta o “Ainda a entrar” da frase do mês.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

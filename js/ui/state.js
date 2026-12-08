@@ -117,6 +117,12 @@ export function cardUsed(card){ return Cards.cardUsed(State.transactions, card, 
 // Previsões como valem hoje: um ganho “recebido antes” cujo lançamento foi apagado deixa de abater o salário previsto.
 function liveForecasts(){
   return State.forecasts.map(function(f){
+    // Salário marcado como recebido porque a pessoa lançou o ganho à mão (autoTx): se esse lançamento sumir, volta a ser esperado.
+    if (f.autoTx){
+      var rec = Object.assign({}, f.received || {});
+      Object.keys(f.autoTx).forEach(function(m){ if (!findById(State.transactions, f.autoTx[m])) delete rec[m]; });
+      f = Object.assign({}, f, {received: rec});
+    }
     var paid = f.salary && f.salary.paid;
     if (!paid) return f;
     var live = {};

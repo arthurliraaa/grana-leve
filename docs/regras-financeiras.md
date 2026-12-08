@@ -383,3 +383,11 @@ algum tempo depois da publicação.
   adiantadas ficam na data da compra. “PAGAMENTO ON LINE” é ignorado.
 - **Antecipado:** um crédito do banco igual a um pagamento adiantado registrado na fatura conta como conferido (e é descontado do
   total do app). Sem arquivo, se o total digitado bate melhor com “total − adiantado”, a comparação usa esse valor.
+
+## Salário lançado à mão e “ainda a entrar”
+- Um ganho novo da categoria **salário** (botão +, aba de ganhos, chat, importação) marca como **recebida** a previsão de salário
+  do mês dele (`adoptSalaryIncome`, salary-plan.js); com mais de um emprego, a de valor mais parecido; ganho dos últimos dias do mês
+  anterior vale para a previsão do mês seguinte se ela estiver a até 10 dias. O vínculo fica em `forecast.autoTx[mês] = id do
+  lançamento`: apagado o lançamento, a previsão volta a ser esperada. Ganhos de outras categorias (13º, auxílio…) não marcam nada.
+- A frase do mês lista o que ainda está previsto (`pendingIncomeList`: previsões não recebidas e ganhos agendados), com o dia
+  (“era para” se já passou) e o caminho para marcar o que já caiu.

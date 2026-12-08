@@ -619,6 +619,7 @@ async function clickHome(t, e){
       return true;
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
+    if (t.closest('[data-open-forecasts]')){ showTab('lancamentos'); setForecastOpen(true); return true; }
     if ((el = t.closest('[data-go]'))){ e.preventDefault(); showTab(el.getAttribute('data-go')); return true; }
     if (t.closest('#dashDetailsBtn')){
       State.dashDetails = !State.dashDetails;

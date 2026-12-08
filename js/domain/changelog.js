@@ -5,6 +5,10 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-10', title: 'Salário contado uma vez só', items: [
+    {title: 'Lançou o salário? Ele deixa de ser “a entrar”', go: 'dashboard', text: 'Ao anotar um ganho de salário pelo botão +, o salário previsto do mês passa a valer como recebido. Antes ele podia aparecer duas vezes: já entrou e ainda vai entrar.'},
+    {title: 'O que ainda vai entrar, com nome', go: 'dashboard', text: 'A frase do mês agora diz o que está previsto (nome, valor e dia) e leva às Previstas.'}
+  ]},
   {id: '2026-12-09', title: 'Fatura do Inter em PDF agora é lida', items: [
     {title: 'Datas, parcelas e valor antecipado', go: 'cartoes', text: 'O app lê a fatura do Inter (com datas como “06 de nov. 2026”), põe cada parcela no mês dela, ignora os pagamentos e, em “Conferir fatura”, entende o valor antecipado.'}
   ]},
