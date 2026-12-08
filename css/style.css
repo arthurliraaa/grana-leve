@@ -2512,3 +2512,57 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .daily-x:hover{ background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .daily-head{ padding-right:30px; }
 @media (max-width: 620px){ .daily-head{ padding-right:40px; } .daily-x{ width:44px; height:44px; top:2px; right:2px; } .budget-details > summary{ padding-block:13px; } }
+
+/* ===== Celular: primeiro o que importa ===== */
+.month-kpis{ display:none; }
+@media (max-width: 620px){
+  /* Ganhos e gastos e Contas e cartões: sem o texto de ajuda; e sem o cartão “Novo lançamento” (o + do rodapé já faz isso). */
+  #tab-lancamentos > .tab-intro, #tab-cartoes > .tab-intro{ display:none; }
+  #tab-lanc > .card:first-of-type .card-head h3{ display:none; }
+  #tab-lanc > .card:first-of-type .card-head{ margin:0; }
+  #tab-lanc .tx-mobile-open{ display:none; }
+  #tab-lanc > .card:first-of-type{ padding:8px 12px; }
+
+  /* Contas e cartões: “nas contas − faturas = sobra” numa linha, e os PDFs lado a lado. */
+  .ws-eq:not(:has(.tr)){ grid-template-columns: minmax(0,1fr) 14px minmax(0,1fr) 14px minmax(0,1fr); gap:2px; }
+  .ws-eq:not(:has(.tr)) .ws-box{ padding:8px 4px; gap:1px; }
+  .ws-eq:not(:has(.tr)) .ws-box .tile-lbl{ font-size:.72rem; }
+  .ws-eq:not(:has(.tr)) .ws-box strong{ font-size:clamp(.8rem, 3.6vw, 1rem); overflow-wrap:anywhere; }
+  .ws-eq:not(:has(.tr)) .ws-box .tile-sub{ font-size:.66rem; line-height:1.25; }
+  .ws-eq:not(:has(.tr)) .ws-op{ font-size:.95rem; }
+  .ws-actions{ flex-wrap:nowrap; gap:8px; margin:0 0 10px; }
+  .ws-actions .btn{ flex:1 1 0; min-width:0; padding:8px 6px; font-size:.78rem; line-height:1.2; }
+  .ws-actions .btn .ico{ display:none; }
+
+  /* Início: três números grandes no lugar do parágrafo. */
+  .month-kpis:not(:empty){ display:grid; gap:6px; margin-top:6px; }
+  .ms-numbers{ display:none; }
+  .mk-row{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+  .mk-hero{ grid-column:1 / -1; }
+  .mk-hero + .mk:last-child{ grid-column:1 / -1; }
+  .mk{ display:grid; gap:1px; padding:8px 8px; border:1px solid var(--border); border-radius:12px; background: var(--surface-2); }
+  .mk-lbl{ font-size:.72rem; font-weight:700; color: var(--text-secondary); }
+  .mk-val{ font-size:1.1rem; overflow-wrap:anywhere; }
+  .mk-hero .mk-val{ font-size:1.7rem; }
+  .mk-sub{ margin:0; font-size:.82rem; color: var(--text-secondary); }
+  .mk-sub strong{ color: var(--text-primary); white-space:nowrap; }
+  .daily-head{ font-size:.95rem; }
+  .daily-head strong{ font-size:1.3rem; }
+}
+
+@media (max-width: 620px){
+  /* Ganhos e gastos: “Previstas” e “Personalizar categorias” numa linha solta (sem caixa), e a lista sobe. */
+  #tab-lanc > .card:first-of-type{ border:0; background:none; box-shadow:none; padding:0; margin-bottom:4px; }
+  #tab-lanc > .card:first-of-type .card-head-tools{ justify-content:flex-start; }
+  .tx-file-tools .btn{ font-size:.8rem; padding:6px 10px; }
+  .purchase-notes > summary{ font-size:.82rem; }
+}
+
+@media (max-width: 620px){
+  /* Compras que entram em faturas seguintes: uma linha só, fechada. */
+  .purchase-notes{ padding:8px 12px; }
+  .purchase-notes > summary{ display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; letter-spacing:0; text-transform:none; font-size:.8rem; font-weight:700; }
+  .purchase-notes > summary > span{ font-weight:400; font-size:.76rem; text-transform:none; letter-spacing:0; }
+  #tab-lanc .card-head{ margin-bottom:6px; gap:6px; }
+  .tx-file-tools{ margin:0; }
+}

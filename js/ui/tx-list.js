@@ -396,7 +396,9 @@ function purchaseNotices(key){
   }));
   if (!list.length) return '';
   var noteTotal = sum(list, function(t){ return t.installment ? Number(t.installment.totalAmount) : Number(t.amount); });
-  return '<details class="purchase-notes" data-notes-toggle' + (getPrefs().txNotesOpen === false ? '' : ' open') + '><summary class="tiles-group">Compras deste mês que entram em faturas seguintes <span>não somam aqui · ' +
+  // Aberto por padrão na tela larga; no celular fechado (a lista vem primeiro), a menos que a pessoa tenha escolhido abrir.
+  var saved = getPrefs().txNotesOpen, narrow = !!(window.matchMedia && window.matchMedia('(max-width: 620px)').matches);
+  return '<details class="purchase-notes" data-notes-toggle' + ((saved === undefined || saved === null ? !narrow : saved !== false) ? ' open' : '') + '><summary class="tiles-group">Compras deste mês que entram em faturas seguintes <span>não somam aqui · ' +
     list.length + (list.length === 1 ? ' compra' : ' compras') + ' · ' + fmtMoney(noteTotal) + '</span></summary>' +
     list.map(function(t){
       var c = findById(State.cards, t.cardId), inv = Cards.invoiceFor(t.date, c), n = t.installment ? t.installment.total : 1;

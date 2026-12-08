@@ -223,6 +223,13 @@ assinados (compra positiva). `openTxModal(t)` aceita `t.pay` (forma de pagamento
 `pendingIncomeList()` (dash-data.js) alimenta o “Ainda a entrar” da frase do mês. Preferência `dailyOff` (por aparelho) oculta o quadro
 “quanto posso gastar por dia”: botão `[data-daily-hide]` no quadro e caixa em Perfil → Preferências (`#pfDaily`).
 
+## Celular: o conteúdo primeiro (até 620 px)
+Só CSS e um bloco de HTML, sem mudar regra: no **Início**, `#monthKpis` (`monthKpisHtml`, home-tab.js) mostra a sobra em destaque e, embaixo, nas
+contas e falta pagar; o parágrafo (`.ms-numbers`, dentro de `#monthStatus`) segue no HTML e some só na tela estreita (os avisos depois dele
+ficam). Em **Ganhos e gastos** somem o texto de ajuda e o cartão “Novo lançamento” (o + do rodapé faz o lançamento) e “Compras que entram em
+faturas seguintes” abre fechado, a menos que a pessoa tenha escolhido abrir. Em **Contas e cartões**, “nas contas − faturas = sobra” fica numa
+linha (só quando é a versão simples, sem `.tr`) e os dois PDFs ficam lado a lado.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e

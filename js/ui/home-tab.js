@@ -240,6 +240,23 @@ function pendingIncomeHtml(){
   });
   return out;
 }
+// No celular, em vez do parágrafo com 4 valores: três números grandes (nas contas, falta pagar, sobra) e uma linha com o que entrou e saiu.
+// O parágrafo continua no HTML (some só na tela estreita) e os avisos que vêm depois dele ficam à vista.
+function monthKpisHtml(){
+  var sp = spendFigures(), f = sp.f, t = f.t;
+  if (!t.incomeDone && !t.expenseDone && !sp.others && !f.expectedIncome && !f.billsPending && !t.expenseScheduled) return '';
+  function kpi(label, v, cls, hero){ return '<div class="mk' + (hero ? ' mk-hero' : '') + '"><span class="mk-lbl">' + label + '</span><strong class="mk-val tabular ' + (cls || '') + '">' + fmtMoney(v) + '</strong></div>'; }
+  var two2 = Math.abs(sp.saldoAll - sp.saldoMine) >= 0.005, cells = [];
+  // A sobra em destaque (é a resposta); embaixo, de onde ela vem.
+  if (sp.hasAcc){
+    cells.push(kpi('Sobra depois de pagar', sp.saldoAll, sp.saldoAll < 0 ? 'neg-text' : 'pos-text', true));
+    cells.push(kpi('Nas contas', sp.avail, sp.avail < 0 ? 'neg-text' : ''));
+    if (sp.left > 0.004) cells.push(kpi('Falta pagar', sp.left));
+  } else cells.push(kpi('Saldo do mês', f.balanceDone, f.balanceDone < 0 ? 'neg-text' : 'pos-text', true));
+  return '<div class="mk-row">' + cells.join('') + '</div>' +
+    '<p class="mk-sub">Entraram <strong class="tabular">' + fmtMoney(t.incomeDone) + '</strong> · saíram <strong class="tabular">' + fmtMoney(sp.total) + '</strong>' + (sp.others > 0.004 ? ' (' + fmtMoney(sp.mine) + ' seus)' : '') + '</p>' +
+    (sp.hasAcc && two2 ? '<p class="mk-sub">Se te devolverem, sobram <strong class="tabular ' + (sp.saldoMine < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(sp.saldoMine) + '</strong> <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button></p>' : '');
+}
 // Linha do topo do Início: a situação do mês numa frase.
 export function monthStatusHtml(){
   var sp = spendFigures(), f = sp.f, t = f.t;
@@ -250,10 +267,10 @@ export function monthStatusHtml(){
   // Frase curta: o que entrou e saiu, quanto há nas contas e o saldo. O segundo saldo só aparece
   // quando há gasto de outras pessoas (“se te devolverem”).
   var two2 = Math.abs(sp.saldoAll - sp.saldoMine) >= 0.005;
-  var out = 'Neste mês entraram ' + m(t.incomeDone) + ' e saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '. ' +
+  var out = '<span class="ms-numbers">Neste mês entraram ' + m(t.incomeDone) + ' e saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '. ' +
     (sp.hasAcc ? 'Você tem ' + m(sp.avail) + ' nas contas' + (sp.left > 0.004 ? ' e ainda faltam ' + m(sp.left) + ' para pagar, então sobram ' : ' e não falta pagar nada, então sobram ') : 'Saldo do mês: ') +
     sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' se te devolverem' : '') + '.' +
-    (two2 ? ' <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button>' : '');
+    (two2 ? ' <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button>' : '') + '</span>';
   if (sp.saldoMine < 0) out += ' <span class="neg-text">Atenção: o mês fecha no vermelho.</span>';
   else if (sp.saldoAll < 0) out += ' Fica negativo até te devolverem.';
   if (!sp.hasAcc && f.balanceEnd !== f.balanceDone) out += ' Previsão para o fim do mês: ' + sal(f.balanceEnd) + '.';
@@ -360,6 +377,7 @@ export function renderSummary(){
     pdfBar.innerHTML = State.cards.length ? '<p class="ipb-title">Faturas dos cartões</p><p class="ipb-sub">Todas as faturas num só PDF, com a sua parte e a de outras pessoas separadas.</p>' + invoicePdfButtonsHtml() : '';
   }
   document.getElementById('monthStatus').innerHTML = monthStatusHtml();
+  var kp = document.getElementById('monthKpis'); if (kp) kp.innerHTML = monthKpisHtml();
   renderDailyCard();
   document.getElementById('summaryCards').innerHTML = c1 + c2 + c3;
 }
