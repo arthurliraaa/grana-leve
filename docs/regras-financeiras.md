@@ -397,3 +397,12 @@ algum tempo depois da publicação.
   mostra à parte, “Previsto e não confirmado: … (era para dd/mm)”, com “Registrar que caiu” e “Já lancei, não contar” (salário) ou
   “Ver as previsões” (outros), para não dar a falsa impressão de dinheiro a caminho (`pendingIncomeList`, dash-data.js).
 - Também cobre a previsão de salário um ganho do mês com o mesmo valor (no centavo), mesmo com outra categoria ou descrição.
+
+## Busca em Ganhos e gastos (`js/domain/search.js`)
+- Cada palavra digitada precisa bater em algo do lançamento (todas, em qualquer ordem, sem acento nem maiúsculas): **nome**
+  (descrição, categoria, cartão, conta, vale, pessoa que devolve ou divide), **data** (10, 10/12, 12/2026, 10/12/2026, 2026-12-10,
+  dez ou dezembro, 2026) ou **valor** (150, 150,5, 150,50, 1.234,56, R$ 150).
+- Valor **sem centavos** acha qualquer centavo daquele real (150 acha 150,00 e 150,75); **com centavos**, o exato; um dígito de centavo
+  aceita a dezena. Vale também o total de uma compra parcelada.
+- Na **lista**, a busca procura em **todos os meses** (a tela mostra “Todos os meses” e o resumo diz “Buscando em todos os meses”),
+  até 300 resultados. No calendário e no ano, continua valendo só para o mês.

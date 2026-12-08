@@ -11,6 +11,7 @@ import {CUSTOM_COLORS} from '../domain/categories.js';
 import * as Tx from '../domain/transactions.js';
 import {MAX_INSTALLMENTS, clampInstall, isForOther, isRefund, isPersonal, myShare, othersShare, splitShares} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
+import * as Search from '../domain/search.js';
 import {invoiceKeyFor, invoiceDates} from '../domain/cards.js';
 import {recvNextAmount, recvNextDue, recvRemaining} from '../domain/receivables.js';
 
@@ -328,8 +329,12 @@ export function renderTransactionsTab(){
   var calEl = document.getElementById('txCal');
   calEl.hidden = view === 'list';
   if (view === 'year'){ renderTxYear(mb); return; }
-  var tx = filterTransactions(txForMonth(mb.key));
-  var filtering = tx.length !== txForMonth(mb.key).length || isFiltering();
+  // Com texto na busca, a lista procura em TODOS os meses (valor, data e cartão não têm mês certo); no calendário e no ano, só no mês.
+  var searchAll = view === 'list' && !!document.getElementById('txSearch').value.trim();
+  var base = searchAll ? State.transactions : txForMonth(mb.key);
+  var tx = filterTransactions(base);
+  var filtering = tx.length !== base.length || isFiltering();
+  if (searchAll) document.getElementById('txMonthLabel').textContent = 'Todos os meses';
   syncFilterButton();
   var income = sum(tx.filter(function(t){ return t.type==='income' && isPersonal(t); }), function(t){ return t.amount; });
   var expenseTx = tx.filter(function(t){ return t.type==='expense' && isPersonal(t); });
@@ -338,13 +343,15 @@ export function renderTransactionsTab(){
   var onCard = sum(expenseTx.filter(function(t){ return t.paymentMethod==='cartao'; }), myShare);
   var onVale = sum(expenseTx.filter(function(t){ return t.paymentMethod==='vale'; }), myShare);
   // Os gastos aparecem como total (tudo o que saiu) e, se houver, a divisão entre o que é meu e de outras pessoas.
-  var bits = [(filtering ? 'Filtrando: ' : '') + tx.length + ' lançamento(s)', 'ganhos ' + fmtMoney(income),
+  var bits = [(searchAll ? 'Buscando em todos os meses: ' : filtering ? 'Filtrando: ' : '') + tx.length + ' lançamento(s)', 'ganhos ' + fmtMoney(income),
     'gastos ' + fmtMoney(expense + others) + (others > 0.004 ? ' (seus ' + fmtMoney(expense) + ' · de outras pessoas ' + fmtMoney(others) + ')' : '') + (onCard ? ' · no cartão ' + fmtMoney(onCard) : '') + (onVale ? ' · no vale ' + fmtMoney(onVale) : '')];
   document.getElementById('txSummary').innerHTML = bits.map(function(x){ return '<span>' + escapeHtml(x) + '</span>'; }).join(' ');
   var list = document.getElementById('txList');
   if (view === 'cal'){ renderTxCalendar(mb, tx, list); return; }
-  if (!tx.length){ list.innerHTML = purchaseNotices(mb.key) + '<p class="empty-state">' + (filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>'; return; }
-  list.innerHTML = purchaseNotices(mb.key) + listWithRefundGroups(sortTxView(tx));
+  if (!tx.length){ list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + '<p class="empty-state">' + (searchAll ? 'Nada encontrado em nenhum mês. Tente o nome, o valor (150 ou 150,75), a data (10/12) ou o cartão.' : filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>'; return; }
+  var shown = sortTxView(tx), cut = searchAll && shown.length > 300;
+  if (cut) shown = shown.slice(0, 300);
+  list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + listWithRefundGroups(shown) + (cut ? '<p class="tx-meta">Mostrando 300 de ' + tx.length + '. Digite mais para afinar a busca.</p>' : '');
 }
 // Devoluções de uma mesma pessoa (3 ou mais) ficam numa caixa que abre e fecha, para a lista não virar uma parede de
 // linhas iguais (ex.: 24 parcelas devolvidas). A escolha de abrir fica lembrada até recarregar.
@@ -456,8 +463,18 @@ export var TX_SORTS = {
   amount: function(a, b){ return Number(b.amount) - Number(a.amount) || (b.date||'').localeCompare(a.date||''); }
 };
 export function sortTxView(list){ return list.slice().sort(TX_SORTS[document.getElementById('txSort').value] || TX_SORTS.recent); }
+// Tudo em que a busca pode bater, sem acento: descrição, categoria, cartão/conta/vale, pessoas (quem devolve ou divide) e o nome da compra parcelada.
+function searchText(t){
+  var people = [];
+  if (t.forOther && t.forOther.person) people.push(t.forOther.person);
+  if (t.split && Array.isArray(t.split.people)) t.split.people.forEach(function(p){ if (p.person) people.push(p.person); });
+  var r = t.receivableId && findById(State.receivables, t.receivableId);
+  if (r && r.person) people.push(r.person);
+  var acc = t.accountId && findById(State.accounts, t.accountId);
+  return fold([t.description, t.installment && t.installment.baseDescription, catLabel(t.category, t.type, t.categoryLabel), paymentLabel(t), acc && acc.name, people.join(' ')].join(' '));
+}
 export function filterTransactions(list){
-  var q = fold(document.getElementById('txSearch').value.trim());
+  var tokens = Search.searchTokens(document.getElementById('txSearch').value);
   var type = document.getElementById('txFilterType').value;
   var pay = document.getElementById('txFilterPay').value;
   var cat = document.getElementById('txFilterCat').value;
@@ -468,7 +485,7 @@ export function filterTransactions(list){
     if (pay.indexOf('acc:') === 0){ if (t.accountId !== pay.slice(4)) return false; }
     else if (pay.indexOf('card:') === 0){ if (t.paymentMethod !== 'cartao' || t.cardId !== pay.slice(5)) return false; }
     else if (pay !== 'all' && (t.type !== 'expense' || (t.paymentMethod || 'conta') !== pay)) return false;
-    if (q && fold((t.description || '') + ' ' + catLabel(t.category, t.type, t.categoryLabel) + ' ' + paymentLabel(t)).indexOf(q) < 0) return false;
+    if (tokens.length && !Search.txMatches(t, tokens, searchText(t))) return false;
     return true;
   });
 }

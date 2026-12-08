@@ -363,3 +363,7 @@ deste mês” preenche `net` uma vez só (e desmarca “Repete todo mês” em P
 - Acumulando: soma um crédito por mês que caiu (com saldo informado, só o que caiu depois dele). Sem acumular: vale o último crédito que caiu, menos o gasto desde então (antes do próximo, ainda é o anterior).
 - Cartão do vale: “Já caiu” (confirma o dia, até hoje), “Ainda não caiu” e, a 10 dias do mês que vem, “Caiu antes”. Vale marcado como caído não gera aviso; o calendário usa o dia marcado.
 - Teste: `tests/unit/vale-dia.test.js`, `tests/e2e/87-vale-caiu.e2e.js`.
+
+## Busca de lançamentos
+`js/domain/search.js`: `searchTokens(texto)`, `txMatches(lançamento, tokens, textoSemAcento)`, `fold`. `filterTransactions` (tx-list.js)
+monta o texto com `searchText(t)`; na lista, com busca ativa, a base são todos os lançamentos (`renderTransactionsTab`).
