@@ -448,7 +448,29 @@ export function renderTxYear(mb){
 // Busca sem diferenciar acentos e maiúsculas ("almoco" encontra "Almoço").
 export function fold(s){ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 // “Filtrar”: os filtros ficam recolhidos; o botão mostra quantos estão ligados.
+// Filtros rápidos: Tudo, Gastos, Ganhos e No cartão (os mesmos filtros do painel “Filtrar”; o botão mostra qual está valendo).
+function quickState(){
+  var type = document.getElementById('txFilterType').value, pay = document.getElementById('txFilterPay').value, cat = document.getElementById('txFilterCat').value;
+  if (cat !== 'all') return '';
+  if (type === 'all' && pay === 'all') return 'all';
+  if (type === 'expense' && pay === 'all') return 'expense';
+  if (type === 'income' && pay === 'all') return 'income';
+  if ((type === 'all' || type === 'expense') && pay === 'cartao') return 'card';
+  return '';
+}
+export function setQuickFilter(which){
+  var type = document.getElementById('txFilterType'), pay = document.getElementById('txFilterPay'), cat = document.getElementById('txFilterCat');
+  cat.value = 'all';
+  type.value = which === 'expense' ? 'expense' : which === 'income' ? 'income' : 'all';
+  pay.value = which === 'card' ? 'cartao' : 'all';
+  renderTransactionsTab();
+}
+function syncQuickChips(){
+  var now = quickState();
+  qsa('[data-quick]').forEach(function(b){ var on = b.getAttribute('data-quick') === now; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+}
 export function syncFilterButton(){
+  syncQuickChips();
   var n = ['txFilterType', 'txFilterCat', 'txFilterPay'].filter(function(id){ return document.getElementById(id).value !== 'all'; }).length;
   var c = document.getElementById('txFilterCount');
   c.hidden = !n; c.textContent = n;

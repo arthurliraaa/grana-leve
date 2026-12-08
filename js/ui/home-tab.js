@@ -3,7 +3,8 @@
  * Os dados ficam em dash-data.js, os gráficos em dash-charts.js e os popups de detalhe em dash-details.js
  * (tudo reexportado aqui, para quem importa daqui continuar funcionando).
  */
-import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthBounds} from '../domain/dates.js';
+import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthBounds, monthLabelOf, shiftMonthKey} from '../domain/dates.js';
+import {monthClosing} from '../domain/closing.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
 import {isForOther, isRefund, isReversal, reversalsOf, myShare} from '../domain/transactions.js';
@@ -190,6 +191,23 @@ export async function openParcels(){
     }
   });
 }
+// Nos primeiros 10 dias do mês: aviso de que o mês passado fechou, com o resultado em uma frase e o caminho para o resumo.
+// Some quando a pessoa o dispensa ou abre o resumo (preferência closingSeen = o mês já visto).
+export function renderClosingCard(){
+  var el = document.getElementById('closingCard');
+  if (!el) return;
+  var cur = monthBounds(0).key, prev = shiftMonthKey(cur, -1);
+  var c = Number(todayKey().slice(8, 10)) <= 10 && getPrefs().closingSeen !== prev ? monthClosing(State.transactions, prev, shiftMonthKey(prev, -1), todayKey()) : null;
+  if (!c || c.count < 3){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  var name = monthLabelOf(prev).split(' de ')[0];
+  var res = c.income > 0 ? (c.balance >= 0 ? 'sobrou <strong class="tabular">' + fmtMoney(c.balance) + '</strong>' : 'faltou <strong class="tabular">' + fmtMoney(-c.balance) + '</strong>') : 'você gastou <strong class="tabular">' + fmtMoney(c.expense) + '</strong>';
+  el.innerHTML = '<button type="button" class="daily-x" data-closing-hide aria-label="Dispensar este aviso" title="Dispensar">×</button>' +
+    '<p class="daily-head">Seu mês de ' + name + ' fechou: ' + res + '.</p>' +
+    '<p class="daily-sub">Veja para onde foi o dinheiro e como foi em relação ao mês anterior.</p>' +
+    '<div class="card-actions"><button type="button" class="btn btn-primary btn-sm" data-closing-open>Ver o resumo</button></div>';
+}
+
 // “Quanto posso gastar por dia”, logo abaixo da frase do mês. Sem contas cadastradas (ou sem nada nelas e nada a pagar), some.
 export function renderDailyCard(){
   var el = document.getElementById('dailyCard');
@@ -252,9 +270,11 @@ function monthKpisHtml(){
     cells.push(kpi('Sobra depois de pagar', sp.saldoAll, sp.saldoAll < 0 ? 'neg-text' : 'pos-text', true));
     cells.push(kpi('Nas contas', sp.avail, sp.avail < 0 ? 'neg-text' : ''));
     if (sp.left > 0.004) cells.push(kpi('Falta pagar', sp.left));
-  } else cells.push(kpi('Saldo do mês', f.balanceDone, f.balanceDone < 0 ? 'neg-text' : 'pos-text', true));
-  return '<div class="mk-row">' + cells.join('') + '</div>' +
-    '<p class="mk-sub">Entraram <strong class="tabular">' + fmtMoney(t.incomeDone) + '</strong> · saíram <strong class="tabular">' + fmtMoney(sp.total) + '</strong>' + (sp.others > 0.004 ? ' (' + fmtMoney(sp.mine) + ' seus)' : '') + '</p>' +
+  } else if (!t.incomeDone && !f.expectedIncome && !t.incomeScheduled) cells.push(kpi('Gastos do mês', sp.total, '', true));   // sem ganho nem conta: só o que saiu, sem saldo negativo
+  else cells.push(kpi('Saldo do mês', f.balanceDone, f.balanceDone < 0 ? 'neg-text' : 'pos-text', true));
+  var onlySpent = !sp.hasAcc && !t.incomeDone && !f.expectedIncome && !t.incomeScheduled;
+  return '<div class="mk-row">' + cells.join('') + '</div>' + (onlySpent ? '' :
+    '<p class="mk-sub">Entraram <strong class="tabular">' + fmtMoney(t.incomeDone) + '</strong> · saíram <strong class="tabular">' + fmtMoney(sp.total) + '</strong>' + (sp.others > 0.004 ? ' (' + fmtMoney(sp.mine) + ' seus)' : '') + '</p>') +
     (sp.hasAcc && two2 ? '<p class="mk-sub">Se te devolverem, sobram <strong class="tabular ' + (sp.saldoMine < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(sp.saldoMine) + '</strong> <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button></p>' : '');
 }
 // Linha do topo do Início: a situação do mês numa frase.
@@ -267,6 +287,9 @@ export function monthStatusHtml(){
   // Frase curta: o que entrou e saiu, quanto há nas contas e o saldo. O segundo saldo só aparece
   // quando há gasto de outras pessoas (“se te devolverem”).
   var two2 = Math.abs(sp.saldoAll - sp.saldoMine) >= 0.005;
+  // Só gastos anotados, sem conta nem ganho: não há com o que comparar. Nada de saldo negativo nem alerta vermelho para quem acabou de começar.
+  if (!sp.hasAcc && !t.incomeDone && !f.expectedIncome && !t.incomeScheduled)
+    return '<span class="ms-numbers">Neste mês saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '.</span> Para ver quanto sobra, anote o que você recebe ou cadastre suas contas.' + pendingIncomeHtml();
   var out = '<span class="ms-numbers">Neste mês entraram ' + m(t.incomeDone) + ' e saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '. ' +
     (sp.hasAcc ? 'Você tem ' + m(sp.avail) + ' nas contas' + (sp.left > 0.004 ? ' e ainda faltam ' + m(sp.left) + ' para pagar, então sobram ' : ' e não falta pagar nada, então sobram ') : 'Saldo do mês: ') +
     sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' se te devolverem' : '') + '.' +
@@ -320,8 +343,10 @@ export function renderSummary(){
   // 1. Quanto tenho
   var hasAcc = State.accounts.length > 0;
   var have = hasAcc ? totalAccountsBalance() : f.balanceDone;
-  var c1 = sumCard(1, 'wallet', 'Quanto tenho', fmtMoney(have), have < 0 ? 'neg-text' : '',
-    hasAcc ? 'Disponível hoje em ' + State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta') : 'Saldo do mês: ganhos menos gastos até hoje',
+  // Sem conta e sem nenhum ganho lançado, “ganhos menos gastos” só daria um número negativo assustador: pede a conta em vez disso.
+  var noBase = !hasAcc && !t.incomeDone && !f.expectedIncome && !t.incomeScheduled;
+  var c1 = sumCard(1, 'wallet', 'Quanto tenho', noBase ? '—' : fmtMoney(have), !noBase && have < 0 ? 'neg-text' : '',
+    hasAcc ? 'Disponível hoje em ' + State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta') : noBase ? 'Cadastre uma conta (ou anote o que você recebe) para ver quanto você tem' : 'Saldo do mês: ganhos menos gastos até hoje',
     // Saldos das primeiras contas, para o cartão ter o mesmo corpo dos vizinhos.
     hasAcc ? '<div class="sum-rows">' + State.accounts.slice(0, 3).map(function(a){ var b = accountBalance(a); return two(escapeHtml(a.name), b, b < 0 ? 'neg-text' : ''); }).join('') +
       (State.accounts.length > 3 ? '<span class="tx-meta">+ ' + (State.accounts.length - 3) + ' ' + (State.accounts.length - 3 === 1 ? 'conta' : 'contas') + '</span>' : '') + '</div>' : '',
@@ -378,6 +403,7 @@ export function renderSummary(){
   }
   document.getElementById('monthStatus').innerHTML = monthStatusHtml();
   var kp = document.getElementById('monthKpis'); if (kp) kp.innerHTML = monthKpisHtml();
+  renderClosingCard();
   renderDailyCard();
   document.getElementById('summaryCards').innerHTML = c1 + c2 + c3;
 }

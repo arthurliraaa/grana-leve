@@ -406,3 +406,19 @@ algum tempo depois da publicação.
   aceita a dezena. Vale também o total de uma compra parcelada.
 - Na **lista**, a busca procura em **todos os meses** (a tela mostra “Todos os meses” e o resumo diz “Buscando em todos os meses”),
   até 300 resultados. No calendário e no ano, continua valendo só para o mês.
+
+## Fechamento do mês (`js/domain/closing.js`, `js/ui/closing.js`)
+- `monthClosing(lançamentos, mês, mêsAnterior, hoje)`: o que entrou e saiu (a sua parte), o que sobrou (entrou − saiu), a parte de outras
+  pessoas à parte, as 5 maiores categorias com a diferença do mês anterior, o maior gasto seu e, com ganho lançado, quanto ficou (%).
+- **Aviso no Início** nos dias 1 a 10: “Seu mês de X fechou: sobrou/faltou R$ …” (só com 3 lançamentos ou mais no mês). Some ao abrir o resumo ou
+  tocar no ×; vale por mês (`closingSeen`). O resumo também abre em Início → detalhes → Comparação → “Fechamento do mês passado”.
+- Sem ganho lançado no mês, o resumo diz que não dá para dizer quanto sobrou (só mostra quanto saiu).
+
+## Quem acabou de começar (sem conta e sem ganho)
+O Início não mostra saldo negativo nem “o mês fecha no vermelho”: “Quanto tenho” fica em “—” pedindo uma conta, e o número grande é “Gastos do mês”.
+
+## Filtros rápidos e Compromissos no celular
+- Lista de lançamentos: botões Tudo, Gastos, Ganhos e No cartão (os mesmos filtros do painel “Filtrar”; com categoria ou outro filtro do painel, nenhum fica marcado).
+- Compromissos (≤ 620 px): sem textos de ajuda; a lista vem primeiro e o formulário abre pelo botão “Nova dívida” / “Novo valor a receber”
+  (e se recolhe sozinho depois de salvar). No computador nada muda.
+- Avisos (“Gasto registrado… Desfazer”) têm a largura do texto, até a largura da tela.

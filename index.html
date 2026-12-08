@@ -280,6 +280,7 @@
           <div class="month-kpis" id="monthKpis"></div>
           <p class="month-status" id="monthStatus" aria-live="polite"></p>
         </div>
+        <div class="card closing-card" id="closingCard" hidden></div>
         <div class="card daily-card" id="dailyCard" hidden></div>
         <div class="card news-card" id="newsCard" hidden></div>
         <div class="backup-banner" id="backupBanner" role="status" hidden></div>
@@ -377,7 +378,7 @@
 
         <section class="dash-sec" id="dashSec-analises" role="tabpanel" aria-labelledby="dashSecBtn-analises" hidden>
         <div class="card">
-          <div class="card-head"><h3>Comparação com o mês anterior</h3><span class="month-lbl" id="comparisonMonthsLabel"></span></div>
+          <div class="card-head"><h3>Comparação com o mês anterior</h3><span class="month-lbl" id="comparisonMonthsLabel"></span><button type="button" class="btn btn-ghost btn-sm" data-closing-open>Fechamento do mês passado</button></div>
           <div id="comparisonSummary" class="stat-tiles" style="grid-template-columns:repeat(3,1fr); margin-bottom:14px"></div>
           <div id="comparisonList"></div>
         </div>
@@ -493,6 +494,12 @@
             <div class="tx-filters" role="search">
               <input id="txSearch" type="search" maxlength="60" placeholder="Nome, valor ou data" aria-label="Buscar lançamentos por nome, valor, data ou cartão" title="Exemplos: mercado · 150 · 150,75 · 10/12 · dezembro · Nubank">
               <button type="button" class="btn btn-ghost btn-sm tx-filter-btn" id="txFilterBtn" aria-expanded="false" aria-controls="txFilterPanel"><svg class="ico" aria-hidden="true"><use href="#i-filter"/></svg>Filtrar<span class="count-pill" id="txFilterCount" hidden></span></button>
+              <div class="tx-quick" role="group" aria-label="Filtros rápidos">
+                <button type="button" class="chip" data-quick="all" aria-pressed="true">Tudo</button>
+                <button type="button" class="chip" data-quick="expense" aria-pressed="false">Gastos</button>
+                <button type="button" class="chip" data-quick="income" aria-pressed="false">Ganhos</button>
+                <button type="button" class="chip" data-quick="card" aria-pressed="false">No cartão</button>
+              </div>
               <div class="tx-filter-panel" id="txFilterPanel" hidden>
                 <select id="txFilterType" aria-label="Filtrar por tipo"><option value="all">Ganhos e gastos</option><option value="income">Só ganhos</option><option value="expense">Só gastos</option><option value="others">Pagos por outras pessoas</option></select>
                 <select id="txFilterCat" aria-label="Filtrar por categoria"><option value="all">Todas as categorias</option></select>
@@ -644,12 +651,13 @@
       <!-- Dívidas -->
       <div id="tab-dividas" class="subpanel" role="tabpanel" aria-labelledby="segbtn-dividas">
         <p class="tab-intro">Empréstimos, financiamentos e acordos: registre cada pagamento e veja quanto falta.</p>
+        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="debtFormCard" data-label="Nova dívida" aria-expanded="false" aria-controls="debtFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova dívida</span></button>
         <div class="import-charge">
           <label class="btn btn-ghost btn-sm" for="debtImportFile"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>Importar cobrança recebida</label>
           <input id="debtImportFile" type="file" accept=".json,application/json" class="sr-only">
           <span class="tx-meta">Alguém te mandou o arquivo de uma cobrança do Grana Leve? Importe aqui. Pelo link, ela já abre sozinha.</span>
         </div>
-        <div class="card">
+        <div class="card collapsible-form" id="debtFormCard">
           <div class="card-head"><h3>Nova dívida</h3></div>
           <form id="debtForm" class="new-item-form">
             <div class="field"><label for="debtName">Nome</label><input id="debtName" type="text" maxlength="50" required placeholder="Ex: empréstimo do João"></div>
@@ -670,7 +678,8 @@
       <!-- A receber -->
       <div id="tab-receber" class="subpanel" role="tabpanel" aria-labelledby="segbtn-receber" hidden>
         <p class="tab-intro">Quem te deve e quanto. Dá para cobrar com uma mensagem pronta.</p>
-        <div class="card">
+        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="recvFormCard" data-label="Novo valor a receber" aria-expanded="false" aria-controls="recvFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo valor a receber</span></button>
+        <div class="card collapsible-form" id="recvFormCard">
           <div class="card-head"><h3>Novo valor a receber</h3></div>
           <form id="recvForm" class="new-item-form">
             <div class="field"><label for="recvPerson">Quem vai te pagar</label><input id="recvPerson" type="text" list="peopleList" autocomplete="off" maxlength="50" required placeholder="Ex: Maria"></div>

@@ -3,7 +3,7 @@
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
 import {whatsappNumber} from '../domain/contact.js';
-import {todayKey} from '../domain/dates.js';
+import {todayKey, monthBounds, shiftMonthKey} from '../domain/dates.js';
 import {money, fmtMoney, sumMoney} from '../domain/money.js';
 import {findById} from '../domain/util.js';
 import {isReversal, linkedToDelete} from '../domain/transactions.js';
@@ -27,7 +27,7 @@ import {maybeTutorial, startTutorial} from './tutorial.js';
 import {leaveShared, openPendingFor, syncShared} from './shared-sync.js';
 import {acceptPendingCharge, capturePendingCharge} from './share-charge.js';
 import {chargePerson, chargeReceivable, editDebt, editReceivable, shareRecv, forgiveReceivable, linkReceivable, payDebt, receiveAll, receiveReceivable, renderDebts, renderReceivables, undoPayment, syncReceivable} from './commitments-tab.js';
-import {explainReturn, hasSalaryData, renderDailyCard, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, renderSummary, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
+import {explainReturn, hasSalaryData, renderClosingCard, renderDailyCard, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, renderSummary, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
 import {renderConnections, renderLearn} from './learn-tab.js';
 import {TIPS, TIPS_GROW} from './constants.js';
 import {renderAdvice, wireAdvice} from './advice-tab.js';
@@ -42,7 +42,7 @@ import {editGoal, goalMove, renderBudgets, renderGoals} from './planning-tab.js'
 import {generateInvoicePdf, generateAllInvoicesPdf} from './reports.js';
 import {State, accountName, catLabel, k, sortTransactions} from './state.js';
 import {advanceInstallments, openTxModal, showBudgetPopup} from './tx-edit.js';
-import {TX_SORTS, populateCategorySelect, populateInstallSelect, populatePaymentSelect, renderTransactionsTab, syncTxFormVisibility} from './tx-list.js';
+import {TX_SORTS, setQuickFilter, populateCategorySelect, populateInstallSelect, populatePaymentSelect, renderTransactionsTab, syncTxFormVisibility} from './tx-list.js';
 
 /* ============ Excluir lançamento com itens ligados ============ */
 
@@ -619,6 +619,16 @@ async function clickHome(t, e){
       return true;
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
+    if (t.closest('[data-closing-open]')){ withPart('closing', function(m){ m.openClosing(); }); return true; }
+    if (t.closest('[data-closing-hide]')){ setPref('closingSeen', shiftMonthKey(monthBounds(0).key, -1)); renderClosingCard(); return true; }
+    if ((el = t.closest('[data-toggle-form]'))){
+      var box = document.getElementById(el.getAttribute('data-toggle-form')), opening = !box.classList.contains('open');
+      box.classList.toggle('open', opening); el.setAttribute('aria-expanded', String(opening));
+      el.querySelector('span').textContent = opening ? 'Fechar o formulário' : el.getAttribute('data-label');
+      if (opening) box.scrollIntoView({block: 'start', behavior: 'smooth'});
+      return true;
+    }
+    if ((el = t.closest('[data-quick]'))){ setQuickFilter(el.getAttribute('data-quick')); return true; }
     if (t.closest('[data-daily-hide]')){
       setPref('dailyOff', true); renderDailyCard();
       toastAction('Quadro ocultado. Para ele voltar: Perfil → Preferências.', 'Desfazer', function(){ setPref('dailyOff', false); renderDailyCard(); });
@@ -896,6 +906,7 @@ var PARTS = {
   },
   simulator: function(){ return import('./simulator.js').then(function(m){ m.wireSimulator(); return m; }); },
   statement: function(){ return import('./import-statement.js'); },
+  closing: function(){ return import('./closing.js'); },
   reconcile: function(){ return import('./reconcile.js'); },
   mascotChat: function(){ return import('./mascot-chat.js'); },
   setup: function(){ return import('./setup.js'); },
@@ -1031,6 +1042,13 @@ function wireNavigation(){
     if (State.session) { showView('viewApp'); showTab('dashboard'); } else { showView('viewLanding'); }
   });
   window.addEventListener('hashchange', syncFromAddress);
+  document.addEventListener('reset', function(e){
+    var box = e.target.closest && e.target.closest('.collapsible-form');
+    if (!box || !box.classList.contains('open')) return;
+    box.classList.remove('open');
+    var b = document.querySelector('[data-toggle-form="' + box.id + '"]');
+    if (b){ b.setAttribute('aria-expanded', 'false'); b.querySelector('span').textContent = b.getAttribute('data-label'); }
+  });
   window.addEventListener('popstate', syncFromAddress);
   document.addEventListener('click', function(e){
     var a = e.target.closest('.sidenav [data-tab], .bottomnav [data-tab]');
