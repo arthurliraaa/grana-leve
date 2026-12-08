@@ -117,12 +117,6 @@ export function cardUsed(card){ return Cards.cardUsed(State.transactions, card, 
 // Previsões como valem hoje: um ganho “recebido antes” cujo lançamento foi apagado deixa de abater o salário previsto.
 function liveForecasts(){
   return State.forecasts.map(function(f){
-    // Salário marcado como recebido porque a pessoa lançou o ganho à mão (autoTx): se esse lançamento sumir, volta a ser esperado.
-    if (f.autoTx){
-      var rec = Object.assign({}, f.received || {});
-      Object.keys(f.autoTx).forEach(function(m){ if (!findById(State.transactions, f.autoTx[m])) delete rec[m]; });
-      f = Object.assign({}, f, {received: rec});
-    }
     var paid = f.salary && f.salary.paid;
     if (!paid) return f;
     var live = {};
@@ -130,7 +124,12 @@ function liveForecasts(){
     return Object.assign({}, f, {salary: Object.assign({}, f.salary, {paid: live})});
   });
 }
-export function forecastOccurrences(key){ return Fc.forecastOccurrences(liveForecasts(), key); }
+// Ocorrências do mês. O salário que a pessoa já lançou à mão (botão +, aba de ganhos, chat, importação) vale como recebido,
+// sem gravar nada: apagado o lançamento, o salário volta a ser esperado (domain/forecasts.js, assumeManualSalary).
+export function forecastOccurrences(key){
+  var live = liveForecasts();
+  return Fc.assumeManualSalary(Fc.forecastOccurrences(live, key), key, live, State.transactions);
+}
 export function voucherOf(t){ return Vouchers.voucherOf(t, State.vouchers); }
 export function voucherTx(v){ return Vouchers.voucherTx(v, State.transactions, State.vouchers); }
 export function voucherBalance(v){ return Vouchers.voucherBalance(v, State.transactions, State.vouchers, todayKey()); }

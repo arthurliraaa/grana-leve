@@ -485,7 +485,6 @@ export async function saveTransactions(list){
   State.transactions = saved.concat(State.transactions);
   sortTransactions();
   checkBudgetAlerts(saved);
-  if (saved.some(function(t){ return t.type === 'income' && t.category === 'salario'; })) withPart('salary', function(m){ m.adoptSalaryIncome(saved); });
   return saved;
 }
 

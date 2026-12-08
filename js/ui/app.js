@@ -35,7 +35,7 @@ import {Store} from '../data/store.js';
 import {saveSession} from '../data/session.js';
 import {wireWallet} from './accounts-tab.js';
 import {wireCommitments} from './commitments-tab.js';
-import {wireHome} from './home-tab.js';
+import {wireHome, renderDailyCard} from './home-tab.js';
 import {clearDataModal, dataModal, deleteMyAccount, researchModal, researchStatusHtml} from './my-data.js';
 import {confirmEmailTypo, forgotPassword, siteUrl, wireAuth} from './online.js';
 import {installMoneyInputs} from './money-input.js';
@@ -83,7 +83,7 @@ initProfile({
     if (Store.mode !== 'supabase') saveSession(State.session);
     renderAll();
   },
-  themePref: themePref, setThemePref: setThemePref, pushCardHtml: pushCardHtml, pushAction: pushAction, openWhatsNew: openWhatsNew, syncCorner: syncCorner,
+  themePref: themePref, setThemePref: setThemePref, pushCardHtml: pushCardHtml, pushAction: pushAction, openWhatsNew: openWhatsNew, syncCorner: syncCorner, renderDaily: renderDailyCard,
   openResearch: researchModal, researchStatus: researchStatusHtml,
   openData: dataModal, clearData: clearDataModal, openFeedback: openFeedback, deleteAccount: deleteMyAccount, logout: logout, siteUrl: siteUrl,
   forgotPassword: forgotPassword, confirmEmailTypo: confirmEmailTypo

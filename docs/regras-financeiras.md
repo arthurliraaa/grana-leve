@@ -385,9 +385,12 @@ algum tempo depois da publicação.
   total do app). Sem arquivo, se o total digitado bate melhor com “total − adiantado”, a comparação usa esse valor.
 
 ## Salário lançado à mão e “ainda a entrar”
-- Um ganho novo da categoria **salário** (botão +, aba de ganhos, chat, importação) marca como **recebida** a previsão de salário
-  do mês dele (`adoptSalaryIncome`, salary-plan.js); com mais de um emprego, a de valor mais parecido; ganho dos últimos dias do mês
-  anterior vale para a previsão do mês seguinte se ela estiver a até 10 dias. O vínculo fica em `forecast.autoTx[mês] = id do
-  lançamento`: apagado o lançamento, a previsão volta a ser esperada. Ganhos de outras categorias (13º, auxílio…) não marcam nada.
+- Um ganho de **salário** que a pessoa lançou (botão +, aba de ganhos, chat, importação; categoria salário, ou “salário” na descrição,
+  sem 13º e férias) cobre uma previsão de salário pendente do mesmo mês (`assumeManualSalary`, domain/forecasts.js, usado por
+  `forecastOccurrences` em state.js). **Só muda a visão: nada é gravado.** Apagou o lançamento, o salário volta a ser esperado. Vale
+  também para o que foi lançado antes.
+- Quantos lançamentos cobrem previsões: os ganhos de salário do mês menos as previsões que já estão como recebidas (pelo “Já caiu”,
+  que registra o dia em `salary.months[mês].date`, ou por “Pular este mês”). Com mais de um emprego, o lançamento cobre a
+  previsão de valor mais parecido.
 - A frase do mês lista o que ainda está previsto (`pendingIncomeList`: previsões não recebidas e ganhos agendados), com o dia
-  (“era para” se já passou) e o caminho para marcar o que já caiu.
+  (“era para” se já passou) e o caminho para as Previstas.

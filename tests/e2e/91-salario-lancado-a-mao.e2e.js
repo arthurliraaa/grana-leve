@@ -26,8 +26,10 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard'); await L.sleep(400);
   st = await L.text(page, '#monthStatus');
   L.ok(!/Ainda a entrar|ainda vai entrar/.test(st), 'depois de lançar, o salário não aparece mais como “ainda vai entrar”');
-  let d = await L.db(page);
-  L.ok(d.forecasts[0].received[month] === 1830.62 && !!d.forecasts[0].autoTx[month], 'a previsão ficou marcada como recebida, ligada ao lançamento');
+  const d = await L.db(page);
+  L.ok(!d.forecasts[0].received[month], 'nada é gravado na previsão: é só a visão (apagar o lançamento desfaz)');
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(500);
+  L.ok(!/Ainda a entrar/.test(await L.text(page, '#monthStatus')), 'depois de recarregar continua valendo');
 
   L.section('Apagar o lançamento desfaz');
   await L.patchDb(page, `u.transactions = u.transactions.filter(t => t.category !== 'salario');`);
@@ -43,12 +45,12 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard'); await L.sleep(400);
   L.ok(/Ainda a entrar: Salário/.test(await L.text(page, '#monthStatus')), 'um ganho de outra categoria deixa o salário como esperado');
 
-  L.section('Lançar o salário de novo, depois de apagar, volta a marcar');
+  L.section('Salário lançado antes (dado antigo) também vale');
   await page.click('#fabAdd'); await L.sleep(400);
   await page.$eval('#mType button[data-type=income]', e => e.click()); await L.sleep(150);
   await L.setVal(page, '#mAmount', '1800');
   await page.select('#mCategory', 'salario');
   await L.submitModal(page); await L.sleep(900);
   await L.tab(page, 'dashboard'); await L.sleep(400);
-  L.ok(!/Ainda a entrar: Salário/.test(await L.text(page, '#monthStatus')), 'o novo lançamento marca de novo (mesmo com valor um pouco diferente)');
+  L.ok(!/Ainda a entrar: Salário/.test(await L.text(page, '#monthStatus')), 'um lançamento de valor um pouco diferente também cobre a previsão');
 });

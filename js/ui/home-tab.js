@@ -194,7 +194,7 @@ export async function openParcels(){
 export function renderDailyCard(){
   var el = document.getElementById('dailyCard');
   if (!el) return;
-  var d = dailyFigures(), wasOpen = !!(el.querySelector('details') || {}).open;
+  var d = getPrefs().dailyOff ? null : dailyFigures(), wasOpen = !!(el.querySelector('details') || {}).open;
   if (!d || (!d.available && !d.total)){ el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   el.classList.toggle('short', !(d.free > 0));
@@ -215,7 +215,7 @@ export function renderDailyCard(){
   }
   function row(label, value, cls){ return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + label + '</span><span class="tabular">' + value + '</span></li>'; }
   var shown = d.due.slice(0, 8), rest = d.due.slice(8);
-  el.innerHTML = '<p class="daily-head">' + head + '</p><p class="daily-sub">' + sub.charAt(0).toUpperCase() + sub.slice(1) + '</p>' +
+  el.innerHTML = '<button type="button" class="daily-x" data-daily-hide aria-label="Ocultar este quadro" title="Ocultar este quadro (dá para voltar em Perfil)">×</button><p class="daily-head">' + head + '</p><p class="daily-sub">' + sub.charAt(0).toUpperCase() + sub.slice(1) + '</p>' +
     '<details class="daily-how"' + (wasOpen ? ' open' : '') + '><summary>Como chegamos nesse valor</summary><ul>' +
       row('Nas contas hoje', fmtMoney(d.available)) +
       shown.map(function(x){ return row('− ' + escapeHtml(x.name) + ' <small>' + (x.date < todayKey() ? 'atrasada, ' : '') + formatDateBr(x.date) + '</small>', fmtMoney(x.amount)); }).join('') +

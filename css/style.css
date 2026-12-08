@@ -2505,3 +2505,10 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .pending-in{ display:block; margin-top:6px; font-size:.84rem; color: var(--text-secondary); }
 .pending-in small{ color: var(--text-muted); }
 @media (max-width: 620px){ .pending-in button.linklike{ padding:12px 2px; margin:-12px -2px; } }
+
+/* Início: botão de ocultar o quadro “quanto posso gastar por dia”; no celular, mais um título com área de toque de 44 px. */
+.daily-card{ position:relative; }
+.daily-x{ position:absolute; top:6px; right:6px; width:32px; height:32px; border:0; border-radius:50%; background:transparent; color: var(--text-secondary); font-size:1.4rem; line-height:1; cursor:pointer; }
+.daily-x:hover{ background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+.daily-head{ padding-right:30px; }
+@media (max-width: 620px){ .daily-head{ padding-right:40px; } .daily-x{ width:44px; height:44px; top:2px; right:2px; } .budget-details > summary{ padding-block:13px; } }

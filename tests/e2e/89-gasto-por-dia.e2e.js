@@ -51,6 +51,21 @@ L.run(async ({page}) => {
   L.ok(/salário/i.test(await L.modalTitle(page) || ''), 'o link para informar o salário abre a área do salário');
   await L.closeModal(page);
 
+  L.section('Ocultar o quadro');
+  await L.tab(page, 'dashboard'); await L.sleep(300);
+  await page.$eval('#dailyCard [data-daily-hide]', e => e.click()); await L.sleep(300);
+  L.ok(await hidden(), 'o “×” do quadro o oculta');
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(400);
+  L.ok(await hidden(), 'e ele continua oculto ao reabrir o app');
+  await L.tab(page, 'perfil'); await L.sleep(300);
+  L.ok(!(await page.$eval('#pfDaily', e => e.checked)), 'em Perfil → Preferências a opção aparece desmarcada');
+  await page.$eval('#pfDaily', e => e.click()); await L.sleep(200);
+  await L.tab(page, 'dashboard'); await L.sleep(300);
+  L.ok(!(await hidden()), 'marcar a opção traz o quadro de volta');
+  await page.$eval('#dailyCard [data-daily-hide]', e => e.click()); await L.sleep(200);
+  await page.$eval('.toast-btn', e => e.click()); await L.sleep(300);
+  L.ok(!(await hidden()), '“Desfazer” no aviso também traz de volta');
+
   L.section('Atalho “Anotar gasto”');
   const manifest = await page.evaluate(async () => await (await fetch('manifest.webmanifest')).json());
   L.ok(manifest.shortcuts && manifest.shortcuts[0].url === './#/anotar', 'o app instalado oferece o atalho no ícone');

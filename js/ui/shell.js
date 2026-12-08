@@ -17,7 +17,7 @@ import {buildBackup} from '../data/backup.js';
 import {loadSession, clearSession, getPrefs, setPref, setPrefsOwner} from '../data/session.js';
 
 import {captchaEnabled, getCaptchaToken, mountCaptcha} from './captcha.js';
-import {qs, qsa, escapeHtml, icon, saveFile, toast, autoFocus} from './dom.js';
+import {qs, qsa, escapeHtml, icon, saveFile, toast, toastAction, autoFocus} from './dom.js';
 import {openModal, confirmAction, attachCounters, enableSwipeClose} from './modal.js';
 import {editAccount, editVoucher, openTransfer, renderAccounts, renderVouchers, toggleInvoicePaid, undoBalanceAdjust, undoInvoiceAdvance, voucherNotYet, voucherReceived} from './accounts-tab.js';
 import {cardReport, editCard, renderCards} from './cards-tab.js';
@@ -27,7 +27,7 @@ import {maybeTutorial, startTutorial} from './tutorial.js';
 import {leaveShared, openPendingFor, syncShared} from './shared-sync.js';
 import {acceptPendingCharge, capturePendingCharge} from './share-charge.js';
 import {chargePerson, chargeReceivable, editDebt, editReceivable, shareRecv, forgiveReceivable, linkReceivable, payDebt, receiveAll, receiveReceivable, renderDebts, renderReceivables, undoPayment, syncReceivable} from './commitments-tab.js';
-import {explainReturn, hasSalaryData, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, renderSummary, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
+import {explainReturn, hasSalaryData, renderDailyCard, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, renderSummary, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
 import {renderConnections, renderLearn} from './learn-tab.js';
 import {TIPS, TIPS_GROW} from './constants.js';
 import {renderAdvice, wireAdvice} from './advice-tab.js';
@@ -619,6 +619,11 @@ async function clickHome(t, e){
       return true;
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
+    if (t.closest('[data-daily-hide]')){
+      setPref('dailyOff', true); renderDailyCard();
+      toastAction('Quadro ocultado. Para ele voltar: Perfil → Preferências.', 'Desfazer', function(){ setPref('dailyOff', false); renderDailyCard(); });
+      return true;
+    }
     if (t.closest('[data-open-forecasts]')){ showTab('lancamentos'); setForecastOpen(true); return true; }
     if ((el = t.closest('[data-go]'))){ e.preventDefault(); showTab(el.getAttribute('data-go')); return true; }
     if (t.closest('#dashDetailsBtn')){

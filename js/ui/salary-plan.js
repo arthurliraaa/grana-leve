@@ -98,38 +98,6 @@ async function registerSalary(due, res){
   toast('Salário de ' + fmtMoney(res.net) + ' registrado.' + kept + (rs && next.steps.length > before.length ? ' Reajuste anotado: de ' + fmtMoney(rs.before) + ' para ' + fmtMoney(rs.after) + ' brutos (' + (rs.pct > 0 ? '+' : '') + String(rs.pct).replace('.', ',') + '%).' : ''));
 }
 
-// Ganho de salário lançado à mão (botão +, aba de ganhos, chat, importação): a previsão do salário daquele mês passa a valer como
-// recebida, para o mesmo dinheiro não aparecer duas vezes (“já entrou” e “ainda vai entrar”). Com mais de um emprego, vale a previsão de
-// valor mais parecido. O vínculo (autoTx) guarda o lançamento: se ele for apagado, o salário volta a ser esperado.
-export async function adoptSalaryIncome(list){
-  var done = [];
-  for (var i = 0; i < list.length; i++){
-    var t = list[i];
-    if (t.type !== 'income' || t.category !== 'salario' || t.refund || t.receivableId) continue;
-    var cands = [];
-    salaryForecasts().forEach(function(f){
-      [monthKeyOf(t.date), shiftMonthKey(monthKeyOf(t.date), 1)].forEach(function(key){
-        var occ = forecastOccurrences(key).filter(function(o){ return o.f.id === f.id; })[0];
-        if (!occ || occ.received !== undefined) return;   // (um vínculo cujo lançamento foi apagado já não conta: forecastOccurrences usa a visão viva)
-        var early = key !== monthKeyOf(t.date);   // caiu antes do mês do salário: só se a data prevista está perto
-        if (early && (parseDate(occ.date).getTime() - parseDate(t.date).getTime()) / 86400000 > EARLY_DAYS) return;
-        cands.push({f: f, key: key, occ: occ, diff: Math.abs(Number(occ.f.amount) - Number(t.amount))});
-      });
-    });
-    cands.sort(function(a, b){ return a.diff - b.diff; });
-    var c = cands[0];
-    if (!c) continue;
-    var received = Object.assign({}, c.f.received || {}), autoTx = Object.assign({}, c.f.autoTx || {});
-    received[c.key] = money(t.amount); autoTx[c.key] = t.id;
-    await Store.update(k(), 'forecasts', c.f.id, {received: received, autoTx: autoTx});
-    c.f.received = received; c.f.autoTx = autoTx;
-    done.push({f: c.f, key: c.key});
-  }
-  if (!done.length) return;
-  renderDashboard(); renderTransactionsTab();
-  toast('O salário previsto de ' + monthLabelOf(done[0].key).split(' ')[0] + ' foi marcado como recebido: não conta duas vezes.');
-}
-
 // Pergunta se o salário já caiu: abre a calculadora com os valores guardados, para a pessoa acrescentar o que mudou no mês.
 export async function confirmSalary(due){
   hydrateSalaryProfile();

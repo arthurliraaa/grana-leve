@@ -56,7 +56,8 @@ L.run(async ({page}) => {
   L.ok(/Já caiu \(dezembro\)/.test(perto), 'a 6 dias do salário de dezembro, o cartão mostra “Já caiu (dezembro)”');
 
   L.section('Desligar a pergunta automática');
-  await L.patchDb(page, `u.forecasts.forEach(function(f){ if (f.salary){ f.salary.rule = {type: 'day', day: 5}; f.date = '2026-11-05'; f.received = {}; } });`, {});
+  // Volta ao começo: salário previsto e ainda não recebido (sem o ganho de salário que o teste já tinha lançado).
+  await L.patchDb(page, `u.transactions = u.transactions.filter(t => t.category !== 'salario'); u.forecasts.forEach(function(f){ if (f.salary){ f.salary.rule = {type: 'day', day: 5}; f.date = '2026-11-05'; f.received = {}; } });`, {});
   await page.evaluate(key => { const k = 'granaleve_prefs_' + key; const c = JSON.parse(localStorage.getItem(k) || '{}'); delete c.salaryAskedOn; localStorage.setItem(k, JSON.stringify(c)); }, email.toLowerCase());
   await L.reload(page); await L.sleep(900);
   L.ok(await L.modalOpen(page) && /caiu\?/.test(await L.modalTitle(page)), 'ligada (padrão): o app pergunta sozinho quando a data passou');
