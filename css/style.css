@@ -2566,3 +2566,17 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
   #tab-lanc .card-head{ margin-bottom:6px; gap:6px; }
   .tx-file-tools{ margin:0; }
 }
+
+/* ===== Celular: nenhuma informação abaixo de 12 px ===== */
+/* Rótulos, dicas, etiquetas e legendas passam a 12 px (antes ficavam entre 10,5 e 11,8 px). Só números de aviso (o selinho do sino) ficam menores. */
+@media (max-width: 620px){
+  .bottomnav .bn-item{ font-size:.75rem; }
+  .tile-sub, .tile-lbl, .kpi-lbl, .bs-lbl, .mk-lbl, .mk-sub,
+  .tx-tag, .status-pill, .pill, .tip-tag, .count-badge,
+  .field-hint, .char-count, .tx-meta, .bc-stats span, .pw-rules,
+  .pending-in small, .daily-how small, .rc-what small, .purchase-notes > summary > span,
+  .ws-eq:not(:has(.tr)) .ws-box .tile-lbl, .ws-eq:not(:has(.tr)) .ws-box .tile-sub{ font-size:.75rem; }
+  .tx-list small, #txList small, #monthStatus small, .tabular small, li small{ font-size:.75rem; }
+  .pw-rules li, .pw-rules li span{ font-size:.75rem; }
+  .bell-badge{ font-size:.7rem; }
+}

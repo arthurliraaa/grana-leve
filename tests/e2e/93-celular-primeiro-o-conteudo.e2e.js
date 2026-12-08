@@ -50,4 +50,16 @@ L.run(async ({page}) => {
   await L.tab(page, 'cartoes'); await L.sleep(400);
   L.ok(await page.evaluate(() => [...document.querySelectorAll('.ws-eq .ws-box')].every(b => [...b.querySelectorAll('strong')].every(e => e.getBoundingClientRect().right <= b.getBoundingClientRect().right + 1 && e.getBoundingClientRect().left >= b.getBoundingClientRect().left - 1))), 'em Contas e cartões, os valores grandes cabem nas caixas (360 px)');
   L.ok(await L.noHorizontalScroll(page), 'sem rolagem lateral');
+
+  L.section('Nenhuma informação abaixo de 12 px');
+  await page.setViewport({width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
+  for (const t of ['dashboard', 'lancamentos', 'cartoes', 'limites', 'metas', 'dividas', 'receber', 'conselhos', 'perfil']){
+    await L.tab(page, t); await L.sleep(300);
+    await page.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; }));
+    const small = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => {
+      if (!e.offsetParent || e.closest('.sr-only, .bell-badge') || e.classList.contains('sr-only')) return false;
+      return [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1) && parseFloat(getComputedStyle(e).fontSize) < 11.99;
+    }).map(e => (e.className || e.tagName) + ' ' + getComputedStyle(e).fontSize + ' «' + e.textContent.trim().slice(0, 20) + '»').slice(0, 4));
+    L.ok(small.length === 0, t + ': letras de 12 px ou mais' + (small.length ? ' → ' + small.join(', ') : ''));
+  }
 });
