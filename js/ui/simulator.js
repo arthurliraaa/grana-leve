@@ -10,7 +10,8 @@ import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
 import * as Tx from '../domain/transactions.js';
 import {isPersonal} from '../domain/transactions.js';
-import {projectCash, firstRedMonth, splitInstallments, goalUseImpact} from '../domain/simulate.js';
+import {projectCash, firstRedMonth, splitInstallments, goalUseImpact, debtOutflow} from '../domain/simulate.js';
+import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {Store} from '../data/store.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast} from './dom.js';
 import {State, k, catLabel, catOptions, expenseCats, incomeCats, txForMonth, expenseCategoryTotals, budgetLimit, cardUsed, expandInstallments, forecastOccurrences, totalAccountsBalance} from './state.js';
@@ -54,21 +55,38 @@ function salarySource(){
   for (var i = 1; i <= 3; i++){ if (txForMonth(shiftMonthKey(cur, -i)).some(function(t){ return t.type === 'income' && isPersonal(t) && !t.refund && t.category === 'salario'; })) n++; }
   return n >= 2 ? 'average' : 'calc';
 }
+// Contas fixas de um mês: no cartão, entram no mês em que vence a fatura onde elas caem (não no dia da conta); as demais, no mês do vencimento.
+function billsOf(key){
+  var out = [];
+  [shiftMonthKey(key, -1), key].forEach(function(mk){
+    billMonth(mk).forEach(function(o){
+      if (o.paid || o.skipped) return;
+      var pay = String(o.b.pay || ''), card = pay.indexOf('card:') === 0 ? findById(State.cards, pay.slice(5)) : null;
+      var month = card ? Cards.invoiceDates(Cards.invoiceKeyFor(o.date, card), card).due.slice(0, 7) : o.date.slice(0, 7);
+      if (month === key) out.push(o);
+    });
+  });
+  return out;
+}
 // Já assumido para cada mês (do atual em diante): o que sai e o que está previsto entrar. Com useSalary, entra também o
-// salário de costume nos meses em que ainda não há salário previsto nem recebido.
+// salário de costume nos meses em que ainda não há salário previsto nem recebido. Cada linha traz o detalhe (parts e incList)
+// para a tela mostrar de onde vem cada número.
 function baselineMonths(n, useSalary){
   var salary = useSalary ? salaryAverage() : 0, curKey = monthBounds(0).key;
   var cur = monthBounds(0).key, rows = [], mp = monthPayments(), f = dashboardFigures();
-  var debtMonthly = sumMoney(State.debts, function(d){ var left = Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)); return left > 0 && Number(d.monthlyPayment) > 0 ? Math.min(Number(d.monthlyPayment), left) : 0; });
   for (var i = 0; i < n; i++){
-    var key = shiftMonthKey(cur, i);
-    var out = i === 0 ? Math.max(0, money(mp.left - mp.owedBack)) : money(invoicesMineDue(key) + sumMoney(billMonth(key).filter(function(o){ return !o.paid && !o.skipped; }), function(o){ return o.amount; }) + debtMonthly);
+    var key = shiftMonthKey(cur, i), parts;
+    if (i === 0){ parts = {invoices: Math.max(0, money(mp.left - mp.owedBack)), bills: 0, debts: 0, now: true}; }   // este mês: o que ainda falta pagar (já sem o que outras pessoas devolvem)
+    else { var bl = billsOf(key); parts = {invoices: invoicesMineDue(key), bills: money(sumMoney(bl, function(o){ return o.amount; })), debts: debtOutflow(State.debts, i), billNames: bl.map(function(o){ return o.b.name; })}; }
+    var out = money(parts.invoices + parts.bills + parts.debts);
     var pending = forecastOccurrences(key).filter(function(o){ return o.received === undefined; });
     var inc = i === 0 ? f.expectedIncome : sumMoney(pending, function(o){ return o.f.amount; });
+    var incList = pending.map(function(o){ return {name: o.f.description || 'Ganho previsto', amount: Number(o.f.amount) || 0}; });
     var hasSalary = pending.some(function(o){ return o.f.category === 'salario'; }) || (i === 0 && txForMonth(curKey).some(function(t){ return t.type === 'income' && t.category === 'salario' && isPersonal(t); }));
     var sal = salary > 0 && !hasSalary ? salary : 0;
+    if (sal > 0) incList.push({name: 'Salário de costume', amount: sal});
     inc = money(inc + sal);
-    rows.push({key: key, label: monthLabelOf(key).split(' de ')[0] + (i === 0 ? ' (este mês)' : ''), out: out, inc: inc, sal: sal});
+    rows.push({key: key, label: monthLabelOf(key).split(' de ')[0] + (i === 0 ? ' (este mês)' : ''), out: out, inc: inc, sal: sal, parts: parts, incList: incList});
   }
   return rows;
 }
@@ -91,6 +109,11 @@ function formHtml(actions){
       '<div class="field" data-for="compra"><label for="simAmount">Valor total</label><span class="money-input"><span>R$</span><input id="simAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
       '<div class="field" data-for="compra"><label for="simPay">Pagar com</label><select id="simPay" name="pay">' + optionsHtml(pays, (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[0] || pays[0] || {}).id) + '</select></div>' +
       '<div class="field" data-for="compra" data-card><label for="simN">Em quantas parcelas</label><input id="simN" name="n" type="number" min="1" max="24" step="1" value="1"></div>' +
+      '<details class="more-options f-full" data-for="compra" id="simPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
+        '<div class="field"><label for="simPay2">Segunda forma de pagamento</label><select id="simPay2" name="pay2">' + optionsHtml(pays.filter(function(p){ return p.id.indexOf('goal:') !== 0; }), (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[1] || pays[0] || {}).id) + '</select></div>' +
+        '<div class="field"><label for="simAmount2">Quanto vai nela</label><span class="money-input"><span>R$</span><input id="simAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint">O resto do valor total vai na primeira forma.</span></div>' +
+        '<div class="field" data-card2><label for="simN2">Parcelas na segunda</label><input id="simN2" name="n2" type="number" min="1" max="24" step="1" value="1"></div>' +
+      '</details>' +
       '<div class="field" data-for="compra"><label for="simDate">Data da compra</label><input id="simDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + todayKey() + '"></div>' +
       '<div class="field" data-for="compra,fixo"><label for="simCat">Categoria</label><select id="simCat" name="cat">' + optionsHtml(cats, (cats[0] || {}).id) + '</select></div>' +
       '<div class="field" data-for="ganho"><label for="simIncAmount">Valor do ganho</label><span class="money-input"><span>R$</span><input id="simIncAmount" name="incamount" type="text" data-money autocomplete="off" inputmode="decimal"></span><button type="button" class="linklike sal-link" data-salary-calc="simIncAmount">É salário? Calcular o líquido</button></div>' +
@@ -130,7 +153,12 @@ function readForm(form){
     s.isCard = s.pay.indexOf('card:') === 0; s.isGoal = s.pay.indexOf('goal:') === 0;
     s.n = s.isCard ? Tx.clampInstall(v('n')) : 1;
     s.purpose = (qs('input[name=purpose]:checked', form) || {}).value || 'meta'; s.gmode = (qs('input[name=gmode]:checked', form) || {}).value || 'lancar';
+    // Segunda forma de pagamento (ex.: a compra passada em dois cartões): o valor dela sai do total e a primeira forma fica com o resto.
+    s.amount2 = money(v('amount2')); s.pay2 = v('pay2'); s.isCard2 = s.pay2.indexOf('card:') === 0; s.n2 = s.isCard2 ? Tx.clampInstall(v('n2')) : 1;
+    s.legs = s.amount2 > 0 ? [{pay: s.pay, amount: money(s.amount - s.amount2), n: s.n}, {pay: s.pay2, amount: s.amount2, n: s.n2}] : [{pay: s.pay, amount: s.amount, n: s.n}];
     if (!(s.amount > 0)) s.error = 'Informe o valor da compra.'; else if (!validDateStr(s.date)) s.error = 'Use uma data entre 1900 e 3000.';
+    else if (s.amount2 > 0 && (s.isGoal || !s.pay2)) s.error = 'Dinheiro de meta não combina com duas formas de pagamento.';
+    else if (s.amount2 > 0 && !(s.amount2 < s.amount)) s.error = 'A segunda forma precisa ser menor que o valor total da compra.';
   } else if (kind === 'ganho'){
     s.amount = money(v('incamount')); s.freq = v('incfreq') || 'once'; s.start = Number(v('incstart')) || 0; s.acc = v('incacc');
     if (!(s.amount > 0)) s.error = 'Informe o valor do ganho.'; else if (!s.name) s.error = 'Dê um nome ao ganho.';
@@ -149,38 +177,49 @@ function compute(s){
   var cur = monthBounds(0), today = todayKey(), adds = s.adds, notes = s.notes, warns = s.warns;
   if (s.error) return null;
   if (s.kind === 'compra'){
-    if (s.isCard){
-      var card = findById(State.cards, s.pay.slice(5));
-      var key0 = Cards.invoiceKeyFor(s.date, card), parts = splitInstallments(s.amount, s.n), first = Cards.invoiceDates(key0, card);
-      parts.forEach(function(p, i){
-        var due = Cards.invoiceDates(shiftMonthKey(key0, i), card).due.slice(0, 7), off = monthsFromNow(due);
-        if (off >= 0 && off < s.hz) adds[off] = money((adds[off] || 0) + p);
-      });
-      notes.push('Compra em ' + formatDateBr(s.date) + ': o ' + escapeHtml(card.name) + ' fecha dia ' + card.closingDay + ' e vence dia ' + card.dueDay + ', então a ' + (s.n > 1 ? '1ª parcela' : 'compra') + ' entra na fatura de ' + Cards.invoiceLabel(key0, card) + ' (fecha ' + formatDateBr(first.closing) + ', vence ' + formatDateBr(first.due) + ').');
-      if (s.n > 1){
-        var lastD = Cards.invoiceDates(shiftMonthKey(key0, s.n - 1), card);
-        notes.push(s.n + ' parcelas de cerca de ' + fmtMoney(parts[1] || parts[0]) + ', uma por fatura: da fatura de ' + Cards.invoiceLabel(key0, card) + ' (vence ' + formatDateBr(first.due) + ') até a de ' + Cards.invoiceLabel(shiftMonthKey(key0, s.n - 1), card) + ' (vence ' + formatDateBr(lastD.due) + '). Cada parcela pesa no mês em que a fatura vence.');
-      }
-      var limit = Number(card.limit) || 0, used = cardUsed(card);
-      if (limit > 0){
-        var after = money(used + s.amount);
-        // A compra inteira (todas as parcelas) já ocupa o limite; ele volta aos poucos, conforme as faturas são pagas.
-        s.limitInfo = {name: card.name, limit: limit, used: used, avail: money(limit - used), after: after, availAfter: money(limit - after),
-          usedPct: Math.min(100, Math.round(100 * used / limit)), newPct: Math.max(0, Math.min(100 - Math.min(100, Math.round(100 * used / limit)), Math.round(100 * s.amount / limit))),
-          pct: Math.round(100 * after / limit), over: after > limit + 0.004, short: money(Math.max(0, after - limit)), per: s.n > 1 ? money(s.amount / s.n) : s.amount};
-        if (s.limitInfo.over) warns.push('Passa do limite disponível do ' + escapeHtml(card.name) + ': faltam ' + fmtMoney(s.limitInfo.short) + ' de limite.');
-      }
-    } else if (s.isGoal){
+    if (s.isGoal){
       var g = findById(State.goals, s.pay.slice(5)), imp = goalUseImpact(g, s.amount, today);
       s.goal = g;
       notes.push('Sai do que você guardou em “' + escapeHtml(g.name) + '”: de ' + fmtMoney(imp.current) + ' fica ' + fmtMoney(imp.after) + (imp.hasTarget ? ' (' + imp.pctBefore + '% → ' + imp.pctAfter + '% do alvo)' : '') + '. As contas do banco não mudam.');
       if (imp.shortfall > 0) warns.push('Isso é mais do que há guardado na meta (faltam ' + fmtMoney(imp.shortfall) + ').');
       if (s.purpose === 'outro') warns.push(offGoalWarningHtml(g, s.amount));
     } else {
-      var off0 = Math.max(0, monthsFromNow(monthKeyOf(s.date)));
-      if (off0 < s.hz) adds[off0] = money((adds[off0] || 0) + s.amount);
-      var accId = s.pay.indexOf('acc:') === 0 ? s.pay.slice(4) : null;
-      notes.push('Sai ' + (accId ? 'da conta ' + escapeHtml((findById(State.accounts, accId) || {}).name || '') : 'em dinheiro') + ' em ' + formatDateBr(s.date) + '.');
+      // Uma ou duas formas de pagamento: cada uma entra com a sua parte, no seu cartão/conta e nas suas parcelas.
+      var many = s.legs.length > 1, extraUse = {};
+      s.limitInfos = [];
+      s.legs.forEach(function(leg, li){
+        var pre = many ? (li + 1) + 'ª forma (' + fmtMoney(leg.amount) + '): ' : '';
+        if (leg.pay.indexOf('card:') === 0){
+          var card = findById(State.cards, leg.pay.slice(5));
+          var key0 = Cards.invoiceKeyFor(s.date, card), parts = splitInstallments(leg.amount, leg.n), first = Cards.invoiceDates(key0, card);
+          parts.forEach(function(p, i){
+            var due = Cards.invoiceDates(shiftMonthKey(key0, i), card).due.slice(0, 7), off = monthsFromNow(due);
+            if (off >= 0 && off < s.hz) adds[off] = money((adds[off] || 0) + p);
+          });
+          notes.push(pre + 'Compra em ' + formatDateBr(s.date) + ': o ' + escapeHtml(card.name) + ' fecha dia ' + card.closingDay + ' e vence dia ' + card.dueDay + ', então a ' + (leg.n > 1 ? '1ª parcela' : 'compra') + ' entra na fatura de ' + Cards.invoiceLabel(key0, card) + ' (fecha ' + formatDateBr(first.closing) + ', vence ' + formatDateBr(first.due) + ').');
+          if (leg.n > 1){
+            var lastD = Cards.invoiceDates(shiftMonthKey(key0, leg.n - 1), card);
+            notes.push(pre + leg.n + ' parcelas de cerca de ' + fmtMoney(parts[1] || parts[0]) + ', uma por fatura: da fatura de ' + Cards.invoiceLabel(key0, card) + ' (vence ' + formatDateBr(first.due) + ') até a de ' + Cards.invoiceLabel(shiftMonthKey(key0, leg.n - 1), card) + ' (vence ' + formatDateBr(lastD.due) + '). Cada parcela pesa no mês em que a fatura vence.');
+          }
+          var limit = Number(card.limit) || 0, used = money(cardUsed(card) + (extraUse[card.id] || 0));
+          extraUse[card.id] = money((extraUse[card.id] || 0) + leg.amount);
+          if (limit > 0){
+            var after = money(used + leg.amount);
+            // A compra inteira (todas as parcelas) já ocupa o limite; ele volta aos poucos, conforme as faturas são pagas.
+            var info = {name: card.name, limit: limit, used: used, avail: money(limit - used), after: after, availAfter: money(limit - after), amount: leg.amount, n: leg.n,
+              usedPct: Math.min(100, Math.round(100 * used / limit)), newPct: Math.max(0, Math.min(100 - Math.min(100, Math.round(100 * used / limit)), Math.round(100 * leg.amount / limit))),
+              pct: Math.round(100 * after / limit), over: after > limit + 0.004, short: money(Math.max(0, after - limit)), per: leg.n > 1 ? money(leg.amount / leg.n) : leg.amount};
+            s.limitInfos.push(info);
+            if (info.over) warns.push('Passa do limite disponível do ' + escapeHtml(card.name) + ': faltam ' + fmtMoney(info.short) + ' de limite.');
+          }
+        } else {
+          var off0 = Math.max(0, monthsFromNow(monthKeyOf(s.date)));
+          if (off0 < s.hz) adds[off0] = money((adds[off0] || 0) + leg.amount);
+          var accId = leg.pay.indexOf('acc:') === 0 ? leg.pay.slice(4) : null;
+          notes.push(pre + 'Sai ' + (accId ? 'da conta ' + escapeHtml((findById(State.accounts, accId) || {}).name || '') : 'em dinheiro') + ' em ' + formatDateBr(s.date) + '.');
+        }
+      });
+      s.limitInfo = s.limitInfos[0] || null;
     }
     // Planejamento da categoria: o que cai neste mês.
     var thisMonth = s.isGoal ? 0 : adds[0] || 0, lim = budgetLimit(cur.key, s.cat);
@@ -216,6 +255,10 @@ function compute(s){
   var cash = State.accounts.length ? totalAccountsBalance() : 0;
   var base = baselineMonths(s.hz, s.usesal);
   s.rows = projectCash(cash, base, adds, s.inflowNow, s.carry);
+  s.rows.forEach(function(r, i){ r.parts = base[i].parts; r.incList = base[i].incList; });
+  // Dois salários previstos somam nos ganhos: avisa para a pessoa conferir (o avulso costuma ser o salário antigo, de antes de usar “Meu salário”).
+  var dups = duplicateSalaryForecasts(State.forecasts);
+  if (dups.length) warns.push('Há dois salários previstos nos ganhos: “' + escapeHtml(dups[0].description || 'Salário') + '” de ' + fmtMoney(dups[0].amount) + ' (avulso) além do salário de “Meu salário”. Se for o mesmo, apague o avulso em Ganhos e gastos → Previstas: hoje os dois somam nos ganhos dos meses seguintes.');
   if (s.usesal && base.some(function(b){ return b.sal > 0; })) notes.push('Considerei o seu salário de cerca de ' + fmtMoney(salaryAverage()) + ' por mês (' + (salarySource() === 'calc' ? 'o líquido que você calculou na calculadora do salário' : 'média dos últimos meses') + ') nos meses em que ele ainda não está lançado nem previsto. Desmarque a opção acima para ver sem ele.');
   s.cash = cash;
   return s;
@@ -228,27 +271,38 @@ function simCls(r){ return r.added > 0 ? 'neg-text' : r.added < 0 ? 'pos-text' :
 function sobra(v){ return '<span class="' + (v < 0 ? 'neg-text' : '') + '">' + fmtMoney(v) + '</span>'; }
 // Tabela (telas largas) e cartões por mês (celular): o mesmo conteúdo, sem precisar rolar para os lados.
 function monthsHtml(s){
-  var table = '<div class="sim-table-wrap"><table class="data-table sim-table"><thead><tr><th>Mês</th><th>Já assumido</th><th>Simulação</th><th>Ganhos</th><th>Sobra sem</th><th>Sobra com</th></tr></thead><tbody>' + s.rows.map(function(r){
+  var table = '<div class="sim-table-wrap"><table class="data-table sim-table"><thead><tr><th>Mês</th><th title="Faturas suas que vencem no mês, contas fixas e parcelas de dívidas">Já assumido</th><th title="O que a simulação tira (ou põe) em cada mês: não entra no “Já assumido”">Simulação</th><th title="Ganhos previstos para o mês (salário e outras previsões)">Ganhos</th><th title="Ganhos − já assumido, sem a simulação">Sobra sem a simulação</th><th title="Ganhos − já assumido − simulação">Sobra com a simulação</th></tr></thead><tbody>' + s.rows.map(function(r){
     return '<tr><td>' + escapeHtml(monthShort(r)) + '</td><td class="tabular">' + fmtMoney(r.out) + '</td><td class="tabular ' + simCls(r) + '">' + simCell(r) + '</td><td class="tabular">' + fmtMoney(r.inc) + '</td>' +
       '<td class="tabular">' + sobra(r.base) + '</td><td class="tabular"><strong>' + sobra(r.sim) + '</strong></td></tr>'; }).join('') + '</tbody></table></div>';
   var cards = '<div class="sim-months">' + s.rows.map(function(r){
     return '<div class="sim-month"><div class="sm-head"><strong>' + escapeHtml(monthShort(r)) + '</strong><span>Sobra com a simulação <strong class="tabular">' + sobra(r.sim) + '</strong></span></div>' +
       '<div class="sm-grid"><span>Já assumido</span><b class="tabular">' + fmtMoney(r.out) + '</b><span>Simulação</span><b class="tabular ' + simCls(r) + '">' + simCell(r) + '</b>' +
-      '<span>Ganhos</span><b class="tabular">' + fmtMoney(r.inc) + '</b><span>Sobra sem ela</span><b class="tabular">' + sobra(r.base) + '</b></div></div>'; }).join('') + '</div>';
-  return table + cards;
+      '<span>Ganhos</span><b class="tabular">' + fmtMoney(r.inc) + '</b><span>Sobra sem a simulação</span><b class="tabular">' + sobra(r.base) + '</b></div></div>'; }).join('') + '</div>';
+  return table + cards + detailHtml(s);
+}
+// De onde vem cada número do “Já assumido” e dos “Ganhos”, mês a mês.
+function detailHtml(s){
+  function list(r){ return r.incList && r.incList.length ? r.incList.map(function(x){ return escapeHtml(x.name) + ' ' + fmtMoney(x.amount); }).join(' + ') : '—'; }
+  return '<details class="sim-detail"><summary>De onde vem cada número</summary><div class="sim-table-wrap"><table class="data-table sim-detail-table"><thead><tr><th>Mês</th><th>Faturas (sua parte)</th><th>Contas fixas</th><th>Dívidas</th><th>Ganhos previstos</th></tr></thead><tbody>' +
+    s.rows.map(function(r){
+      var p = r.parts || {};
+      return '<tr><td>' + escapeHtml(monthShort(r)) + '</td><td class="tabular">' + fmtMoney(p.invoices || 0) + (p.now ? ' <small>(o que falta pagar)</small>' : '') + '</td><td class="tabular">' + fmtMoney(p.bills || 0) + '</td><td class="tabular">' + fmtMoney(p.debts || 0) + '</td><td>' + list(r) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<p class="tx-meta">Faturas: só a sua parte das que vencem no mês (neste mês, o que ainda falta pagar). Contas fixas no cartão contam no mês em que a fatura vence. Dívidas: a parcela mensal, até terminar de pagar. Ganhos: as previsões do mês e, se marcado, o salário de costume nos meses sem salário previsto.</p></details>';
 }
 // Cartão: limite do cartão antes e depois da compra, com barra (o que já usa + esta compra).
 function limitHtml(s){
-  var L = s.limitInfo;
-  if (!L) return '';
-  var tone = L.over ? 'bad' : L.pct >= 90 ? 'warn' : 'good';
-  return '<div class="sim-limit ' + tone + '"><div class="sl-head"><strong>Limite do cartão · ' + escapeHtml(L.name) + '</strong>' +
-    '<span>' + (L.over ? 'não cabe: faltam ' + fmtMoney(L.short) : 'depois da compra, sobram ' + fmtMoney(L.availAfter) + ' de ' + fmtMoney(L.limit)) + '</span></div>' +
-    '<div class="sl-bar" role="img" aria-label="' + L.pct + '% do limite usado depois da compra"><span class="used" style="width:' + L.usedPct + '%"></span><span class="new" style="width:' + L.newPct + '%"></span></div>' +
-    '<div class="sl-grid"><span>Limite</span><b class="tabular">' + fmtMoney(L.limit) + '</b><span>Já usado</span><b class="tabular">' + fmtMoney(L.used) + '</b>' +
-      '<span>Disponível agora</span><b class="tabular">' + fmtMoney(L.avail) + '</b><span>Esta compra' + (L.per !== undefined && s.n > 1 ? ' (' + s.n + 'x de ' + fmtMoney(L.per) + ')' : '') + '</span><b class="tabular">' + fmtMoney(s.amount) + '</b>' +
-      '<span>Disponível depois</span><b class="tabular ' + (L.over ? 'neg-text' : '') + '">' + fmtMoney(L.availAfter) + '</b></div>' +
-    '<p class="tx-meta">A compra toda (todas as parcelas) ocupa o limite agora, e ele volta a ser liberado conforme você paga cada fatura.</p></div>';
+  var list = s.limitInfos || (s.limitInfo ? [s.limitInfo] : []);
+  return list.map(function(L){
+    var tone = L.over ? 'bad' : L.pct >= 90 ? 'warn' : 'good';
+    return '<div class="sim-limit ' + tone + '"><div class="sl-head"><strong>Limite do cartão · ' + escapeHtml(L.name) + '</strong>' +
+      '<span>' + (L.over ? 'não cabe: faltam ' + fmtMoney(L.short) : 'depois da compra, sobram ' + fmtMoney(L.availAfter) + ' de ' + fmtMoney(L.limit)) + '</span></div>' +
+      '<div class="sl-bar" role="img" aria-label="' + L.pct + '% do limite usado depois da compra"><span class="used" style="width:' + L.usedPct + '%"></span><span class="new" style="width:' + L.newPct + '%"></span></div>' +
+      '<div class="sl-grid"><span>Limite</span><b class="tabular">' + fmtMoney(L.limit) + '</b><span>Já usado</span><b class="tabular">' + fmtMoney(L.used) + '</b>' +
+        '<span>Disponível agora</span><b class="tabular">' + fmtMoney(L.avail) + '</b><span>' + ((s.legs || []).length > 1 ? 'Esta parte da compra' : 'Esta compra') + (L.per !== undefined && L.n > 1 ? ' (' + L.n + 'x de ' + fmtMoney(L.per) + ')' : '') + '</span><b class="tabular">' + fmtMoney(L.amount) + '</b>' +
+        '<span>Disponível depois</span><b class="tabular ' + (L.over ? 'neg-text' : '') + '">' + fmtMoney(L.availAfter) + '</b></div>' +
+      '<p class="tx-meta">A compra toda (todas as parcelas) ocupa o limite agora, e ele volta a ser liberado conforme você paga cada fatura.</p></div>';
+  }).join('');
 }
 function resultHtml(s){
   if (s.error) return '<p class="tx-meta">' + escapeHtml(s.error.replace(/^Informe o valor da compra\.$/, 'Preencha o valor para ver como ficariam as contas.')) + '</p>';
@@ -257,12 +311,12 @@ function resultHtml(s){
   var gain = s.rows.filter(function(r){ return r.added < 0; })[0];
   var verdict = s.kind === 'ganho' && gain ? ['good', 'Com esse ganho, ' + gain.label.replace(' (este mês)', '') + ' ficaria com ' + fmtMoney(gain.sim) + ' (' + fmtMoney(-gain.added) + ' a mais)' + (s.freq === 'monthly' ? ', e o mesmo vale para os meses seguintes.' : '.')] :
     s.isGoal ? (s.purpose === 'outro' ? ['warn', 'Usa dinheiro guardado na meta para outra coisa. As contas do banco não mudam, mas a meta encolhe.'] : ['good', 'O dinheiro vem da meta, para o objetivo dela. As contas do banco não mudam.']) :
-    s.limitInfo && s.limitInfo.over ? ['bad', 'Não cabe no limite do cartão: faltam ' + fmtMoney(s.limitInfo.short) + ' de limite disponível.'] :
+    (s.limitInfos || []).some(function(i){ return i.over; }) ? ['bad', 'Não cabe no limite do cartão: faltam ' + fmtMoney((s.limitInfos.filter(function(i){ return i.over; })[0]).short) + ' de limite disponível' + (s.limitInfos.length > 1 ? ' no ' + escapeHtml(s.limitInfos.filter(function(i){ return i.over; })[0].name) : '') + '.'] :
     red ? ['bad', 'Deixa ' + red.label.replace(' (este mês)', '') + ' no vermelho (' + fmtMoney(red.sim) + ')' + (red.wasRed ? ', mês que já estava negativo sem a simulação.' : '.')] :
     tight ? ['warn', 'Cabe, mas deixa as contas apertadas: neste mês sobrariam ' + fmtMoney(first.sim) + '.'] : ['good', 'Cabe nas contas: o menor valor que sobra num mês seria ' + fmtMoney(min) + '.'];
   var noAcc = !State.accounts.length ? '<p class="tx-meta">Sem contas cadastradas, o primeiro mês parte de R$ 0,00. Cadastre suas contas em “Contas e cartões” para um resultado mais real.</p>' : '';
   var how = s.carry ? 'O saldo parte do que há nas contas hoje (' + fmtMoney(s.cash) + ') e o que sobra (ou falta) de um mês segue para o outro.' :
-    'Cada mês é visto sozinho: ganhos − o que já está assumido − a simulação. Só o mês atual parte do que há nas contas hoje (' + fmtMoney(s.cash) + '). Marque “Somar o que sobra…” para acumular de um mês para o outro.';
+    'Cada mês é visto sozinho: ganhos − o que já está assumido = “sobra sem a simulação”; tirando a simulação, “sobra com a simulação”. A simulação não entra no “Já assumido”: ela aparece só na sua coluna e desconta na última. Só o mês atual parte do que há nas contas hoje (' + fmtMoney(s.cash) + '). Marque “Somar o que sobra…” para acumular de um mês para o outro.';
   return '<div class="sim-verdict ' + verdict[0] + '"><strong>' + verdict[1] + '</strong></div>' +
     (s.warns.length ? '<ul class="sim-warns">' + s.warns.map(function(w){ return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') + limitHtml(s) +
     (s.isGoal ? '' : monthsHtml(s) + '<p class="tx-meta">' + how + ' Já assumido = faturas suas que vencem no mês, contas fixas e parcelas de dívidas.</p>') +
@@ -287,6 +341,7 @@ function syncSimulator(){
   qsa('[data-for]', panel).forEach(function(el){ el.hidden = el.getAttribute('data-for').split(',').indexOf(kind) < 0; });
   var pay = qs('#simPay', panel).value;
   qs('[data-card]', panel).hidden = !(kind === 'compra' && pay.indexOf('card:') === 0);
+  var c2 = qs('[data-card2]', panel); if (c2) c2.hidden = !(kind === 'compra' && (qs('#simPay2', panel).value || '').indexOf('card:') === 0);
   qs('[data-goalbox]', panel).hidden = !(kind === 'compra' && pay.indexOf('goal:') === 0);
   var s = readForm(form);
   qs('#simResult', panel).innerHTML = resultHtml(compute(s) || s);
@@ -323,13 +378,20 @@ export async function registerSimulation(s){
       toast(fmtMoney(s.amount) + ' saíram de “' + g.name + '”' + (txId ? ' e entraram em Ganhos e gastos' : '') + (s.purpose === 'outro' ? '. É para outra coisa: lembre de repor.' : '.'));
       return;
     }
-    applyPayment(tx, s.pay);
-    var n = tx.paymentMethod === 'cartao' ? s.n : 1;
-    tx.amount = Tx.purchaseTotal(s.amount, n, null);
-    await saveTransactions(expandInstallments(tx, n, 1));
+    // Uma ou duas formas de pagamento: cada uma vira o seu lançamento (parcelado, se for cartão), todos do mesmo grupo.
+    var toSave = [], where = [];
+    s.legs.forEach(function(leg){
+      var t = Object.assign({}, tx, {amount: leg.amount});
+      applyPayment(t, leg.pay);
+      var ln = t.paymentMethod === 'cartao' ? leg.n : 1;
+      t.amount = Tx.purchaseTotal(leg.amount, ln, null);
+      toSave = toSave.concat(expandInstallments(t, ln, 1));
+      var cardT = t.paymentMethod === 'cartao' ? findById(State.cards, t.cardId) : null;
+      where.push(cardT ? 'fatura de ' + Cards.invoiceLabel(Cards.invoiceKeyFor(s.date, cardT), cardT) + ' do ' + cardT.name + (ln > 1 ? ' em ' + ln + 'x' : '') : 'descontada da conta');
+    });
+    await saveTransactions(toSave);
     renderAll();
-    var cardT = tx.paymentMethod === 'cartao' ? findById(State.cards, tx.cardId) : null;
-    toast('Compra registrada' + (cardT ? ' na fatura de ' + Cards.invoiceLabel(Cards.invoiceKeyFor(s.date, cardT), cardT) + ' do ' + cardT.name : ' e descontada da conta') + (n > 1 ? ' em ' + n + 'x' : '') + '.');
+    toast('Compra registrada' + (where.length > 1 ? ' em duas formas: ' + where.join(' + ') : where[0] === 'descontada da conta' ? ' e descontada da conta' : ' na ' + where[0]) + '.');
     return;
   }
   if (s.kind === 'ganho'){

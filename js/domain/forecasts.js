@@ -64,3 +64,11 @@ export function assumeManualSalary(occs, key, forecasts, transactions){
     return hit ? Object.assign({}, o, {received: hit.amount, manual: true}) : o;
   });
 }
+
+// Salário previsto repetido: uma previsão de salário avulsa (sem o plano de “Meu salário”) quando já existe um plano de salário. As duas
+// somam nos ganhos futuros (e a avulsa fica “esperada” mesmo com o salário já recebido pelo plano). Devolve as avulsas, para a tela avisar.
+export function duplicateSalaryForecasts(forecasts){
+  var planned = (forecasts || []).filter(function(f){ return f.category === 'salario' && f.salary && f.salary.rule; });
+  if (!planned.length) return [];
+  return forecasts.filter(function(f){ return f.category === 'salario' && !(f.salary && f.salary.rule) && !f.benefit && f.recurring; });
+}

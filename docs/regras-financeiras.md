@@ -104,6 +104,16 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   de costume nos meses sem salário lançado ou previsto) − o que a simulação coloca no mês. Compra no cartão
   pesa no mês em que **vence** a fatura de cada parcela (fechamento e vencimento do cartão). “Registrar de
   verdade” cria o gasto (conta ou parcelas), a dívida, a conta fixa, o ganho ou a previsão mensal.
+  - **Como ler a tabela**: *Já assumido* + *Ganhos* → **Sobra sem a simulação** = ganhos − já assumido (só o primeiro mês parte do que há nas
+    contas; “Somar o que sobra” acumula de um mês para o outro). A coluna **Simulação** (a compra/ganho simulado) **não** entra no já assumido:
+    **Sobra com a simulação** = sobra sem − simulação. “De onde vem cada número” abre o detalhe de cada mês.
+  - **Faturas**: só a sua parte (`invoiceLeftMine`/`othersOwedBack`); no mês atual, o que ainda falta pagar. **Contas fixas** pagas no cartão
+    contam no mês em que a **fatura vence**, não na data da conta. **Dívidas**: a parcela mensal só até acabar o saldo (`debtOutflow`), não para sempre.
+  - **Ganhos duplicados**: se há salário no plano “Meu salário” e também uma previsão recorrente de salário avulsa (sem `salary.rule`), os dois
+    somariam. O simulador avisa e o Início oferece “Apagar este” (`duplicateSalaryForecasts`); nada é apagado sozinho.
+  - **Duas formas de pagamento** (também no + de gasto): a segunda forma leva o valor informado e a primeira fica com o resto; cada uma tem as
+    suas parcelas (se for cartão), o seu limite e vira o seu(s) lançamento(s). Não vale com dinheiro de meta, nem junto de “paguei por outra
+    pessoa/dividir”, nem com “valor da parcela” (informe o total). Se os dois são o mesmo cartão, o limite usado soma as duas partes.
 - **Dinheiro de uma meta**: pagar com o dinheiro guardado numa meta tira o valor dela (movimentação
   `withdraw`) e, se a pessoa quiser, lança o gasto em Ganhos e gastos sem mexer no saldo de nenhuma conta
   (`goalId` no lançamento). Para o objetivo da meta não há aviso; para outra coisa (`purpose: 'outro'`) aparece
@@ -286,7 +296,9 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   por diante (como o banco faz). É o que faz as parcelas que continuam sendo cobradas não pesarem depois do estorno da compra toda. Vale para qualquer
   estorno que passe do valor da fatura, não só para este caso.
 - O estorno abate os gastos do mês em que entrou. Estorno parcial é permitido; não dá para
-  estornar mais que o valor da compra. Estornos não são editados: exclua e registre de novo.
+  estornar mais que o valor da compra. Estornos não são editados: exclua e registre de novo. Ex.: compra de R$ 100 com R$ 10 devolvidos: o
+  estorno é de R$ 10 (a compra continua valendo R$ 90) e o resto pode ser estornado depois, em quantas vezes quiser, até zerar. Vale também na
+  compra parcelada, nos dois modos de devolução.
 
 ## Compra dividida com outras pessoas
 

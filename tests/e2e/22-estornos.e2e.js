@@ -109,4 +109,39 @@ L.run(async ({page}) => {
   await openEdit(cam[0].id);
   await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
   L.ok(/já foi estornada por completo/.test(await L.allToasts(page)), 'não deixa estornar de novo');
+
+  L.section('Estorno parcial: devolveram só uma parte (10 de uma compra de 100)');
+  await L.addTx(page, {amount: 100, pay: 'card:' + card.id, desc: 'Dois itens', category: 'compras'});
+  d = await L.db(page);
+  const dois = d.transactions.find(t => t.description === 'Dois itens' && !t.reversal);
+  const reverse = async (valor) => { await openEdit(dois.id); await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250); if (valor !== undefined) await L.setVal(page, '#rvAmount', valor); };
+  await reverse('10'); await L.submitModal(page); await L.sleep(400);
+  d = await L.db(page);
+  L.ok(d.transactions.filter(t => t.reversal && t.reversal.of === dois.id).map(t => t.amount).join() === '-10', 'estorno de 10 numa compra de 100: um crédito de 10');
+  await reverse();
+  L.ok(await page.$eval('#rvAmount', e => e.value) === '90', 'ao estornar de novo, o valor sugerido é o que sobrou (90)');
+  await L.setVal(page, '#rvAmount', '20'); await L.submitModal(page); await L.sleep(400);
+  await reverse('80'); await L.submitModal(page); await L.sleep(300);
+  L.ok(/não pode passar de R\$\s?70,00/.test(await L.modalError(page)), 'depois de 10 + 20 já estornados, pedir 80 é recusado: só dá para devolver mais 70');
+  await L.setVal(page, '#rvAmount', '70'); await L.submitModal(page); await L.sleep(400);
+  d = await L.db(page);
+  L.ok(d.transactions.filter(t => t.reversal && t.reversal.of === dois.id).reduce((a, t) => a + t.amount, 0) === -100, 'somando as três devoluções (10, 20 e 70) a compra fica estornada por completo');
+  await openEdit(dois.id); await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
+  L.ok(/já foi estornada por completo/.test(await L.allToasts(page)), 'e não deixa estornar além do valor da compra');
+
+  L.section('Parcelada: devolução parcial de 10, depois o resto');
+  await L.addTx(page, {amount: 300, pay: 'card:' + card.id, install: 3, desc: 'Lente', category: 'compras'});
+  d = await L.db(page);
+  const lente = d.transactions.filter(t => t.installment && t.installment.baseDescription === 'Lente').sort((a, b) => a.installment.n - b.installment.n);
+  await openEdit(lente[0].id); await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
+  await page.$eval('input[name=how][value=once]', e => e.click()); await L.sleep(200);
+  await L.setVal(page, '#rvAmount', '10'); await L.submitModal(page); await L.sleep(400);
+  d = await L.db(page);
+  L.ok(d.transactions.filter(t => t.reversal && lente.some(x => x.id === t.reversal.of)).map(t => t.amount).join() === '-10', 'devolução de 10 numa compra de 300 em 3x: um crédito de 10, parcelas intactas');
+  await openEdit(lente[0].id); await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
+  L.ok(!(await page.$('input[name=how][value=each]')) && await page.$eval('#rvAmount', e => e.value) === '290', 'depois, só “a compra toda de uma vez” (sem parcela por parcela), com o que sobrou (290)');
+  await L.setVal(page, '#rvAmount', '300'); await L.submitModal(page); await L.sleep(300);
+  L.ok(/não pode passar de R\$\s?290,00/.test(await L.modalError(page)), 'e não deixa passar de 290');
+  await L.closeModal(page);
 });
+

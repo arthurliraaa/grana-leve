@@ -250,8 +250,11 @@ function pendingIncomeHtml(){
   var ahead = list.filter(function(x){ return !x.late; }), late = list.filter(function(x){ return x.late; });
   function item(x){ return escapeHtml(x.name) + ' <strong class="tabular">' + fmtMoney(x.amount) + '</strong> <small>(' + (x.late ? 'era para ' : 'dia ') + formatDateBr(x.date) + ')</small>'; }
   var out = '';
-  if (ahead.length) out += ' <span class="pending-in">Ainda a entrar: ' + ahead.slice(0, 3).map(item).join(', ') + (ahead.length > 3 ? ' e mais ' + (ahead.length - 3) : '') + '.</span>';
+  // Salário avulso junto do salário de “Meu salário”: provavelmente o mesmo, contado duas vezes. Dá para apagar o avulso ali mesmo.
+  function dupNote(x){ return x.dup ? ' <em class="pending-dup">Parece repetido: você já tem o salário de “Meu salário”.</em> <button type="button" class="linklike" data-fc-del="' + escapeHtml(x.id) + '">Apagar este</button>' : ''; }
+  if (ahead.length) out += ' <span class="pending-in">Ainda a entrar: ' + ahead.slice(0, 3).map(function(x){ return item(x) + dupNote(x); }).join(', ') + (ahead.length > 3 ? ' e mais ' + (ahead.length - 3) : '') + '.</span>';
   late.slice(0, 2).forEach(function(x){
+    if (x.dup){ out += ' <span class="pending-in">Previsto e não confirmado: ' + item(x) + '.' + dupNote(x) + '</span>'; return; }
     out += ' <span class="pending-in">Previsto e não confirmado: ' + item(x) + '. ' + (x.salary
       ? 'Já caiu? <button type="button" class="linklike" data-salary-confirm="' + escapeHtml(x.id) + '">Registrar que caiu</button> · <button type="button" class="linklike" data-salary-skip="' + escapeHtml(x.id) + '">Já lancei, não contar</button>.'
       : '<button type="button" class="linklike" data-open-forecasts>Ver as previsões</button>.') + '</span>';

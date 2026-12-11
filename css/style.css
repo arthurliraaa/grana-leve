@@ -1054,6 +1054,7 @@ button.user-chip:hover{ background: var(--surface-2); border-color: var(--border
 .more-options > summary .opt{ margin-left:auto; font-size:.78rem; }
 .more-options[open]{ padding-bottom:14px; }
 .more-options > :not(summary){ margin: 0 14px; }
+.more-options > .field{ margin-top:12px; }
 .option-cards{ display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; }
 .option-card{ display:flex; gap:10px; align-items:flex-start; padding:12px; border:1px solid var(--border); border-radius:12px; background: var(--bg); cursor:pointer; font-size:.9rem; }
 .option-card input{ margin-top:3px; width:18px; height:18px; accent-color: var(--brand); flex:none; }
@@ -2632,3 +2633,10 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
   .debt-card:not(.dc-open) .dc-sum{ padding-bottom:4px; }
   .person-items.debt-grid{ gap:8px; }
 }
+
+/* Simulador: de onde vem cada número. */
+.sim-detail{ margin-top:10px; }
+.sim-detail > summary{ cursor:pointer; font-weight:700; font-size:.88rem; color: var(--brand); padding-block:8px; }
+@media (max-width: 620px){ .sim-detail > summary{ padding-block:13px; } }
+
+.pending-dup{ font-style:normal; font-weight:700; color: var(--text-primary); }

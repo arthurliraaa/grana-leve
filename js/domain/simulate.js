@@ -4,7 +4,7 @@
  * contas fixas, parcelas de dívidas) e o que está previsto para entrar. cash = o que há nas contas hoje.
  * adds: {deslocamento do mês: valor que sai a mais}. inflowNow: dinheiro que entra já (ex.: empréstimo recebido).
  */
-import {money} from './money.js';
+import {money, sumMoney} from './money.js';
 import {goalSummary} from './goals.js';
 
 // Como fica cada mês sem e com a simulação. Por padrão (carry = false) cada mês é visto sozinho: o que entra menos o
@@ -39,4 +39,14 @@ export function goalUseImpact(g, amount, today){
   return {current: cur, after: after, shortfall: amount > cur + 0.004 ? money(amount - cur) : 0, hasTarget: T > 0,
     pctBefore: T > 0 ? Math.round(100 * cur / T) : null, pctAfter: T > 0 ? Math.round(100 * after / T) : null,
     pace: pace, monthsToRefill: pace > 0 ? Math.ceil(amount / pace) : null, targetDate: g.targetDate || null};
+}
+
+// O que as dívidas com parcela mensal ainda tiram em cada mês: i = 1 é o mês que vem, 2 o seguinte… Uma dívida para de pesar quando acaba de ser paga
+// (a última parcela leva só o que sobra). Antes a parcela valia para sempre, e “Já assumido” ficava alto nos meses depois do fim da dívida.
+export function debtOutflow(debts, i){
+  return sumMoney(debts || [], function(d){
+    var m = Number(d.monthlyPayment) || 0, left = Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0));
+    if (!(m > 0) || !(left > 0) || i < 1) return 0;
+    return money(Math.min(m, Math.max(0, left - (i - 1) * m)));
+  });
 }

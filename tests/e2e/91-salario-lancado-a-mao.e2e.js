@@ -64,4 +64,17 @@ L.run(async ({page}) => {
   await L.submitModal(page); await L.sleep(700);
   await L.tab(page, 'dashboard'); await L.sleep(400);
   L.ok(!/Previsto e não confirmado|Ainda a entrar/.test(await L.text(page, '#monthStatus')), '“Já lancei, não contar” tira a pergunta');
+
+  L.section('Salário avulso repetido junto do plano de salário');
+  await L.patchDb(page, `u.forecasts = [
+    {id: 'avulso', description: 'Salário', amount: 1830.62, date: arg.d, recurring: true, category: 'salario', received: {}, createdAt: 1},
+    {id: 'plano', description: 'Salário', amount: 1752.17, date: arg.d, recurring: true, category: 'salario', received: {[arg.m]: 1752.17}, salary: {rule: {type: 'day', day: 5}, steps: [], months: {}, jobName: 'Emprego principal'}, createdAt: 2}];`, {d: month + '-05', m: month});
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(600);
+  if (await L.modalOpen(page)) await L.closeModal(page);
+  st = await L.text(page, '#monthStatus');
+  L.ok(/Parece repetido/.test(st) && !!(await page.$('#monthStatus [data-fc-del="avulso"]')) && !(await page.$('#monthStatus [data-fc-del="plano"]')), 'o salário avulso é apontado como repetido, com “Apagar este” (e o do plano não)');
+  await page.$eval('#monthStatus [data-fc-del="avulso"]', e => e.click()); await L.sleep(400);
+  await L.submitModal(page); await L.sleep(600);
+  const dFinal = await L.db(page);
+  L.ok(dFinal.forecasts.length === 1 && dFinal.forecasts[0].id === 'plano' && !/Parece repetido|Previsto e não confirmado/.test(await L.text(page, '#monthStatus')), 'apagar o avulso deixa só o do plano, e o aviso some');
 });

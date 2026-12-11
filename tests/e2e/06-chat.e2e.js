@@ -4,7 +4,7 @@ import * as L from './lib.js';
 L.run(async ({page}) => {
   const draft = i => '#chatLog [data-preview]:last-of-type [data-draft="' + i + '"]';
   const send = async msg => { await page.type('#chatInput', msg); await L.submitModal(page); await L.sleep(150); };
-  const openChat = async () => { await page.click('#fabAdd'); await L.sleep(150); await page.click('[data-m-chat]'); await L.sleep(200); };
+  const openChat = async () => { await page.click('#fabAdd'); await L.sleep(150); await page.$eval('[data-m-chat]', e => e.click()); await L.sleep(200); };
 
   L.section('Pergunta de boas-vindas');
   await L.signup(page, {welcome: true});

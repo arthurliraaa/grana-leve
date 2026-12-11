@@ -12,6 +12,7 @@ import * as Budgets from '../domain/budgets.js';
 import {recvInstallInfo, recvNextAmount, recvRemaining} from '../domain/receivables.js';
 import {invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
 import {dailyAllowance} from '../domain/daily.js';
+import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {urgencyOf} from '../domain/urgency.js';
 import {billMonth, pendingBills} from './bills.js';
 import {State, URGENCY_RANK, accountMoves, expenseCategoryTotals, forecastOccurrences, installmentGroups, monthOthers, monthTotals, totalAccountsBalance} from './state.js';
@@ -38,12 +39,12 @@ export function dashboardFigures(){
     toReceive: sumMoney(State.receivables, recvRemaining)
   };
 }
-// O que ainda está previsto neste mês: [{name, amount, date, late, id, salary}], pela data. late: a data já passou e a previsão não
+// O que ainda está previsto neste mês: [{name, amount, date, late, id, salary, dup}], pela data. late: a data já passou e a previsão não
 // foi confirmada (não entra nas somas; a tela pergunta se já caiu).
 export function pendingIncomeList(){
-  var cur = monthBounds(0).key, today = todayKey();
+  var cur = monthBounds(0).key, today = todayKey(), dups = duplicateSalaryForecasts(State.forecasts).map(function(f){ return f.id; });
   var list = forecastOccurrences(cur).filter(function(o){ return o.received === undefined; }).map(function(o){
-    return {name: o.f.description || 'Ganho previsto', amount: o.f.amount, date: o.date, late: o.date <= today, id: o.f.id, salary: !!(o.f.salary && o.f.salary.rule)};
+    return {name: o.f.description || 'Ganho previsto', amount: o.f.amount, date: o.date, late: o.date <= today, id: o.f.id, salary: !!(o.f.salary && o.f.salary.rule), dup: dups.indexOf(o.f.id) >= 0};
   });
   State.transactions.forEach(function(t){
     if (t.type === 'income' && !t.refund && t.date > today && t.date.slice(0, 7) === cur) list.push({name: t.description || 'Ganho agendado', amount: Number(t.amount) || 0, date: t.date, late: false, id: '', salary: false});

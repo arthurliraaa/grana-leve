@@ -38,6 +38,10 @@ export function txModalBody(t, isEdit){
     '<div class="field" id="mPayField"><label for="mPay">Forma de pagamento</label><select id="mPay" name="pay"' + (inst ? ' disabled' : '') + '></select></div>' +
     accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : undefined) +
     (isEdit ? '' : '<div class="field" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
+    (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
+      '<div class="field"><label for="mPay2">Segunda forma de pagamento</label><select id="mPay2" name="pay2"></select></div>' +
+      '<div class="field"><label for="mAmount2">Quanto vai nela</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">O resto do valor total vai na primeira forma.</span></div>' +
+      '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>') +
     '<div class="field"><label for="mDesc">Descrição (opcional)</label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
     (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, use o botão abaixo.</p>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-m-group style="justify-self:start">' + icon('edit') + 'Editar a compra inteira</button>' : '') +
@@ -79,11 +83,22 @@ export async function openTxModal(t){
           return {n: n, start: ex.start, total: Tx.purchaseTotal(money(qs('#mAmount', modal).value), n, ex.per)};
         }
       });
+      // Segunda forma de pagamento (lançamento novo): parcelas só se for cartão; o texto mostra como o total se divide.
+      var pay2Box = qs('#mPay2Box', modal), pay2Sel = qs('#mPay2', modal);
+      function syncPay2(){
+        if (!pay2Sel) return;
+        qs('#mInstall2Field', modal).hidden = !(pay2Sel.value.indexOf('card:') === 0 && pay2Sel.value !== 'card:none');
+        var total = money(qs('#mAmount', modal).value), a2 = money(qs('#mAmount2', modal).value);
+        qs('#mPay2Hint', modal).textContent = a2 > 0 && a2 < total ? 'Primeira forma: ' + fmtMoney(money(total - a2)) + ' · segunda: ' + fmtMoney(a2) + ' · total ' + fmtMoney(total) + '.' :
+          a2 >= total && a2 > 0 ? 'Precisa ser menor que o valor total.' : 'O resto do valor total vai na primeira forma.';
+      }
       function sync(){
         var isExp = mType === 'expense';
         if (others) others.sync();
         if (qs('#mSalaryLink', modal)) qs('#mSalaryLink', modal).hidden = isExp;   // ganho: calcular o líquido do salário (como no formulário da aba)
         qs('#mPayField', modal).hidden = !isExp;
+        if (pay2Box) pay2Box.hidden = !isExp;
+        syncPay2();
         if (qs('#mAccField', modal)) qs('#mAccField', modal).hidden = isExp;
         if (!instSel) return;
         var onCard = isExp && paySel.value.indexOf('card:') === 0 && paySel.value !== 'card:none';
@@ -92,6 +107,12 @@ export async function openTxModal(t){
       }
       var payOpts = paymentOptions();
       paySel.innerHTML = optionsHtml(payOpts, isEdit ? paymentValue(t) : t.pay && findById(payOpts, t.pay) ? t.pay : payOpts[0].id);
+      if (pay2Sel){
+        var second = payOpts.filter(function(o){ return o.id.indexOf('card:') === 0 && o.id !== paySel.value; })[0] || payOpts.filter(function(o){ return o.id !== paySel.value; })[0] || payOpts[0];
+        pay2Sel.innerHTML = optionsHtml(payOpts, second.id);
+        modal.addEventListener('input', function(e){ if (e.target.id === 'mAmount' || e.target.id === 'mAmount2') syncPay2(); });
+        pay2Sel.addEventListener('change', syncPay2);
+      }
       fillCats(t.category); fillInstall(); sync();
       qs('#mType', modal).addEventListener('click', function(e){
         var b = e.target.closest('button[data-type]');
@@ -149,10 +170,25 @@ export async function openTxModal(t){
       var n = tx.paymentMethod === 'cartao' ? clampInstall(form.install.value) : 1;
       var ex = readInstallExtras(form, 'mIx', n, date, tx.cardId);
       if (n > 1 && ex.start > n) return {error: 'Todas as parcelas dessa compra já venceram. Confira a data da compra.'};
+      // Duas formas de pagamento: a segunda leva o valor informado e a primeira fica com o resto, cada uma com as suas parcelas.
+      var amount2 = mType === 'expense' && form.amount2 ? money(form.amount2.value) : 0, tx2 = null, n2 = 1, ex2 = null;
+      if (amount2 > 0){
+        if (!(amount2 < amount)) return {error: 'O valor da segunda forma precisa ser menor que o total da compra.'};
+        if (ex.per) return {error: 'Com duas formas de pagamento, informe o total da compra (não o valor da parcela).'};
+        if (form.pay2.value === 'card:none') return {error: 'Cadastre um cartão em “Contas e cartões” primeiro.'};
+        tx2 = Object.assign({}, tx); applyPayment(tx2, form.pay2.value);
+        n2 = tx2.paymentMethod === 'cartao' ? clampInstall(form.install2.value) : 1;
+        ex2 = readInstallExtras(form, 'mIx2', n2, date, tx2.cardId);
+        if (n2 > 1 && ex2.start > n2) return {error: 'Todas as parcelas da segunda forma já venceram. Confira a data da compra.'};
+        tx2.amount = Tx.purchaseTotal(amount2, n2, null);
+        amount = money(amount - amount2);
+      }
       tx.amount = Tx.purchaseTotal(amount, n, ex.per);
       var parts = expandInstallments(tx, n, ex.start);
+      if (tx2) parts = parts.concat(expandInstallments(tx2, n2, ex2.start));
       var o = mType === 'expense' ? readOthers(form) : {};
       if (o.error) return o;
+      if (tx2 && (o.forOther || o.splitList)) return {error: 'Pagar por outra pessoa ou dividir ainda não combina com duas formas de pagamento. Registre cada parte separada.'};
       var shares = null;
       if (o.forOther || o.splitList){
         var linked = await attachOthers({tx: tx, parts: parts, desc: tx.description, forOther: o.forOther, splitList: o.splitList, pct: o.pct, priorPaid: o.priorPaid});
@@ -162,6 +198,7 @@ export async function openTxModal(t){
       var savedNow = await saveTransactions(parts);
       renderAll();
       if (shares || o.forOther) toast(othersToast(mType, tx, n, ex.start, shares, o.forOther));
+      else if (tx2) toast('Gasto de ' + fmtMoney(money(amount + amount2)) + ' registrado em duas formas: ' + fmtMoney(amount) + ' + ' + fmtMoney(amount2) + '.');
       else savedToast(mType, tx, n, ex.start, savedNow);
       return true;
     }

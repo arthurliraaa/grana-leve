@@ -241,6 +241,14 @@ esconde o resto. O clique é tratado em shell.js e guarda o estado em `State.dcO
 `reversal.whole = true`. `Cards.creditCarryIn(list, card, key)` devolve o crédito que chega à fatura `key`; `invoiceDueTotal`/`invoiceTotal` já o descontam
 (`invoiceLeft` continua sem negativo).
 
+## Simulador: detalhes e duas formas de pagamento
+`simulate.js`: `debtOutflow(debts, i)` = saída das dívidas no mês `i` (parcela até acabar o saldo; mês 0 não entra). `forecasts.js`:
+`duplicateSalaryForecasts(forecasts)` = previsões de salário recorrentes sem `salary.rule` quando há salário planejado. Em `simulator.js`,
+`baselineMonths` devolve por mês `parts {invoices, bills, debts, now}` e `incList`; contas pagas no cartão vão para o mês de vencimento da fatura.
+`readForm` devolve `s.legs = [{pay, amount, n}]` (1 ou 2 formas: `amount2/pay2/n2`); `compute` soma cada leg em `adds` (cartão: por fatura; conta/dinheiro: mês
+da compra) e guarda `s.limitInfos` (um por cartão; `s.limitInfo` = o primeiro); `registerSimulation` grava um lançamento (ou grupo de parcelas) por leg.
+No `+` (`openTxModal`): `#mPay2Box` (`pay2`, `amount2`, `install2`), só em lançamento novo de gasto; `tx.amount` da 1ª forma = total − `amount2`.
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e
