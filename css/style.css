@@ -2640,3 +2640,5 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 @media (max-width: 620px){ .sim-detail > summary{ padding-block:13px; } }
 
 .pending-dup{ font-style:normal; font-weight:700; color: var(--text-primary); }
+.confirm-details{ margin:8px 0; padding:10px 12px 10px 28px; border-radius:10px; background: var(--bg); border:1px solid var(--border); display:grid; gap:6px; font-size:.9rem; color: var(--text-secondary); }
+.confirm-sure{ margin-top:10px; font-weight:600; }

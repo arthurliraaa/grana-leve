@@ -119,10 +119,13 @@ export async function confirmAction(opts){
   var ok = await openModal({
     title: opts.title || 'Tem certeza?',
     body: '<p>' + escapeHtml(opts.message) + '</p>' +
+      (opts.details && opts.details.length ? '<ul class="confirm-details">' + opts.details.map(function(d){ return '<li>' + escapeHtml(d) + '</li>'; }).join('') + '</ul>' : '') +
+      (opts.sureLabel ? '<label class="check confirm-sure"><input type="checkbox" name="sure"> ' + escapeHtml(opts.sureLabel) + '</label>' : '') +
       (opts.skipKey ? '<label class="check"><input type="checkbox" name="skip"> Não perguntar novamente</label>' : ''),
     submitLabel: opts.confirmLabel || 'Excluir',
     danger: opts.danger !== false,
     onSubmit: function(form){
+      if (opts.sureLabel && !(form.sure && form.sure.checked)) return {error: 'Marque a caixa para confirmar que tem certeza.'};
       if (opts.skipKey && form.skip && form.skip.checked){
         var sc = getPrefs().skipConfirm || {};
         sc[opts.skipKey] = true;

@@ -74,7 +74,14 @@ L.run(async ({page}) => {
   st = await L.text(page, '#monthStatus');
   L.ok(/Parece repetido/.test(st) && !!(await page.$('#monthStatus [data-fc-del="avulso"]')) && !(await page.$('#monthStatus [data-fc-del="plano"]')), 'o salário avulso é apontado como repetido, com “Apagar este” (e o do plano não)');
   await page.$eval('#monthStatus [data-fc-del="avulso"]', e => e.click()); await L.sleep(400);
+  let mt = await L.text(page, '#modalRoot');
+  L.ok(/1\.830,62 por mês/.test(mt) && /Continua valendo: Salário \(Emprego principal\) \(R\$\s?1\.752,17\)/.test(mt), 'a confirmação mostra o que será apagado e o que continua valendo');
+  await L.submitModal(page); await L.sleep(300);
+  L.ok(/tem certeza/.test(await L.modalError(page)) && (await L.db(page)).forecasts.length === 2, 'salário: sem marcar “tenho certeza”, não apaga');
+  await page.$eval('#modalRoot input[name=sure]', e => e.click());
   await L.submitModal(page); await L.sleep(600);
   const dFinal = await L.db(page);
   L.ok(dFinal.forecasts.length === 1 && dFinal.forecasts[0].id === 'plano' && !/Parece repetido|Previsto e não confirmado/.test(await L.text(page, '#monthStatus')), 'apagar o avulso deixa só o do plano, e o aviso some');
+  await page.$eval('.toast-btn', e => e.click()); await L.sleep(600);
+  L.ok((await L.db(page)).forecasts.length === 2, '“Desfazer” traz a previsão de volta');
 });

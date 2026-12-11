@@ -3,7 +3,7 @@
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
 import {whatsappNumber} from '../domain/contact.js';
-import {todayKey, monthBounds, shiftMonthKey} from '../domain/dates.js';
+import {todayKey, monthBounds, shiftMonthKey, formatDateBr} from '../domain/dates.js';
 import {money, fmtMoney, sumMoney} from '../domain/money.js';
 import {findById} from '../domain/util.js';
 import {isReversal, linkedToDelete} from '../domain/transactions.js';
@@ -726,10 +726,24 @@ async function clickHome(t, e){
     if ((el = t.closest('[data-fc-receive]'))){ receiveForecast(el.getAttribute('data-fc-receive'), el.getAttribute('data-fc-date')); return true; }
     if ((el = t.closest('[data-fc-del]'))){
       var f = findById(State.forecasts, el.getAttribute('data-fc-del'));
-      if (!(await confirmAction({title:'Excluir previsão?', message:'Excluir a previsão “' + f.description + '”' + (f.recurring ? ' de todos os meses' : '') + '? Os ganhos já registrados continuam.'}))) return true;
+      // Confirmação detalhada: o que é, quanto, de quando e o que continua valendo. Salário (do plano ou o último) pede a caixa “tenho certeza”.
+      var isSal = f.category === 'salario' && f.recurring, otherSal = State.forecasts.filter(function(x){ return x.id !== f.id && x.recurring && x.category === 'salario'; });
+      function fcName(x){ return x.description + (x.salary && x.salary.jobName && x.salary.jobName !== x.description ? ' (' + x.salary.jobName + ')' : ''); }
+      var details = ['Previsão: ' + fcName(f) + ' · ' + fmtMoney(f.amount) + (f.recurring ? ' por mês, todo mês' : ' em ' + formatDateBr(f.date)) + '.'];
+      if (f.salary && f.salary.rule) details.push('É o salário que vem do plano “Meu salário”: apagar tira esse salário da previsão e do simulador.');
+      if (isSal) details.push(otherSal.length ? 'Continua valendo: ' + otherSal.map(function(x){ return fcName(x) + ' (' + fmtMoney(x.amount) + ')'; }).join(', ') + '.' : 'Atenção: é o único salário previsto. Sem ele, o app deixa de prever a entrada do salário.');
+      details.push('Os ganhos que você já registrou continuam.');
+      if (!(await confirmAction({title:'Excluir previsão?', message:'Excluir a previsão “' + f.description + '”' + (f.recurring ? ' de todos os meses' : '') + '?', details: details,
+        sureLabel: isSal ? 'Tenho certeza de que é este mesmo' : ''}))) return true;
+      var gone = Object.assign({}, f);
       await Store.remove(k(), 'forecasts', f.id);
       State.forecasts = State.forecasts.filter(function(x){ return x.id !== f.id; });
       renderDashboard();
+      toastAction('Previsão “' + gone.description + '” excluída.', 'Desfazer', async function(){
+        var back = Object.assign({}, gone); delete back.id;
+        State.forecasts.push(await Store.add(k(), 'forecasts', back));
+        renderDashboard(); toast('Previsão de volta.');
+      });
       return true;
     }
     return false;

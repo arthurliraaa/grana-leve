@@ -111,6 +111,8 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
     contam no mês em que a **fatura vence**, não na data da conta. **Dívidas**: a parcela mensal só até acabar o saldo (`debtOutflow`), não para sempre.
   - **Ganhos duplicados**: se há salário no plano “Meu salário” e também uma previsão recorrente de salário avulsa (sem `salary.rule`), os dois
     somariam. O simulador avisa e o Início oferece “Apagar este” (`duplicateSalaryForecasts`); nada é apagado sozinho.
+    Excluir uma previsão (Início ou Previstas) abre uma confirmação com o que será apagado (nome, valor, recorrência) e o que continua valendo; se é
+    um salário recorrente, só apaga depois de marcar “Tenho certeza de que é este mesmo”. Depois de apagar aparece “Desfazer” por alguns segundos.
   - **Duas formas de pagamento** (também no + de gasto): a segunda forma leva o valor informado e a primeira fica com o resto; cada uma tem as
     suas parcelas (se for cartão), o seu limite e vira o seu(s) lançamento(s). Não vale com dinheiro de meta, nem junto de “paguei por outra
     pessoa/dividir”, nem com “valor da parcela” (informe o total). Se os dois são o mesmo cartão, o limite usado soma as duas partes.
