@@ -278,6 +278,13 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   fatura fechada: normalmente na próxima. O crédito libera o limite do cartão.
 - Compra parcelada: o estorno vale para as parcelas já cobradas e, se marcado, para as
   futuras, cada uma na própria data (mesma fatura da parcela).
+- Compra parcelada, **como o banco devolveu**: (a) *parcela por parcela* (padrão): o estorno vale para as já cobradas e, se marcado, para as
+  futuras, cada uma na própria fatura; (b) *a compra toda de uma vez, numa fatura só*: um único crédito (até o que ainda não foi estornado da
+  compra, `reversal: {of, whole: true}`), **e as parcelas que faltam continuam como cobrança** nas faturas seguintes. Depois de (b) só dá para
+  estornar o que faltou; (a) deixa de ser oferecido.
+- **Saldo credor** (`Cards.creditCarryIn`): um crédito maior que a fatura em que entrou não se perde: o que sobra abate a fatura seguinte, e assim
+  por diante (como o banco faz). É o que faz as parcelas que continuam sendo cobradas não pesarem depois do estorno da compra toda. Vale para qualquer
+  estorno que passe do valor da fatura, não só para este caso.
 - O estorno abate os gastos do mês em que entrou. Estorno parcial é permitido; não dá para
   estornar mais que o valor da compra. Estornos não são editados: exclua e registre de novo.
 

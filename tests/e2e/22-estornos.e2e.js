@@ -78,4 +78,35 @@ L.run(async ({page}) => {
   L.ok(/já foi estornada por completo/.test(await L.allToasts(page)), 'não deixa estornar de novo o que já foi estornado');
   await L.tab(page, 'cartoes');
   L.ok(/R\$\s?3\.000,00/.test(await L.text(page, '#bankList .credit-card .avail')), 'limite do cartão volta ao total');
+
+  L.section('Parcelada: o banco devolve a compra toda numa fatura e continua cobrando as parcelas');
+  await L.addTx(page, {amount: 300, pay: 'card:' + card.id, install: 3, desc: 'Câmera', category: 'compras'});
+  d = await L.db(page);
+  const cam = d.transactions.filter(t => t.installment && t.installment.baseDescription === 'Câmera').sort((a, b) => a.installment.n - b.installment.n);
+  const invoiceNumbers = (data, ids) => page.evaluate(async (data, ids) => {
+    const C = await import('/js/domain/cards.js'), card = data.cards[0];
+    return ids.map(id => { const t = data.transactions.find(x => x.id === id), key = C.txInvoiceKey(t, card); return {key, total: C.invoiceTotal(data.transactions, card, key), left: C.invoiceLeft(data.transactions, card, key)}; });
+  }, data, ids);
+  const before = await invoiceNumbers(d, cam.map(c => c.id));
+  await openEdit(cam[0].id);
+  await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
+  L.ok(!!(await page.$('#modalRoot input[name=how][value=once]')) && await page.$eval('input[name=how][value=each]', e => e.checked), 'a compra parcelada oferece “parcela por parcela” (padrão) e “a compra toda de uma vez”');
+  L.ok(await page.$eval('#rvAmount', e => e.value) === '100', 'por padrão, só o que já foi cobrado (100)');
+  await page.$eval('input[name=how][value=once]', e => e.click()); await L.sleep(250);
+  L.ok(await page.$eval('#rvAmount', e => e.value) === '300' && !(await page.$eval('.rv-once-hint', e => e.hidden)) && await page.$eval('#rvFutureRow', e => e.hidden), 'de uma vez: o valor vira a compra toda (300), aparece a explicação e some “estornar as futuras”');
+  await L.submitModal(page); await L.sleep(500);
+  d = await L.db(page);
+  const camRevs = d.transactions.filter(t => t.reversal && cam.some(c => c.id === t.reversal.of));
+  L.ok(camRevs.length === 1 && camRevs[0].amount === -300 && camRevs[0].reversal.whole === true, 'um único crédito de 300, marcado como da compra toda');
+  L.ok(cam.slice(1).every(c => !d.transactions.some(t => t.reversal && t.reversal.of === c.id)), 'as parcelas futuras continuam como estavam (não foram estornadas)');
+  const after = await invoiceNumbers(d, cam.map(c => c.id));
+  L.ok(after[0].total < before[0].total, 'a fatura que recebeu o crédito baixou (o crédito passa do valor dela)');
+  L.ok(after.every(x => x.left === 0), 'o que sobra do crédito abate as faturas seguintes: nenhuma das três tem o que pagar, e as parcelas continuam nelas');
+  await L.tab(page, 'lancamentos'); await L.sleep(300);
+  await page.$eval('#nextMonth', e => e.click()); await L.sleep(400);
+  const txtL = await L.text(page, '#txList');
+  L.ok(/Estornado: R\$\s?300,00 · compra toda numa fatura só/.test(txtL) && /Estorno da compra toda: Câmera/.test(txtL), 'a lista mostra “Estornado … compra toda numa fatura só” e o crédito');
+  await openEdit(cam[0].id);
+  await page.click('#modalRoot [data-m-reversal]'); await L.sleep(250);
+  L.ok(/já foi estornada por completo/.test(await L.allToasts(page)), 'não deixa estornar de novo');
 });

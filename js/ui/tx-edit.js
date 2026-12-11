@@ -180,6 +180,12 @@ export async function reverseTx(id){
   var charged = group.filter(function(x){ return x.date <= today && !reversalsOf(State.transactions, x.id).length; });
   var future = group.filter(function(x){ return x.date > today && !reversalsOf(State.transactions, x.id).length; });
   var base = sumMoney(t.installment ? charged : [t], function(x){ return x.amount; }) - (t.installment ? 0 : already);
+  // Compra parcelada: o banco pode devolver a compra toda de uma vez, numa fatura só, e continuar cobrando as parcelas que faltam
+  // (o crédito que passa do valor da fatura abate as seguintes: Cards.creditCarryIn). total = o que ainda pode ser estornado assim.
+  var groupTotal = sumMoney(group, function(x){ return x.amount; }), toGo = money(groupTotal - already);
+  var hasWhole = !!t.installment && group.some(function(x){ return reversalsOf(State.transactions, x.id).some(function(r){ return r.reversal && r.reversal.whole; }); });
+  var canOnce = !!card && !!t.installment && future.length > 0;
+  if (t.installment && toGo <= 0.005){ toast('Esta compra já foi estornada por completo.'); return; }
   if (!(base > 0) && !future.length){ toast('Esta compra já foi estornada por completo.'); return; }
   var name = t.installment ? t.installment.baseDescription : (t.description || catLabel(t.category, 'expense'));
   var keys = [];
@@ -196,28 +202,51 @@ export async function reverseTx(id){
         (t.installment ? ' · ' + t.installment.total + 'x' : '') + (already ? ' · já estornado ' + fmtMoney(already) : '') + '</p>' +
       (t.installment ? '<p class="card-sub">Parcelas já cobradas: ' + charged.length + ' (' + fmtMoney(sumMoney(charged, function(x){ return x.amount; })) + ') · futuras: ' + future.length +
         ' (' + fmtMoney(sumMoney(future, function(x){ return x.amount; })) + ')</p>' : '') +
-      '<div class="field"><label for="rvAmount">Valor estornado' + (t.installment ? ' das parcelas já cobradas' : '') + '</label><span class="money-input"><span>R$</span><input id="rvAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + money(Math.max(0, base)) + '"></span>' +
+      (canOnce ? '<fieldset class="radio-group rv-how"><legend>Como o banco devolveu?</legend>' +
+        (hasWhole ? '' : '<label class="check"><input type="radio" name="how" value="each" checked> Parcela por parcela: só o que já foi cobrado</label>') +
+        '<label class="check"><input type="radio" name="how" value="once"' + (hasWhole ? ' checked' : '') + '> A compra toda de uma vez, numa fatura só: as parcelas que faltam continuam sendo cobradas</label></fieldset>' +
+        '<p class="field-hint rv-once-hint" hidden>O crédito de <strong>' + fmtMoney(toGo) + '</strong> entra na fatura escolhida. O que passar do valor dela abate as próximas, e as ' + future.length + ' parcela(s) que faltam (' + fmtMoney(sumMoney(future, function(x){ return x.amount; })) + ') continuam aparecendo nas faturas, como o banco mostra.</p>' : '') +
+      '<div class="field"><label for="rvAmount" id="rvAmountLbl">Valor estornado' + (t.installment ? ' das parcelas já cobradas' : '') + '</label><span class="money-input"><span>R$</span><input id="rvAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + money(Math.max(0, base)) + '"></span>' +
         '<span class="field-hint">Estorno parcial? Informe só o que voltou.</span></div>' +
       '<div class="field"><label for="rvDate">Data do estorno</label><input id="rvDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + today + '"></div>' +
       (card ? '<div class="field"><label for="rvInv">Em qual fatura o estorno aparece?</label><select id="rvInv" name="inv">' + optionsHtml(keys, invoiceKeyFor(today, card)) + '</select>' +
         '<span class="field-hint">Fatura ainda aberta: o crédito abate nela. Fatura já fechada: o banco costuma lançar o crédito na próxima. Escolha como aparece no app do banco.</span></div>' : '') +
-      (future.length ? '<label class="check"><input type="checkbox" name="future" checked> Estornar também as ' + future.length + ' parcela(s) futura(s) (' + fmtMoney(sumMoney(future, function(x){ return x.amount; })) + '), cada uma na sua fatura</label>' : '') +
+      (future.length ? '<label class="check" id="rvFutureRow"><input type="checkbox" name="future" checked> Estornar também as ' + future.length + ' parcela(s) futura(s) (' + fmtMoney(sumMoney(future, function(x){ return x.amount; })) + '), cada uma na sua fatura</label>' : '') +
       '<p class="field-hint">' + (card ? 'O crédito abate na fatura escolhida e libera o limite.' : t.paymentMethod === 'conta' && t.accountId ? 'O valor volta para o saldo de ' + escapeHtml(accountName(t.accountId)) + '.' : 'O valor volta para onde saiu.') +
         ' A compra continua no histórico, marcada como estornada, e o estorno abate os gastos do mês em que entrou.</p>',
     submitLabel: 'Registrar estorno',
+    onOpen: function(modal){
+      if (!canOnce) return;
+      var amount = qs('#rvAmount', modal);
+      function how(){ return (qs('input[name=how]:checked', modal) || {}).value || 'each'; }
+      function sync(){
+        var once = how() === 'once';
+        qs('.rv-once-hint', modal).hidden = !once;
+        var fr = qs('#rvFutureRow', modal); if (fr){ fr.hidden = once; if (once) fr.querySelector('input').checked = false; }
+        qs('#rvAmountLbl', modal).textContent = once ? 'Valor estornado (a compra toda)' : 'Valor estornado das parcelas já cobradas';
+      }
+      modal.addEventListener('change', function(e){
+        if (e.target.name !== 'how') return;
+        amount.value = how() === 'once' ? toGo : base;   // o campo de dinheiro formata sozinho
+        sync();
+      });
+      if (hasWhole) amount.value = toGo;
+      sync();
+    },
     onSubmit: function(form){
-      var v = money(form.amount.value), withFuture = !!(form.future && form.future.checked);
+      var once = canOnce && form.how && form.how.value === 'once';
+      var v = money(form.amount.value), withFuture = !once && !!(form.future && form.future.checked), limit = once ? toGo : base;
       if (!(v > 0) && !withFuture) return {error: 'Informe o valor estornado.'};
-      if (v > base + 0.001) return {error: 'O estorno não pode passar de ' + fmtMoney(base) + '.'};
+      if (v > limit + 0.001) return {error: 'O estorno não pode passar de ' + fmtMoney(limit) + '.'};
       if (!validDateStr(form.date.value)) return {error: 'Use uma data entre 1900 e 3000.'};
-      return {amount: v, date: form.date.value, inv: form.inv ? form.inv.value : null, future: withFuture};
+      return {amount: v, date: form.date.value, inv: form.inv ? form.inv.value : null, future: withFuture, once: once};
     }
   });
   if (!a) return;
-  function credit(of, amount, date, invKey, label){
+  function credit(of, amount, date, invKey, label, whole){
     var r = {type: 'expense', amount: -money(amount), category: of.category, categoryLabel: catLabel(of.category, 'expense'), date: date,
-      description: 'Estorno: ' + label, paymentMethod: of.paymentMethod, accountId: of.accountId || null, cardId: of.cardId || null, voucherId: of.voucherId || null,
-      reversal: {of: of.id}, createdAt: Date.now()};
+      description: (whole ? 'Estorno da compra toda: ' : 'Estorno: ') + label, paymentMethod: of.paymentMethod, accountId: of.accountId || null, cardId: of.cardId || null, voucherId: of.voucherId || null,
+      reversal: whole ? {of: of.id, whole: true} : {of: of.id}, createdAt: Date.now()};
     // Sem fatura escolhida (parcelas futuras): o crédito cai na fatura da própria parcela (compra + n−1),
     // não pela data, que no fim do mês pode pular uma fatura.
     if (invKey) r.invoiceKey = invKey;
@@ -227,11 +256,11 @@ export async function reverseTx(id){
     return r;
   }
   var list = [];
-  if (a.amount > 0) list.push(credit(t.installment ? (charged[charged.length - 1] || t) : t, a.amount, a.date, a.inv, name));
+  if (a.amount > 0) list.push(credit(t.installment ? (charged[charged.length - 1] || t) : t, a.amount, a.date, a.inv, name, a.once));
   if (a.future) future.forEach(function(x){ list.push(credit(x, x.amount, x.date, null, name + ' (' + x.installment.n + '/' + x.installment.total + ')')); });
   await saveTransactions(list);
   renderAll();
-  toast('Estorno de ' + fmtMoney(sumMoney(list, function(r){ return -r.amount; })) + ' registrado' + (card && a.inv ? ' na fatura de ' + invoiceLabel(a.inv, card) : '') + '.');
+  toast('Estorno de ' + fmtMoney(sumMoney(list, function(r){ return -r.amount; })) + ' registrado' + (card && a.inv ? ' na fatura de ' + invoiceLabel(a.inv, card) : '') + (a.once ? '. As parcelas que faltam continuam nas faturas.' : '.'));
 }
 
 // Compra parcelada inteira: valor (total ou por parcela), número de parcelas, cartão, data da compra,

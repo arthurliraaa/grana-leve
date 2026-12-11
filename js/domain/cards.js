@@ -94,9 +94,25 @@ export function carryTotal(card, key){ return sumMoney(carryIns(card, key), func
 // O que ainda pesa na fatura: sem as parcelas acertadas antes do cadastro (installment.settled),
 // com o saldo que veio de faturas anteriores pagas em parte.
 export function invoiceDueTotal(list, card, key){
+  return money(invoiceBaseDue(list, card, key) - creditCarryIn(list, card, key));
+}
+export function invoiceTotal(list, card, key){ return money(sumMoney([sumMoney(invoiceItems(list, card, key), function(t){ return t.amount; }), carryTotal(card, key)]) - creditCarryIn(list, card, key)); }
+function invoiceBaseDue(list, card, key){
   return sumMoney([sumMoney(invoiceItems(list, card, key).filter(function(t){ return !(t.installment && t.installment.settled); }), function(t){ return t.amount; }), carryTotal(card, key)]);
 }
-export function invoiceTotal(list, card, key){ return sumMoney([sumMoney(invoiceItems(list, card, key), function(t){ return t.amount; }), carryTotal(card, key)]); }
+// Saldo credor: um crédito (estorno) maior que a fatura em que entrou não se perde, como o banco faz: o que sobra abate a fatura seguinte, e
+// assim por diante. Devolve quanto de crédito chega até a fatura `key`, vindo das anteriores.
+export function creditCarryIn(list, card, key){
+  if (!list.some(function(t){ return t.reversal && t.cardId === card.id; })) return 0;   // sem estorno no cartão não há o que carregar
+  var keys = invoiceKeys(list, card).filter(function(k){ return k < key; });
+  if (!keys.length) return 0;
+  var carry = 0;
+  for (var k = keys[0]; k < key; k = shiftMonthKey(k, 1)){
+    var net = money(invoiceBaseDue(list, card, k) - carry);
+    carry = net < 0 ? money(-net) : 0;
+  }
+  return carry;
+}
 // Pagamentos adiantados de uma fatura que continua aberta (ou fechada, à espera do resto):
 // invoiceAdvances[key] = [{id, date, amount, accountId, createdAt}]. Saem da conta escolhida e
 // liberam limite; a fatura só fica "paga" quando a pessoa paga o que falta.

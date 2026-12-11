@@ -549,7 +549,7 @@ export function otherTagHtml(t){
     return '<span class="tx-tag good">Estorno' + (orig ? ' de ' + escapeHtml(orig.description || catLabel(orig.category, 'expense')) + ' (' + formatDateBr(orig.date) + ')' : ' de compra excluída') + '</span>';
   }
   var revs = t.type === 'expense' ? reversalsOf(State.transactions, t.id) : [];
-  if (revs.length) return '<span class="tx-tag good">Estornado: ' + fmtMoney(-sumMoney(revs, function(r){ return r.amount; })) + '</span>' + forOtherTag(t);
+  if (revs.length) return '<span class="tx-tag good">Estornado: ' + fmtMoney(-sumMoney(revs, function(r){ return r.amount; })) + (revs.some(function(r){ return r.reversal && r.reversal.whole; }) ? ' · compra toda numa fatura só' : '') + '</span>' + forOtherTag(t);
   return forOtherTag(t);
 }
 export function forOtherTag(t){

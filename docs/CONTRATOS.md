@@ -236,6 +236,11 @@ no celular (só o número do selinho do sino fica menor); ao criar um rótulo no
 (`[data-dc-toggle="d|r + id"]`); `debtCardHtml` e `recvCardHtml` a usam. CSS: a linha só existe até 620 px, e `.debt-card:not(.dc-open) > :not(.dc-sum)`
 esconde o resto. O clique é tratado em shell.js e guarda o estado em `State.dcOpen`.
 
+## Estorno da compra toda e saldo credor
+`reverseTx` (tx-edit.js) oferece “Como o banco devolveu?” (`how`: `each` | `once`) em compra parcelada com parcelas futuras. `once` grava um crédito com
+`reversal.whole = true`. `Cards.creditCarryIn(list, card, key)` devolve o crédito que chega à fatura `key`; `invoiceDueTotal`/`invoiceTotal` já o descontam
+(`invoiceLeft` continua sem negativo).
+
 ## Partes carregadas sob demanda (`withPart`, em `js/ui/shell.js`)
 `withPart(nome, (módulo) => ...)` baixa uma parte pesada na primeira vez que ela é usada (import() dinâmico, uma vez só por parte) e
 avisa se não foi possível carregar. Partes: `admin` (aba Administração), `simulator` (guia Simular), `statement` (Importar extrato) e
