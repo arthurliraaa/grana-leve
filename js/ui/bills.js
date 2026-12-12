@@ -7,7 +7,7 @@ import {BILL_FREQS, billOccurrences, billsMonthSummary, billNext, billAmountFor}
 import {money, fmtMoney} from '../domain/money.js';
 import {todayKey, toDateKey, monthBounds, monthLabelOf, shiftMonthKey, formatDateBr, formatDateFull, validDateStr} from '../domain/dates.js';
 import {findById} from '../domain/util.js';
-import {invoiceFor} from '../domain/cards.js';
+import {invoiceFor, invoiceKeyFor, invoiceDates} from '../domain/cards.js';
 import {qs, escapeHtml, optionsHtml, labelOf, toast} from './dom.js';
 import {openModal, confirmAction} from './modal.js';
 
@@ -25,6 +25,31 @@ export function billMonth(key){
     var t = txOf(o); if (t) o.amount = Number(t.amount);
     return o;
   });
+}
+// Contas fixas ainda não pagas que pesam em `key`: as de conta/dinheiro, no mês do vencimento; as no cartão, no mês em que vence a fatura onde caem
+// (não no dia da conta). Usado pelo simulador e pelos PDFs.
+export function billsDueIn(key){
+  var out = [];
+  [shiftMonthKey(key, -1), key].forEach(function(mk){
+    billMonth(mk).forEach(function(o){
+      if (o.paid || o.skipped) return;
+      var pay = String(o.b.pay || ''), card = pay.indexOf('card:') === 0 ? findById(ctx.state().cards, pay.slice(5)) : null;
+      var month = card ? invoiceDates(invoiceKeyFor(o.date, card), card).due.slice(0, 7) : o.date.slice(0, 7);
+      if (month === key) out.push(o);
+    });
+  });
+  return out;
+}
+// Contas fixas no cartão ainda não lançadas que vão cair na fatura `key` daquele cartão.
+export function billsOnInvoice(card, key){
+  var out = [];
+  [key, shiftMonthKey(key, 1)].forEach(function(mk){
+    billMonth(mk).forEach(function(o){
+      if (o.paid || o.skipped || String(o.b.pay || '') !== 'card:' + card.id) return;
+      if (invoiceKeyFor(o.date, card) === key) out.push(o);
+    });
+  });
+  return out;
 }
 // Conta cadastrada depois do dia: aquele mês não é lançado sozinho (pode já ter sido lançado à mão).
 // Data de cadastro da conta fixa no fuso de quem usa (em UTC, uma conta criada às 22h “nascia” amanhã

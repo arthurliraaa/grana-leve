@@ -2,7 +2,7 @@
  * Relatórios em PDF.
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
-import {formatDateFull, formatDateBr, monthBounds, shiftMonthKey} from '../domain/dates.js';
+import {formatDateFull, formatDateBr, monthBounds, shiftMonthKey, todayKey} from '../domain/dates.js';
 import {fmtMoney, money} from '../domain/money.js';
 import {sum} from '../domain/util.js';
 import {myShare, othersShare, whoLabel} from '../domain/transactions.js';
@@ -13,6 +13,7 @@ import {invoiceDates, invoiceLabel} from '../domain/cards.js';
 
 import {labelOf, toast, icon} from './dom.js';
 import {pdfWriter, showPdf, pdfReady} from './pdf.js';
+import {billMonth, billsDueIn, billsOnInvoice, pendingBills} from './bills.js';
 import {RECV_KINDS} from './constants.js';
 import {pctDelta} from './shell.js';
 import {State, catLabel, expenseCategoryTotals, expenseCats, installmentGroups, invoiceItems, invoiceStatus, monthTotals, totalAccountsBalance} from './state.js';
@@ -30,6 +31,17 @@ function invoiceParts(c, key){
     leftMine: paid ? 0 : invoiceLeftMine(State.transactions, c, key)};
 }
 var PURCHASE_COLS = [60, 148, 86, 66, 66, 68];
+// Contas fixas nos PDFs: com o que cada uma é paga (cartão, conta ou dinheiro) e a tabela de vencimentos.
+var BILL_COLS = [60, 190, 120, 80];
+function billPayLabel(b){
+  var pay = String(b.pay || ''), c = pay.indexOf('card:') === 0 ? findById(State.cards, pay.slice(5)) : null, a = pay.indexOf('acc:') === 0 ? findById(State.accounts, pay.slice(4)) : null;
+  return c ? 'Cartão ' + c.name : a ? 'Conta ' + a.name : 'Dinheiro';
+}
+function billsTable(w, list){
+  w.header(['Vence', 'Conta fixa', 'Paga com', 'Valor'], BILL_COLS);
+  list.slice().sort(function(a, b){ return a.date.localeCompare(b.date); }).forEach(function(o){ w.row([formatDateBr(o.date), o.b.name, billPayLabel(o.b), fmtMoney(o.amount)], BILL_COLS); });
+  w.row(['', 'Total das contas fixas', '', fmtMoney(money(sum(list, function(o){ return o.amount; })))], BILL_COLS, {bold: true});
+}
 function purchaseHeader(w){ w.header(['Data', 'Descrição', 'Categoria', 'Minha parte', 'Outras pessoas', 'Total'], PURCHASE_COLS); }
 function purchaseRow(w, t){
   var who = whoLabel(t);
@@ -65,6 +77,14 @@ export async function generateInvoicePdf(cardId, key){
     purchaseHeader(w);
     items.forEach(function(t){ purchaseRow(w, t); });
     w.row(['', 'Total das compras', '', fmtMoney(money(sum(items, myShare))), fmtMoney(money(sum(items, othersShare))), fmtMoney(money(sum(items, function(t){ return t.amount; })))], PURCHASE_COLS, {bold:true});
+  }
+  // Contas fixas no cartão que ainda não foram lançadas mas vão cair nesta fatura.
+  var onInv = billsOnInvoice(c, key);
+  if (onInv.length){
+    w.space(12); w.section('Contas fixas previstas nesta fatura');
+    w.text('Ainda não lançadas: entram nesta fatura quando forem lançadas, e ainda não estão no total acima.');
+    billsTable(w, onInv);
+    w.row(['', 'Fatura com as contas fixas previstas', '', fmtMoney(money(Cards.invoiceTotal(State.transactions, c, key) + sum(onInv, function(o){ return o.amount; })))], BILL_COLS, {bold: true});
   }
   w.footer();
   showPdf(w.doc, 'grana-leve-fatura-' + c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-') + '-' + key + '.pdf', 'Fatura ' + c.name + ' · ' + invoiceLabel(key, c));
@@ -105,6 +125,16 @@ export async function generateAllInvoicesPdf(offset){
   var tot = {total: money(sum(found, function(f){ return f.P.total; })), mine: money(sum(found, function(f){ return f.P.mine; })), others: money(sum(found, function(f){ return f.P.others; })),
     left: money(sum(found, function(f){ return f.P.left; })), leftMine: money(sum(found, function(f){ return f.P.leftMine; }))};
   w.row(['Total', fmtMoney(tot.total), fmtMoney(tot.mine), fmtMoney(tot.others), fmtMoney(tot.left)], RC, {bold:true});
+  // Contas fixas que pesam neste mês e ainda não foram pagas: as de conta/dinheiro no vencimento, as no cartão na fatura que vence agora,
+  // e (no mês atual) as atrasadas do mês passado.
+  var billList = billsDueIn(mk.key);
+  if (mk.key === monthBounds(0).key) billList = billList.concat(pendingBills().filter(function(o){ return o.key < mk.key && String(o.b.pay || '').indexOf('card:') !== 0; }));
+  var billsTotal = money(sum(billList, function(o){ return o.amount; }));
+  if (billList.length){
+    w.space(12); w.section('Contas fixas deste mês (ainda não pagas)');
+    w.text('As no cartão ainda não estão nas faturas acima: entram quando forem lançadas.');
+    billsTable(w, billList);
+  }
   if (State.accounts.length){
     var cash = totalAccountsBalance();
     w.space(12); w.section('Com o dinheiro das contas');
@@ -116,7 +146,13 @@ export async function generateAllInvoicesPdf(offset){
       Cards.invoiceKeys(State.transactions, c).forEach(function(kk){ if (Cards.invoiceDates(kk, c).due.slice(0, 7) > mk.key && invoiceStatus(c, kk) !== 'paga') later.push({card: c, key: kk}); });
     });
     w.row(['Do que falta, a sua parte', fmtMoney(tot.leftMine)], [260, 140]);
-    w.row(['Sobra se te devolverem o que falta devolver', fmtMoney(money(cash - tot.left + othersOwedBack(State.transactions, State.receivables, pending, later)))], [260, 140], {bold:true});
+    var back = othersOwedBack(State.transactions, State.receivables, pending, later);
+    w.row(['Sobra se te devolverem o que falta devolver', fmtMoney(money(cash - tot.left + back))], [260, 140], {bold:true});
+    if (billList.length){
+      w.row(['Contas fixas ainda a pagar', fmtMoney(billsTotal)], [260, 140]);
+      w.row(['Sobra depois das contas fixas (se ninguém devolver)', fmtMoney(money(cash - tot.left - billsTotal))], [260, 140], {bold:true});
+      w.row(['Sobra depois das contas fixas (se te devolverem)', fmtMoney(money(cash - tot.left - billsTotal + back))], [260, 140], {bold:true});
+    }
   }
   w.footer();
   showPdf(w.doc, 'grana-leve-faturas-' + mk.key + '.pdf', 'Faturas · ' + title);
@@ -143,6 +179,17 @@ export async function generateMonthlyReport(){
   w.row(['Saldo', fmtMoney(curT.saldo), fmtMoney(prevT.saldo), deltaText(curT.saldo, prevT.saldo)], W4, {bold:true});
   w.space(12);
 
+  var monthBills = billMonth(cur.key).filter(function(o){ return !o.skipped; });
+  if (monthBills.length){
+    w.section('Contas fixas do mês');
+    var BC = [60, 170, 110, 70, 70];
+    w.header(['Vence', 'Conta fixa', 'Paga com', 'Valor', 'Situação'], BC);
+    monthBills.slice().sort(function(a, b){ return a.date.localeCompare(b.date); }).forEach(function(o){
+      w.row([formatDateBr(o.date), o.b.name, billPayLabel(o.b), fmtMoney(o.amount), o.paid ? 'Paga' : o.date < todayKey() ? 'Atrasada' : 'A pagar'], BC);
+    });
+    w.row(['', 'Total das contas fixas', '', fmtMoney(money(sum(monthBills, function(o){ return o.amount; }))), ''], BC, {bold: true});
+    w.space(12);
+  }
   w.section('Gastos por categoria');
   if (!cats.length) w.text('Nenhum gasto registrado neste mês.');
   else { w.header(['Categoria', 'Este mês', 'Mês anterior', 'Variação'], [160,120,120,80]); cats.forEach(function(c){ w.row([c.label, fmtMoney(c.cur), fmtMoney(c.prev), deltaText(c.cur, c.prev)], [160,120,120,80]); }); }

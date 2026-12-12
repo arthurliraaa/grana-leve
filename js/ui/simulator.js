@@ -15,7 +15,7 @@ import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {Store} from '../data/store.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast} from './dom.js';
 import {State, k, catLabel, catOptions, expenseCats, incomeCats, txForMonth, expenseCategoryTotals, budgetLimit, cardUsed, expandInstallments, forecastOccurrences, totalAccountsBalance} from './state.js';
-import {billMonth, pendingBills} from './bills.js';
+import {billsDueIn, pendingBills} from './bills.js';
 import {dashboardFigures, monthPayments} from './home-tab.js';
 import {applyPayment, paymentOptions, fillSplitPair, splitHint} from './tx-list.js';
 import {offGoalWarningHtml, goalMove} from './planning-tab.js';
@@ -55,19 +55,7 @@ function salarySource(){
   for (var i = 1; i <= 3; i++){ if (txForMonth(shiftMonthKey(cur, -i)).some(function(t){ return t.type === 'income' && isPersonal(t) && !t.refund && t.category === 'salario'; })) n++; }
   return n >= 2 ? 'average' : 'calc';
 }
-// Contas fixas de um mês: no cartão, entram no mês em que vence a fatura onde elas caem (não no dia da conta); as demais, no mês do vencimento.
-function billsOf(key){
-  var out = [];
-  [shiftMonthKey(key, -1), key].forEach(function(mk){
-    billMonth(mk).forEach(function(o){
-      if (o.paid || o.skipped) return;
-      var pay = String(o.b.pay || ''), card = pay.indexOf('card:') === 0 ? findById(State.cards, pay.slice(5)) : null;
-      var month = card ? Cards.invoiceDates(Cards.invoiceKeyFor(o.date, card), card).due.slice(0, 7) : o.date.slice(0, 7);
-      if (month === key) out.push(o);
-    });
-  });
-  return out;
-}
+var billsOf = billsDueIn;   // contas fixas que pesam no mês (bills.js)
 // Já assumido para cada mês (do atual em diante): o que sai e o que está previsto entrar. Com useSalary, entra também o
 // salário de costume nos meses em que ainda não há salário previsto nem recebido. Cada linha traz o detalhe (parts e incList)
 // para a tela mostrar de onde vem cada número.

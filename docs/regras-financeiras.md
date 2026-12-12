@@ -284,6 +284,14 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - No Início, as contas fixas não pagas (do mês e atrasadas do mês anterior) aparecem em
   "Próximo compromisso", e o "Previsto no fim do mês" já desconta as que faltam pagar.
 
+## PDFs e contas fixas
+- **PDF das faturas de todos os cartões** (este mês / mês que vem): depois do resumo dos cartões traz “Contas fixas deste mês (ainda não pagas)”: as de
+  conta/dinheiro no vencimento, as no cartão (que ainda não estão nas faturas) e, no mês atual, as atrasadas do mês passado, cada uma com o que a paga
+  (`billsDueIn`). Em “Com o dinheiro das contas” somam “Contas fixas ainda a pagar” e a sobra depois delas (sem e com devolução).
+- **PDF de uma fatura**: “Contas fixas previstas nesta fatura” lista as contas fixas desse cartão ainda não lançadas que vão cair nela
+  (`billsOnInvoice`), com a fatura somada a elas. As já lançadas são compras e aparecem na lista normal.
+- **Relatório do mês**: seção “Contas fixas do mês” com vencimento, valor e situação (paga, a pagar, atrasada).
+
 ## Estornos
 
 - O estorno é um **crédito** (lançamento com valor negativo) ligado à compra original
