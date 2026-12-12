@@ -109,7 +109,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
     **Sobra com a simulação** = sobra sem − simulação. “De onde vem cada número” abre o detalhe de cada mês.
   - **Faturas**: só a sua parte (`invoiceLeftMine`/`othersOwedBack`); no mês atual, o que ainda falta pagar. **Contas fixas** pagas no cartão
     contam no mês em que a **fatura vence**, não na data da conta. **Dívidas**: a parcela mensal só até acabar o saldo (`debtOutflow`), não para sempre.
-  - **Este mês = o que ainda está em aberto**: faturas a pagar, contas fixas pendentes (inclusive as atrasadas do mês passado e as no cartão cuja
+  - **Este mês = o que ainda está em aberto**: a sua parte do que falta pagar (`monthPayments().leftMine`, o “dos quais são seus” do Início; o que outras pessoas ainda vão devolver, `owedBack`, **não** abate: é dinheiro que volta depois) com faturas a pagar, contas fixas pendentes (inclusive as atrasadas do mês passado e as no cartão cuja
     fatura vence agora), gastos agendados e a parcela de dívida que ainda não foi paga neste mês (`debtOpenNow`: parcela − pagamentos do mês, sem os
     desfeitos). O que já foi pago não entra.
   - **Ganhos duplicados**: se há salário no plano “Meu salário” e também uma previsão recorrente de salário avulsa (sem `salary.rule`), os dois

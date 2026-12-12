@@ -78,11 +78,11 @@ function baselineMonths(n, useSalary){
     var key = shiftMonthKey(cur, i), parts;
     if (i === 0){
       // Este mês: tudo o que ainda está em aberto. mp.left já traz faturas a pagar, contas fixas do mês pagas pela conta/dinheiro e gastos agendados
-      // (sem o que outras pessoas devolvem); somam-se as contas fixas que ficaram de fora (atrasadas do mês passado e as do cartão, que pesam na fatura
+      // (só a sua parte: `leftMine`, o “dos quais são seus” do Início; o que outras pessoas ainda vão devolver não abate o que você paga agora); somam-se as contas fixas que ficaram de fora (atrasadas do mês passado e as do cartão, que pesam na fatura
       // que vence agora) e a parcela das dívidas que ainda não foi paga neste mês.
       var isCardBill = function(o){ return String(o.b.pay || '').indexOf('card:') === 0; };
       var extra = billsOf(key).filter(isCardBill).concat(pendingBills().filter(function(o){ return o.key < key && !isCardBill(o); }));
-      parts = {invoices: Math.max(0, money(mp.left - mp.owedBack)), bills: money(sumMoney(extra, function(o){ return o.amount; })), debts: debtOpenNow(State.debts, key), billNames: extra.map(function(o){ return o.b.name; }), now: true};
+      parts = {invoices: Math.max(0, money(mp.leftMine)), bills: money(sumMoney(extra, function(o){ return o.amount; })), debts: debtOpenNow(State.debts, key), billNames: extra.map(function(o){ return o.b.name; }), now: true};
     }
     else { var bl = billsOf(key); parts = {invoices: invoicesMineDue(key), bills: money(sumMoney(bl, function(o){ return o.amount; })), debts: debtOutflow(State.debts, i), billNames: bl.map(function(o){ return o.b.name; })}; }
     var out = money(parts.invoices + parts.bills + parts.debts);

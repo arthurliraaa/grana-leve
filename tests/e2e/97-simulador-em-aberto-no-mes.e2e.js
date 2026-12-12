@@ -25,4 +25,24 @@ L.run(async ({page}) => {
   row = await firstRow();
   L.ok(!/R\$\s?100,00/.test(row[3]) && /R\$\s?0,00|—/.test(row[3]), 'depois de pagar a parcela do mês, ela sai do em aberto (' + row.join(' | ') + ')');
   L.ok(/R\$\s?100,00/.test((await page.$$eval('#simResult .sim-detail-table tbody tr', rs => rs.map(r => r.children[3].textContent)))[1]), 'mas o mês seguinte continua com a parcela');
+
+  L.section('Fatura deste mês com parte de outras pessoas, já paga em boa parte');
+  await L.addCard(page, 'Inter', 5000, 28, 5);
+  const card = (await L.db(page)).cards[0].id;
+  await L.patchDb(page, `
+    u.debts = [];
+    u.receivables = [{id: 'rc1', person: 'Ana', kind: 'combinado', description: 'Compras no cartão', totalAmount: 900, receivedAmount: 0, urgency: 'media', createdAt: 1}];
+    u.transactions.push({id: 'm1', type: 'expense', category: 'lazer', amount: 120, date: '2026-10-10', description: 'Minha compra', paymentMethod: 'cartao', cardId: arg.card, createdAt: 10});
+    u.transactions.push({id: 'o1', type: 'expense', category: 'lazer', amount: 900, date: '2026-10-11', description: 'Compra da Ana', paymentMethod: 'cartao', cardId: arg.card, forOther: {receivableId: 'rc1', amount: 900}, createdAt: 11});
+    u.cards[0].invoicePayments = {'2026-10': {amount: 900, date: '2026-11-02', accountId: 'a1'}};`, {card});
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(600);
+  if (await L.modalOpen(page)) await L.closeModal(page);
+  const card1 = await L.text(page, '#summaryCards .sum-card:nth-child(2)');
+  const falta = Number((card1.match(/dos quais R\$\s*([\d.]+,\d{2}) são seus/) || [])[1].replace('.', '').replace(',', '.'));
+  await L.tab(page, 'lancamentos'); await page.$eval('#segbtn-simular', e => e.click()); await L.sleep(300);
+  await page.type('#simName', 'Teste'); await page.type('#simAmount', '10');
+  await L.setVal(page, '#simPay', 'conta'); await L.sleep(400);
+  const money = t => Number((t.match(/([\d.]+,\d{2})/) || [])[1].replace('.', '').replace(',', '.'));
+  const inv = money((await firstRow())[1]);
+  L.ok(Math.abs(inv - falta) < 0.005, 'o que falta pagar este mês no simulador (' + inv + ') bate com “dos quais são seus” do Início (' + falta + ')');
 });
