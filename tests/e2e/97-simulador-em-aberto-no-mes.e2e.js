@@ -45,4 +45,12 @@ L.run(async ({page}) => {
   const money = t => Number((t.match(/([\d.]+,\d{2})/) || [])[1].replace('.', '').replace(',', '.'));
   const inv = money((await firstRow())[1]);
   L.ok(Math.abs(inv - falta) < 0.005, 'o que falta pagar este mês no simulador (' + inv + ') bate com “dos quais são seus” do Início (' + falta + ')');
+
+  L.section('Início: quem ainda vai devolver');
+  await L.tab(page, 'dashboard'); await L.sleep(400);
+  L.ok(!!(await page.$('#monthStatus button[data-explain="devolver"]')), '“se te devolverem” no resumo é um botão');
+  await page.$eval('#monthStatus button[data-explain="devolver"]', e => e.click()); await L.sleep(400);
+  const who = await L.text(page, '#modalRoot');
+  L.ok(/Quem ainda vai te devolver/.test(who) && /Ana\s*R\$\s?900,00/.test(who), 'abre a lista de quem deve devolver: Ana, R$ 900,00 (' + who.slice(0, 120) + ')');
+  await L.closeModal(page);
 });

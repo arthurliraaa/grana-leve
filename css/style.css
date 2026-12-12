@@ -2642,3 +2642,7 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .pending-dup{ font-style:normal; font-weight:700; color: var(--text-primary); }
 .confirm-details{ margin:8px 0; padding:10px 12px 10px 28px; border-radius:10px; background: var(--bg); border:1px solid var(--border); display:grid; gap:6px; font-size:.9rem; color: var(--text-secondary); }
 .confirm-sure{ margin-top:10px; font-weight:600; }
+.owed-title{ margin:0 0 6px; font-size:.95rem; }
+.owed-list{ list-style:none; margin:0 0 10px; padding:0; display:grid; gap:4px; }
+.owed-list li{ display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); }
+.owed-total{ border-bottom:0 !important; font-weight:700; }

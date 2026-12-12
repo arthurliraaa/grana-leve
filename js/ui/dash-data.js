@@ -10,7 +10,7 @@ import {myShare, othersShare} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
 import * as Budgets from '../domain/budgets.js';
 import {recvInstallInfo, recvNextAmount, recvRemaining} from '../domain/receivables.js';
-import {invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
+import {invoiceLeftMine, othersOwedBack, othersOwedList} from '../domain/invoice-split.js';
 import {dailyAllowance} from '../domain/daily.js';
 import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {urgencyOf} from '../domain/urgency.js';
@@ -153,7 +153,9 @@ export function monthPayments(){
   return {rows: rows, paid: sumMoney(rows, function(r){ return r.paid; }), left: sumMoney(rows, function(r){ return r.left; }), leftMine: sumMoney(rows, function(r){ return r.mine; }),
     invoices: money(parts.invoices), invoicesMine: money(mineParts.invoices), bills: money(parts.bills), scheduled: money(parts.scheduled),
     // O que as outras pessoas ainda vão devolver do que falta pagar (faturas e gastos agendados).
-    invoicesOwed: invoicesOwed, owedBack: money(invoicesOwed + parts.scheduled - mineParts.scheduled)};
+    invoicesOwed: invoicesOwed, owedBack: money(invoicesOwed + parts.scheduled - mineParts.scheduled),
+    // Quem vai devolver: por pessoa (faturas) e os gastos agendados fora do cartão, que têm parte de outras pessoas.
+    owedList: othersOwedList(State.transactions, State.receivables, pending, later).concat(parts.scheduled - mineParts.scheduled > 0.004 ? [{id: null, person: 'Gastos agendados (fora do cartão)', amount: money(parts.scheduled - mineParts.scheduled)}] : [])};
 }
 // “Quanto posso gastar por dia”: o que há nas contas menos o que vence antes do próximo salário (sem salário informado,
 // até o fim do mês). Vence antes: faturas ainda não pagas (inclusive atrasadas), contas fixas que faltam (no cartão, só se a

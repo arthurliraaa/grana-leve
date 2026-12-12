@@ -20,7 +20,7 @@ import {renderNewsCard} from './mascot.js';
 import {deltaBadge, renderBackupBanner, routeOf, setForecastOpen, showTab, withPart} from './shell.js';
 import {State, URGENCY_MARK, accountBalance, catBadge, catLabel, expenseCats, forecastOccurrences, k, sortTransactions, totalAccountsBalance, voucherOf} from './state.js';
 import {accountSelectHtml, fold, renderTransactionsTab} from './tx-list.js';
-import {DASH_MAX, DASH_MIN, dailyFigures, dashMonth, dashboardFigures, pendingIncomeList, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
+import {DASH_MAX, DASH_MIN, monthPayments, dailyFigures, dashMonth, dashboardFigures, pendingIncomeList, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
 import {openAllBanksDetail, openAllInvoicesDetail, openBankDetail, openCategoryDetail, openCompareDetail, openInvoiceDetail} from './dash-details.js';
 import {renderBarChart, renderCreditDebit, renderDonut, renderInvoiceSplit} from './dash-charts.js';
 export * from './dash-data.js';
@@ -295,7 +295,7 @@ export function monthStatusHtml(){
     return '<span class="ms-numbers">Neste mês saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '.</span> Para ver quanto sobra, anote o que você recebe ou cadastre suas contas.' + pendingIncomeHtml();
   var out = '<span class="ms-numbers">Neste mês entraram ' + m(t.incomeDone) + ' e saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '. ' +
     (sp.hasAcc ? 'Você tem ' + m(sp.avail) + ' nas contas' + (sp.left > 0.004 ? ' e ainda faltam ' + m(sp.left) + ' para pagar, então sobram ' : ' e não falta pagar nada, então sobram ') : 'Saldo do mês: ') +
-    sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' se te devolverem' : '') + '.' +
+    sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' <button type="button" class="linklike" data-explain="devolver">se te devolverem</button>' : '') + '.' +
     (two2 ? ' <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button>' : '') + '</span>';
   if (sp.saldoMine < 0) out += ' <span class="neg-text">Atenção: o mês fecha no vermelho.</span>';
   else if (sp.saldoAll < 0) out += ' Fica negativo até te devolverem.';
@@ -428,8 +428,14 @@ export var CALC_RULES = [
   ['Disponível nas contas', 'Parte do saldo que você informou e soma o que veio depois: ganhos e gastos ligados à conta, transferências e faturas pagas com ela. Transferência não é ganho nem gasto. Aparece em “Ganhos do mês”.']
 ];
 export function explainReturn(){
+  // Quem ainda vai devolver (o que sai das contas hoje mas é de outras pessoas), por pessoa.
+  var owed = monthPayments().owedList.filter(function(o){ return o.amount > 0.004; });
+  var who = owed.length ? '<h4 class="owed-title">Quem ainda vai te devolver</h4><ul class="owed-list">' + owed.map(function(o){
+      return '<li><span>' + escapeHtml(o.person) + '</span><strong class="tabular">' + fmtMoney(o.amount) + '</strong></li>'; }).join('') +
+    '<li class="owed-total"><span>Total</span><strong class="tabular">' + fmtMoney(sumMoney(owed, function(o){ return o.amount; })) + '</strong></li></ul>' +
+    '<p class="field-hint">Só o que está nas faturas e nos gastos agendados deste mês e ainda não entrou numa das suas contas. Para cobrar, veja “A receber” em Compromissos.</p>' : '';
   openModal({title: 'Os dois saldos', submitLabel: null, cancelLabel: 'Entendi',
-    body: '<p>Quando você paga algo para outra pessoa ou divide uma compra, o dinheiro sai da sua conta ou do seu cartão, mas só a sua parte é gasto seu.</p>' +
+    body: who + '<p>Quando você paga algo para outra pessoa ou divide uma compra, o dinheiro sai da sua conta ou do seu cartão, mas só a sua parte é gasto seu.</p>' +
       '<p><strong>Se ninguém devolver</strong>: quanto sobra pagando tudo o que falta, inclusive a parte das outras pessoas.</p>' +
       '<p><strong>Se te devolverem</strong>: quanto sobra contando com a parte delas no que falta pagar. O que já entrou numa das suas contas está no saldo e não é contado de novo.</p>' +
       '<p>O que você paga ou adianta de uma fatura abate primeiro a sua parte (no pagamento dá para dizer que o dinheiro era das outras pessoas).</p>'});

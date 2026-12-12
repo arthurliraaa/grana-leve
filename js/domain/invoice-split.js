@@ -70,6 +70,11 @@ function notInAccounts(r){
 // Quanto das outras pessoas, nas faturas `pending` ([{card, key}]), ainda não está no saldo das contas.
 // later: as faturas ainda não pagas de meses seguintes ([{card, key}]); o que se refere a elas não entra.
 export function othersOwedBack(list, receivables, pending, later){
+  var owed = othersOwedList(list, receivables, pending, later);
+  return money(Math.max(0, sumMoney(owed, function(o){ return o.amount; })));
+}
+// Mesma conta, por pessoa: [{id, person, amount}] do maior para o menor (id null = parte sem pessoa ligada). A soma é o othersOwedBack.
+export function othersOwedList(list, receivables, pending, later){
   var byId = {}, loose = 0;
   (receivables || []).forEach(function(r){ byId[r.id] = r; });
   var acc = {};
@@ -88,8 +93,9 @@ export function othersOwedBack(list, receivables, pending, later){
       otherParts(t).forEach(function(p){ if (p.id && acc[p.id]) acc[p.id].later += p.amount; });
     });
   });
-  var owed = Object.keys(acc).reduce(function(total, id){
-    return total + Math.max(0, Math.min(acc[id].now, notInAccounts(byId[id]) - acc[id].later));
-  }, loose);
-  return money(Math.max(0, owed));
+  var out = Object.keys(acc).map(function(id){
+    return {id: id, person: byId[id].person || byId[id].name || 'Sem nome', amount: money(Math.max(0, Math.min(acc[id].now, notInAccounts(byId[id]) - acc[id].later)))};
+  }).filter(function(o){ return o.amount > 0.004; });
+  if (loose > 0.004) out.push({id: null, person: 'Sem pessoa ligada', amount: money(loose)});
+  return out.sort(function(x, y){ return y.amount - x.amount; });
 }
