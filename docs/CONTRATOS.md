@@ -203,7 +203,7 @@ bloqueada, sem `no_emails`, ainda sem lembrete, e: e-mail nunca confirmado, ou c
 ## De quem é o que falta nas faturas
 `js/domain/invoice-split.js`: `invoiceLeftMine(list, card, key)`, `invoiceMineTotal`, `carryMine`,
 `othersOwedBack(list, receivables, pending, later)` (`pending`/`later`: `[{card, key}]`). `invoiceAdvances[key][]` e
-`invoicePayments[key]` aceitam `covers: 'others'`. `monthPayments()` devolve também `invoicesOwed`, `owedBack` e `owedList` (por pessoa, `othersOwedList`; mostrada no popup “Os dois saldos”, aberto por “se te devolverem” no resumo do Início); “se te devolverem”
+`invoicePayments[key]` aceitam `covers: 'others'`. O “a devolver” (`notInAccounts`) só tira o que entrou numa conta e os recebimentos que a pessoa marcou como “já me devolveu essas parcelas” (`fromInvoices` sem `auto`); o que o app marca sozinho (`auto`) e o recebido avulso sem conta continuam contando. `monthPayments()` devolve também `invoicesOwed`, `owedBack` e `owedList` (por pessoa, `othersOwedList`; mostrada no popup “Os dois saldos”, aberto por “se te devolverem” no resumo do Início); “se te devolverem”
 = disponível − falta + `owedBack`. Não calcule “a minha parte do que falta” com `min(falta, minha parte)`: use `invoiceLeftMine`.
 Regras em `docs/regras-financeiras.md`.
 

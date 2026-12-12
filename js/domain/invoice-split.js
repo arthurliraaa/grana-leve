@@ -5,9 +5,12 @@
  * o que passar disso abate a parte das outras pessoas. Se ela disser que o dinheiro era das outras pessoas
  * (covers: 'others'), a parte dela continua inteira até o que falta.
  *
- * Regra do que volta: a parte das outras pessoas nas faturas, tirando só o que já ENTROU numa conta (já está no saldo;
- * contar de novo inflaria o “se te devolverem”). Recebimento sem conta (dinheiro em mãos, registro automático pelas
- * faturas) não muda o saldo, então continua contando. Quem não vai devolver não entra.
+ * Regra do que volta: a parte das outras pessoas nas faturas, tirando o que já ENTROU numa conta (já está no saldo;
+ * contar de novo inflaria o “se te devolverem”) e as parcelas que a pessoa marcou como já devolvidas pelas faturas
+ * (fromInvoices sem `auto`: a própria pessoa escolheu “já me devolveu essas parcelas”): é dinheiro que já voltou, não uma cobrança que falta.
+ * O que o app marca sozinho como recebido (auto) é só uma suposição dele e continua contando.
+ * Recebimento avulso sem conta (dinheiro em mãos) não muda o saldo, então continua contando. Quem não vai devolver não entra.
+ * Pagamento desfeito não conta.
  */
 import * as Cards from './cards.js';
 import {myShare, othersShare, isForOther} from './transactions.js';
@@ -64,7 +67,7 @@ function otherParts(t){
 // Quanto de um “A receber” ainda não está no saldo das contas.
 function notInAccounts(r){
   if (r.forgiven) return 0;
-  var entered = sumMoney((r.payments || []).filter(function(p){ return p.accountId; }), function(p){ return p.amount; });
+  var entered = sumMoney((r.payments || []).filter(function(p){ return !p.undone && (p.accountId || (p.fromInvoices && !p.auto)); }), function(p){ return p.amount; });
   return money(Math.max(0, (Number(r.totalAmount) || 0) - entered));
 }
 // Quanto das outras pessoas, nas faturas `pending` ([{card, key}]), ainda não está no saldo das contas.

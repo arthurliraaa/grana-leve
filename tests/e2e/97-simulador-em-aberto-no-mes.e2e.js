@@ -53,4 +53,11 @@ L.run(async ({page}) => {
   const who = await L.text(page, '#modalRoot');
   L.ok(/Quem ainda vai te devolver/.test(who) && /Ana\s*R\$\s?900,00/.test(who), 'abre a lista de quem deve devolver: Ana, R$ 900,00 (' + who.slice(0, 120) + ')');
   await L.closeModal(page);
+  L.ok(await page.$eval('#monthStatus button[data-explain="devolver"]', e => getComputedStyle(e).textDecorationLine === 'underline'), 'o “se te devolverem” é sublinhado, para parecer clicável');
+
+  L.section('Parcelas já marcadas como devolvidas pelas faturas não contam como “a devolver”');
+  await L.patchDb(page, `u.receivables[0].payments = [{id: 'pf', date: arg.d, amount: 900, accountId: null, asIncome: false, txId: null, fromInvoices: true}]; u.receivables[0].receivedAmount = 900;`, {d: L.monthKey(0) + '-05'});
+  await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(600);
+  if (await L.modalOpen(page)) await L.closeModal(page);
+  L.ok(!(await page.$('#monthStatus button[data-explain="devolver"]')) && !/Ana/.test(await L.text(page, '#monthStatus')), 'sem nada a devolver, o resumo não mostra “se te devolverem”');
 });

@@ -33,8 +33,14 @@ test('o que volta: não conta de novo o que já entrou numa conta', () => {
   assert.equal(othersOwedBack(list, recv(1000), pending, []), 813.40);
   assert.equal(othersOwedBack(list, recv(1813.40), pending, []), 0);
   assert.equal(othersOwedBack(list, [], pending, []), 1813.40, 'sem “A receber” ligado, vale a parte da compra');
-  const cash = [{id: 'r1', totalAmount: 1813.40, receivedAmount: 1813.40, payments: [{amount: 1813.40, accountId: null, fromInvoices: true, auto: true}]}];
-  assert.equal(othersOwedBack(list, cash, pending, []), 1813.40, 'recebido sem conta (ou marcado sozinho pelas faturas) não mudou o saldo: continua contando');
+  const cash = [{id: 'r1', totalAmount: 1813.40, receivedAmount: 1813.40, payments: [{amount: 1813.40, accountId: null}]}];
+  assert.equal(othersOwedBack(list, cash, pending, []), 1813.40, 'recebido avulso sem conta (dinheiro em mãos) não mudou o saldo: continua contando');
+  const auto = [{id: 'r1', totalAmount: 1813.40, receivedAmount: 1813.40, payments: [{amount: 1813.40, accountId: null, fromInvoices: true, auto: true}]}];
+  assert.equal(othersOwedBack(list, auto, pending, []), 1813.40, 'marcado sozinho pelas faturas é só suposição do app: continua contando');
+  const viaInvoices = [{id: 'r1', totalAmount: 1813.40, receivedAmount: 1813.40, payments: [{amount: 1813.40, accountId: null, fromInvoices: true}]}];
+  assert.equal(othersOwedBack(list, viaInvoices, pending, []), 0, 'a pessoa marcou “já me devolveu essas parcelas”: não é mais cobrança');
+  const undone = [{id: 'r1', totalAmount: 1813.40, receivedAmount: 0, payments: [{amount: 1813.40, accountId: 'a1', undone: '2026-12-02'}]}];
+  assert.equal(othersOwedBack(list, undone, pending, []), 1813.40, 'pagamento desfeito não conta');
   assert.equal(othersOwedBack(list, [Object.assign(recv(0)[0], {forgiven: true})], pending, []), 0, 'quem não vai devolver não entra');
 });
 test('parcelas de meses seguintes não entram no que volta deste mês', () => {

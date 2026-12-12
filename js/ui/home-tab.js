@@ -295,7 +295,7 @@ export function monthStatusHtml(){
     return '<span class="ms-numbers">Neste mês saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '.</span> Para ver quanto sobra, anote o que você recebe ou cadastre suas contas.' + pendingIncomeHtml();
   var out = '<span class="ms-numbers">Neste mês entraram ' + m(t.incomeDone) + ' e saíram ' + m(sp.total) + (sp.others > 0.004 ? ' (' + m(sp.mine) + ' seus)' : '') + '. ' +
     (sp.hasAcc ? 'Você tem ' + m(sp.avail) + ' nas contas' + (sp.left > 0.004 ? ' e ainda faltam ' + m(sp.left) + ' para pagar, então sobram ' : ' e não falta pagar nada, então sobram ') : 'Saldo do mês: ') +
-    sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' <button type="button" class="linklike" data-explain="devolver">se te devolverem</button>' : '') + '.' +
+    sal(sp.saldoAll) + (two2 ? ', ou ' + sal(sp.saldoMine) + ' <button type="button" class="inline-link" data-explain="devolver">se te devolverem</button>' : '') + '.' +
     (two2 ? ' <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button>' : '') + '</span>';
   if (sp.saldoMine < 0) out += ' <span class="neg-text">Atenção: o mês fecha no vermelho.</span>';
   else if (sp.saldoAll < 0) out += ' Fica negativo até te devolverem.';
