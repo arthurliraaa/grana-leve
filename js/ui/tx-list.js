@@ -93,6 +93,22 @@ export function populatePaymentSelect(){
   syncTxFormVisibility();
 }
 /* ---------- Seletor de parcelas (− 3x +) ---------- */
+// Duas formas de pagamento: o total fica fixo e digitar o valor de uma parte já preenche a outra com o que sobra.
+// ids = {total, a1, a2}; `changed` = id do campo que a pessoa mexeu (o total, ou nenhum, mantém a parte preenchida por último).
+export function fillSplitPair(root, ids, changed){
+  var total = root.querySelector('#' + ids.total), a1 = root.querySelector('#' + ids.a1), a2 = root.querySelector('#' + ids.a2);
+  if (!total || !a1 || !a2) return;
+  var box = a2.closest('details') || root;
+  if (changed === ids.a1 || changed === ids.a2) box.setAttribute('data-last', changed);
+  var from = box.getAttribute('data-last') === ids.a1 ? a1 : a2, other = from === a1 ? a2 : a1, t = money(total.value), v = money(from.value);
+  other.value = v > 0 && t > v ? String(money(t - v)) : '';
+}
+// Texto que mostra como o total se divide entre as duas formas.
+export function splitHint(total, a1, a2){
+  if (!(a2 > 0)) return 'Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.';
+  if (!(total > a2)) return 'A parte precisa ser menor que o valor total.';
+  return 'Primeira forma: ' + fmtMoney(money(total - a2)) + ' · segunda: ' + fmtMoney(a2) + ' · total ' + fmtMoney(total) + '.';
+}
 export function installStepperHtml(id, name){
   return '<div class="stepper"><button type="button" data-step="-1" data-for="' + id + '" aria-label="Menos parcelas">−</button>' +
     '<input id="' + id + '" name="' + name + '" type="number" min="1" max="' + MAX_INSTALLMENTS + '" step="1" value="1" inputmode="numeric">' +

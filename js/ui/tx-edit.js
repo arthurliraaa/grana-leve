@@ -21,7 +21,7 @@ import {openQuickEntry} from './chat.js';
 import {paymentLabel} from './home-tab.js';
 import {renderAll, showTab, withPart} from './shell.js';
 import {State, accountName, budgetLimit, catBadge, catLabel, catOptions, categoryNameProblem, categorySelectHtml, wireCategorySuggestion, expandInstallments, expenseCategoryTotals, expenseCats, incomeCats, installmentGroups, invoiceStatus, k, sortTransactions} from './state.js';
-import {accountSelectHtml, addCategory, applyPayment, attachOthers, cardIdOf, installExtrasHtml, installStepperHtml, installSummary, othersToast, paymentOptions, paymentValue, populateCategorySelect, readInstallExtras} from './tx-list.js';
+import {accountSelectHtml, addCategory, applyPayment, attachOthers, cardIdOf, fillSplitPair, splitHint, installExtrasHtml, installStepperHtml, installSummary, othersToast, paymentOptions, paymentValue, populateCategorySelect, readInstallExtras} from './tx-list.js';
 import {othersHtml, readOthers, wireOthers} from './tx-others.js';
 
 /* ---------- Popup de lançamento (botão + e edição) ---------- */
@@ -39,8 +39,9 @@ export function txModalBody(t, isEdit){
     accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : undefined) +
     (isEdit ? '' : '<div class="field" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
     (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
+      '<div class="field"><label for="mAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="mAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
       '<div class="field"><label for="mPay2">Segunda forma de pagamento</label><select id="mPay2" name="pay2"></select></div>' +
-      '<div class="field"><label for="mAmount2">Quanto vai nela</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">O resto do valor total vai na primeira forma.</span></div>' +
+      '<div class="field"><label for="mAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
       '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>') +
     '<div class="field"><label for="mDesc">Descrição (opcional)</label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
     (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, use o botão abaixo.</p>' +
@@ -88,9 +89,7 @@ export async function openTxModal(t){
       function syncPay2(){
         if (!pay2Sel) return;
         qs('#mInstall2Field', modal).hidden = !(pay2Sel.value.indexOf('card:') === 0 && pay2Sel.value !== 'card:none');
-        var total = money(qs('#mAmount', modal).value), a2 = money(qs('#mAmount2', modal).value);
-        qs('#mPay2Hint', modal).textContent = a2 > 0 && a2 < total ? 'Primeira forma: ' + fmtMoney(money(total - a2)) + ' · segunda: ' + fmtMoney(a2) + ' · total ' + fmtMoney(total) + '.' :
-          a2 >= total && a2 > 0 ? 'Precisa ser menor que o valor total.' : 'O resto do valor total vai na primeira forma.';
+        qs('#mPay2Hint', modal).textContent = splitHint(money(qs('#mAmount', modal).value), money(qs('#mAmount1', modal).value), money(qs('#mAmount2', modal).value));
       }
       function sync(){
         var isExp = mType === 'expense';
@@ -110,7 +109,10 @@ export async function openTxModal(t){
       if (pay2Sel){
         var second = payOpts.filter(function(o){ return o.id.indexOf('card:') === 0 && o.id !== paySel.value; })[0] || payOpts.filter(function(o){ return o.id !== paySel.value; })[0] || payOpts[0];
         pay2Sel.innerHTML = optionsHtml(payOpts, second.id);
-        modal.addEventListener('input', function(e){ if (e.target.id === 'mAmount' || e.target.id === 'mAmount2') syncPay2(); });
+        modal.addEventListener('input', function(e){
+          if (e.target.id !== 'mAmount' && e.target.id !== 'mAmount1' && e.target.id !== 'mAmount2') return;
+          fillSplitPair(modal, {total: 'mAmount', a1: 'mAmount1', a2: 'mAmount2'}, e.target.id); syncPay2();
+        });
         pay2Sel.addEventListener('change', syncPay2);
       }
       fillCats(t.category); fillInstall(); sync();

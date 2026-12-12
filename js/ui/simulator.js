@@ -10,14 +10,14 @@ import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
 import * as Tx from '../domain/transactions.js';
 import {isPersonal} from '../domain/transactions.js';
-import {projectCash, firstRedMonth, splitInstallments, goalUseImpact, debtOutflow} from '../domain/simulate.js';
+import {projectCash, firstRedMonth, splitInstallments, goalUseImpact, debtOutflow, debtOpenNow} from '../domain/simulate.js';
 import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {Store} from '../data/store.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast} from './dom.js';
 import {State, k, catLabel, catOptions, expenseCats, incomeCats, txForMonth, expenseCategoryTotals, budgetLimit, cardUsed, expandInstallments, forecastOccurrences, totalAccountsBalance} from './state.js';
-import {billMonth} from './bills.js';
+import {billMonth, pendingBills} from './bills.js';
 import {dashboardFigures, monthPayments} from './home-tab.js';
-import {applyPayment, paymentOptions} from './tx-list.js';
+import {applyPayment, paymentOptions, fillSplitPair, splitHint} from './tx-list.js';
 import {offGoalWarningHtml, goalMove} from './planning-tab.js';
 import {renderAll, showTab} from './shell.js';
 import {saveTransactions} from './tx-edit.js';
@@ -76,7 +76,14 @@ function baselineMonths(n, useSalary){
   var cur = monthBounds(0).key, rows = [], mp = monthPayments(), f = dashboardFigures();
   for (var i = 0; i < n; i++){
     var key = shiftMonthKey(cur, i), parts;
-    if (i === 0){ parts = {invoices: Math.max(0, money(mp.left - mp.owedBack)), bills: 0, debts: 0, now: true}; }   // este mês: o que ainda falta pagar (já sem o que outras pessoas devolvem)
+    if (i === 0){
+      // Este mês: tudo o que ainda está em aberto. mp.left já traz faturas a pagar, contas fixas do mês pagas pela conta/dinheiro e gastos agendados
+      // (sem o que outras pessoas devolvem); somam-se as contas fixas que ficaram de fora (atrasadas do mês passado e as do cartão, que pesam na fatura
+      // que vence agora) e a parcela das dívidas que ainda não foi paga neste mês.
+      var isCardBill = function(o){ return String(o.b.pay || '').indexOf('card:') === 0; };
+      var extra = billsOf(key).filter(isCardBill).concat(pendingBills().filter(function(o){ return o.key < key && !isCardBill(o); }));
+      parts = {invoices: Math.max(0, money(mp.left - mp.owedBack)), bills: money(sumMoney(extra, function(o){ return o.amount; })), debts: debtOpenNow(State.debts, key), billNames: extra.map(function(o){ return o.b.name; }), now: true};
+    }
     else { var bl = billsOf(key); parts = {invoices: invoicesMineDue(key), bills: money(sumMoney(bl, function(o){ return o.amount; })), debts: debtOutflow(State.debts, i), billNames: bl.map(function(o){ return o.b.name; })}; }
     var out = money(parts.invoices + parts.bills + parts.debts);
     var pending = forecastOccurrences(key).filter(function(o){ return o.received === undefined; });
@@ -110,8 +117,9 @@ function formHtml(actions){
       '<div class="field" data-for="compra"><label for="simPay">Pagar com</label><select id="simPay" name="pay">' + optionsHtml(pays, (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[0] || pays[0] || {}).id) + '</select></div>' +
       '<div class="field" data-for="compra" data-card><label for="simN">Em quantas parcelas</label><input id="simN" name="n" type="number" min="1" max="24" step="1" value="1"></div>' +
       '<details class="more-options f-full" data-for="compra" id="simPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
+        '<div class="field"><label for="simAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="simAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
         '<div class="field"><label for="simPay2">Segunda forma de pagamento</label><select id="simPay2" name="pay2">' + optionsHtml(pays.filter(function(p){ return p.id.indexOf('goal:') !== 0; }), (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[1] || pays[0] || {}).id) + '</select></div>' +
-        '<div class="field"><label for="simAmount2">Quanto vai nela</label><span class="money-input"><span>R$</span><input id="simAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint">O resto do valor total vai na primeira forma.</span></div>' +
+        '<div class="field"><label for="simAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="simAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="simPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
         '<div class="field" data-card2><label for="simN2">Parcelas na segunda</label><input id="simN2" name="n2" type="number" min="1" max="24" step="1" value="1"></div>' +
       '</details>' +
       '<div class="field" data-for="compra"><label for="simDate">Data da compra</label><input id="simDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + todayKey() + '"></div>' +
@@ -271,7 +279,7 @@ function simCls(r){ return r.added > 0 ? 'neg-text' : r.added < 0 ? 'pos-text' :
 function sobra(v){ return '<span class="' + (v < 0 ? 'neg-text' : '') + '">' + fmtMoney(v) + '</span>'; }
 // Tabela (telas largas) e cartões por mês (celular): o mesmo conteúdo, sem precisar rolar para os lados.
 function monthsHtml(s){
-  var table = '<div class="sim-table-wrap"><table class="data-table sim-table"><thead><tr><th>Mês</th><th title="Faturas suas que vencem no mês, contas fixas e parcelas de dívidas">Já assumido</th><th title="O que a simulação tira (ou põe) em cada mês: não entra no “Já assumido”">Simulação</th><th title="Ganhos previstos para o mês (salário e outras previsões)">Ganhos</th><th title="Ganhos − já assumido, sem a simulação">Sobra sem a simulação</th><th title="Ganhos − já assumido − simulação">Sobra com a simulação</th></tr></thead><tbody>' + s.rows.map(function(r){
+  var table = '<div class="sim-table-wrap"><table class="data-table sim-table"><thead><tr><th>Mês</th><th title="Suas faturas que vencem no mês, contas fixas e parcelas de dívidas. No mês atual, só o que ainda está em aberto">Já assumido</th><th title="O que a simulação tira (ou põe) em cada mês: não entra no “Já assumido”">Simulação</th><th title="Ganhos previstos para o mês (salário e outras previsões)">Ganhos</th><th title="Ganhos − já assumido, sem a simulação">Sobra sem a simulação</th><th title="Ganhos − já assumido − simulação">Sobra com a simulação</th></tr></thead><tbody>' + s.rows.map(function(r){
     return '<tr><td>' + escapeHtml(monthShort(r)) + '</td><td class="tabular">' + fmtMoney(r.out) + '</td><td class="tabular ' + simCls(r) + '">' + simCell(r) + '</td><td class="tabular">' + fmtMoney(r.inc) + '</td>' +
       '<td class="tabular">' + sobra(r.base) + '</td><td class="tabular"><strong>' + sobra(r.sim) + '</strong></td></tr>'; }).join('') + '</tbody></table></div>';
   var cards = '<div class="sim-months">' + s.rows.map(function(r){
@@ -288,7 +296,7 @@ function detailHtml(s){
       var p = r.parts || {};
       return '<tr><td>' + escapeHtml(monthShort(r)) + '</td><td class="tabular">' + fmtMoney(p.invoices || 0) + (p.now ? ' <small>(o que falta pagar)</small>' : '') + '</td><td class="tabular">' + fmtMoney(p.bills || 0) + '</td><td class="tabular">' + fmtMoney(p.debts || 0) + '</td><td>' + list(r) + '</td></tr>';
     }).join('') + '</tbody></table></div>' +
-    '<p class="tx-meta">Faturas: só a sua parte das que vencem no mês (neste mês, o que ainda falta pagar). Contas fixas no cartão contam no mês em que a fatura vence. Dívidas: a parcela mensal, até terminar de pagar. Ganhos: as previsões do mês e, se marcado, o salário de costume nos meses sem salário previsto.</p></details>';
+    '<p class="tx-meta">Faturas: só a sua parte das que vencem no mês. Este mês (primeira linha) traz só o que ainda está em aberto: faturas a pagar, contas fixas pendentes (inclusive atrasadas), gastos agendados e a parcela da dívida que ainda não foi paga. Contas fixas no cartão contam no mês em que a fatura vence. Dívidas: a parcela mensal, até terminar de pagar. Ganhos: as previsões do mês e, se marcado, o salário de costume nos meses sem salário previsto.</p></details>';
 }
 // Cartão: limite do cartão antes e depois da compra, com barra (o que já usa + esta compra).
 function limitHtml(s){
@@ -319,7 +327,7 @@ function resultHtml(s){
     'Cada mês é visto sozinho: ganhos − o que já está assumido = “sobra sem a simulação”; tirando a simulação, “sobra com a simulação”. A simulação não entra no “Já assumido”: ela aparece só na sua coluna e desconta na última. Só o mês atual parte do que há nas contas hoje (' + fmtMoney(s.cash) + '). Marque “Somar o que sobra…” para acumular de um mês para o outro.';
   return '<div class="sim-verdict ' + verdict[0] + '"><strong>' + verdict[1] + '</strong></div>' +
     (s.warns.length ? '<ul class="sim-warns">' + s.warns.map(function(w){ return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') + limitHtml(s) +
-    (s.isGoal ? '' : monthsHtml(s) + '<p class="tx-meta">' + how + ' Já assumido = faturas suas que vencem no mês, contas fixas e parcelas de dívidas.</p>') +
+    (s.isGoal ? '' : monthsHtml(s) + '<p class="tx-meta">' + how + ' Já assumido = faturas suas que vencem no mês, contas fixas e parcelas de dívidas; no mês atual, só o que ainda está em aberto.</p>') +
     '<ul class="sim-notes">' + s.notes.map(function(n){ return '<li>' + n + '</li>'; }).join('') + '</ul>' + noAcc;
 }
 
@@ -334,9 +342,12 @@ export function renderSimulator(){
   panel.insertAdjacentHTML('afterbegin', '<h3 class="sim-title">Simular gasto ou ganho</h3>');
   syncSimulator();
 }
-function syncSimulator(){
+function syncSimulator(e){
   var form = document.getElementById('simForm'), panel = document.getElementById('simPanel');
   if (!form || !panel) return;
+  var id = e && e.target ? e.target.id : '';
+  if (id === 'simAmount' || id === 'simAmount1' || id === 'simAmount2') fillSplitPair(panel, {total: 'simAmount', a1: 'simAmount1', a2: 'simAmount2'}, id);
+  qs('#simPay2Hint', panel).textContent = splitHint(money(qs('#simAmount', panel).value), money(qs('#simAmount1', panel).value), money(qs('#simAmount2', panel).value));
   var kind = (qs('input[name=kind]:checked', panel) || {}).value;
   qsa('[data-for]', panel).forEach(function(el){ el.hidden = el.getAttribute('data-for').split(',').indexOf(kind) < 0; });
   var pay = qs('#simPay', panel).value;

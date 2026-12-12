@@ -243,7 +243,7 @@ esconde o resto. O clique é tratado em shell.js e guarda o estado em `State.dcO
 
 ## Simulador: detalhes e duas formas de pagamento
 `simulate.js`: `debtOutflow(debts, i)` = saída das dívidas no mês `i` (parcela até acabar o saldo; mês 0 não entra). `forecasts.js`:
-`duplicateSalaryForecasts(forecasts)` = previsões de salário recorrentes sem `salary.rule` quando há salário planejado. Em `simulator.js`,
+`debtOpenNow(debts, monthKey)` = parcela de dívida ainda em aberto no mês atual. `duplicateSalaryForecasts(forecasts)` = previsões de salário recorrentes sem `salary.rule` quando há salário planejado. Em `simulator.js`,
 `baselineMonths` devolve por mês `parts {invoices, bills, debts, now}` e `incList`; contas pagas no cartão vão para o mês de vencimento da fatura.
 `readForm` devolve `s.legs = [{pay, amount, n}]` (1 ou 2 formas: `amount2/pay2/n2`); `compute` soma cada leg em `adds` (cartão: por fatura; conta/dinheiro: mês
 da compra) e guarda `s.limitInfos` (um por cartão; `s.limitInfo` = o primeiro); `registerSimulation` grava um lançamento (ou grupo de parcelas) por leg.

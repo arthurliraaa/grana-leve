@@ -109,13 +109,17 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
     **Sobra com a simulação** = sobra sem − simulação. “De onde vem cada número” abre o detalhe de cada mês.
   - **Faturas**: só a sua parte (`invoiceLeftMine`/`othersOwedBack`); no mês atual, o que ainda falta pagar. **Contas fixas** pagas no cartão
     contam no mês em que a **fatura vence**, não na data da conta. **Dívidas**: a parcela mensal só até acabar o saldo (`debtOutflow`), não para sempre.
+  - **Este mês = o que ainda está em aberto**: faturas a pagar, contas fixas pendentes (inclusive as atrasadas do mês passado e as no cartão cuja
+    fatura vence agora), gastos agendados e a parcela de dívida que ainda não foi paga neste mês (`debtOpenNow`: parcela − pagamentos do mês, sem os
+    desfeitos). O que já foi pago não entra.
   - **Ganhos duplicados**: se há salário no plano “Meu salário” e também uma previsão recorrente de salário avulsa (sem `salary.rule`), os dois
     somariam. O simulador avisa e o Início oferece “Apagar este” (`duplicateSalaryForecasts`); nada é apagado sozinho.
     Excluir uma previsão (Início ou Previstas) abre uma confirmação com o que será apagado (nome, valor, recorrência) e o que continua valendo; se é
     um salário recorrente, só apaga depois de marcar “Tenho certeza de que é este mesmo”. Depois de apagar aparece “Desfazer” por alguns segundos.
   - **Duas formas de pagamento** (também no + de gasto): a segunda forma leva o valor informado e a primeira fica com o resto; cada uma tem as
     suas parcelas (se for cartão), o seu limite e vira o seu(s) lançamento(s). Não vale com dinheiro de meta, nem junto de “paguei por outra
-    pessoa/dividir”, nem com “valor da parcela” (informe o total). Se os dois são o mesmo cartão, o limite usado soma as duas partes.
+    pessoa/dividir”, nem com “valor da parcela” (informe o total). Os dois valores ficam ligados ao total: digitar quanto vai em uma forma preenche
+    a outra com o que sobra (`fillSplitPair`); mudar o total mantém a parte digitada por último. Se os dois são o mesmo cartão, o limite usado soma as duas partes.
 - **Dinheiro de uma meta**: pagar com o dinheiro guardado numa meta tira o valor dela (movimentação
   `withdraw`) e, se a pessoa quiser, lança o gasto em Ganhos e gastos sem mexer no saldo de nenhuma conta
   (`goalId` no lançamento). Para o objetivo da meta não há aviso; para outra coisa (`purpose: 'outro'`) aparece

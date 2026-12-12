@@ -50,3 +50,14 @@ export function debtOutflow(debts, i){
     return money(Math.min(m, Math.max(0, left - (i - 1) * m)));
   });
 }
+
+// Parcela de dívida ainda em aberto no mês `monthKey` (o atual): a parcela mensal (ou o que falta, se menor) menos o que já foi pago neste mês.
+// Pagamentos desfeitos não contam como pagos.
+export function debtOpenNow(debts, monthKey){
+  return sumMoney(debts || [], function(d){
+    var m = Number(d.monthlyPayment) || 0, left = Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0));
+    if (!(m > 0) || !(left > 0)) return 0;
+    var paid = sumMoney(d.payments || [], function(p){ return !p.undone && String(p.date || '').slice(0, 7) === monthKey ? Number(p.amount) || 0 : 0; });
+    return money(Math.max(0, Math.min(m, left + paid) - paid));
+  });
+}
