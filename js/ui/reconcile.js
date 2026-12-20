@@ -4,6 +4,7 @@
  * Com o arquivo da fatura (PDF, OFX ou CSV, lido só neste aparelho): o app separa o que falta, o que só está no app, o que
  * tem outro valor e o que está na fatura vizinha. Nada é gravado sem a pessoa tocar. Regras em domain/reconcile.js.
  */
+import {purchaseDateOf} from '../domain/transactions.js';
 import {fmtMoney, money, sumMoney} from '../domain/money.js';
 import {formatDateBr, todayKey, shiftMonthKey, toDateKey, parseDate} from '../domain/dates.js';
 import * as Cards from '../domain/cards.js';
@@ -24,10 +25,10 @@ var session = null;   // {cardId, key, file: {name, kind, raw, invert} | null}: 
 
 function addDays(iso, n){ var d = parseDate(iso); d.setDate(d.getDate() + n); return toDateKey(d); }
 function appItem(t){
-  return {id: t.id, date: t.date, value: Number(t.amount) || 0, description: t.description || catLabel(t.category, t.type, t.categoryLabel),
+  return {id: t.id, date: t.date, shown: purchaseDateOf(t), value: Number(t.amount) || 0, description: t.description || catLabel(t.category, t.type, t.categoryLabel),
     installment: t.installment ? {n: Number(t.installment.n), total: Number(t.installment.total)} : null};
 }
-function itemsOf(card, key){ return Cards.invoiceItems(State.transactions, card, key).map(appItem).sort(function(a, b){ return a.date.localeCompare(b.date); }); }
+function itemsOf(card, key){ return Cards.invoiceItems(State.transactions, card, key).map(appItem).sort(function(a, b){ return a.shown.localeCompare(b.shown); }); }
 
 /* ---------- Guardado neste aparelho: total digitado e o que já foi marcado ---------- */
 function saved(){ return (getPrefs().invoiceCheck || {})[session.cardId + ':' + session.key] || {total: '', ticks: {}}; }
@@ -120,12 +121,12 @@ function fileHtml(card, key){
         b.value > 0 ? '<button type="button" class="btn btn-primary btn-sm" data-rc-add="' + b.key + '">Adicionar</button>' : '');
     }), 'Está no banco e não está nesta fatura no app. Uma parcela adicionada aqui entra sozinha: para criar as próximas, use o botão +.',
       missing.length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-rc-add-all>Adicionar os ' + missing.length + ' (' + fmtMoney(sumMoney(missing, function(b){ return b.value; })) + ')</button>' : '') +
-    block('Valor diferente', r.differ.map(function(p){ return line(p.app.date, p.app.description, p.app.value, 'no banco: ' + fmtMoney(p.bank.value), openBtn(p.app.id, 'Corrigir')); })) +
-    block('Está em outra fatura', r.elsewhere.map(function(p){ return line(p.app.date, p.app.description, p.app.value, 'no app, na fatura de ' + Cards.invoiceLabel(p.app.key, card), openBtn(p.app.id)); }),
+    block('Valor diferente', r.differ.map(function(p){ return line(p.app.shown, p.app.description, p.app.value, 'no banco: ' + fmtMoney(p.bank.value), openBtn(p.app.id, 'Corrigir')); })) +
+    block('Está em outra fatura', r.elsewhere.map(function(p){ return line(p.app.shown, p.app.description, p.app.value, 'no app, na fatura de ' + Cards.invoiceLabel(p.app.key, card), openBtn(p.app.id)); }),
       'O banco cobrou nesta fatura e o app tem em outra: compra perto do fechamento ou parcelas adiantadas no banco. Abra para mudar a data, se quiser que bata.') +
-    block('Só no app', r.onlyApp.map(function(a){ return line(a.date, a.description, a.value, '', openBtn(a.id)); }), 'Não achei no arquivo: pode estar em outro cartão, em outra fatura ou repetido.') +
+    block('Só no app', r.onlyApp.map(function(a){ return line(a.shown, a.description, a.value, '', openBtn(a.id)); }), 'Não achei no arquivo: pode estar em outro cartão, em outra fatura ou repetido.') +
     block('Antecipado', r.advanced.map(function(x){ return line(x.bank.date, x.bank.description, x.bank.value, 'igual ao pagamento que você adiantou', ''); }), '', '', false) +
-    block('Conferem', r.matched.map(function(p){ return line(p.app.date, p.app.description, p.app.value, p.daysApart ? 'no banco em ' + formatDateBr(p.bank.date) : '', ''); }), '', '', false) +
+    block('Conferem', r.matched.map(function(p){ return line(p.app.shown, p.app.description, p.app.value, p.daysApart && p.bank.date !== p.app.shown ? 'no banco em ' + formatDateBr(p.bank.date) : '', ''); }), '', '', false) +
     block('Fora do período desta fatura', r.outside.map(function(b){ return line(b.date, b.description, b.value, '', ''); }), 'Estão no arquivo, mas são de outras datas: não entram na comparação.', '', false);
 }
 function manualHtml(card, key){
@@ -145,7 +146,7 @@ function manualHtml(card, key){
       '<ul class="rc-list">' + app.map(function(a){
         var tag = e.suspects.indexOf(a.id) >= 0 ? '<em class="rc-tag">pode ser a sobra</em>' : e.repeated.indexOf(a.id) >= 0 ? '<em class="rc-tag">parece repetido</em>' : '';
         return '<li class="rc-row' + (s.ticks[a.id] ? ' done' : '') + '"><label class="rc-tick"><input type="checkbox" data-rc-tick="' + escapeHtml(a.id) + '"' + (s.ticks[a.id] ? ' checked' : '') + '>' +
-          '<span class="rc-what"><span class="rc-desc">' + escapeHtml(a.description) + '</span><small>' + formatDateBr(a.date) + (tag ? ' · ' + tag : '') + '</small></span>' +
+          '<span class="rc-what"><span class="rc-desc">' + escapeHtml(a.description) + '</span><small>' + formatDateBr(a.shown) + (tag ? ' · ' + tag : '') + '</small></span>' +
           '<span class="rc-val tabular">' + fmtMoney(a.value) + '</span></label>' + openBtn(a.id) + '</li>';
       }).join('') + '</ul>' : '<p class="tx-meta">Nenhuma compra desta fatura no app ainda.</p>');
 }

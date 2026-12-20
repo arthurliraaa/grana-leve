@@ -2,6 +2,7 @@
  * Compromissos: dívidas (Eu devo) e valores a receber (Me devem).
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
+import {purchaseDateOf} from '../domain/transactions.js';
 import {pixKeyProblem, whatsappNumber} from '../domain/contact.js';
 import * as Cards from '../domain/cards.js';
 import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthLabelOf, shiftMonthKey, monthBounds} from '../domain/dates.js';
@@ -352,7 +353,7 @@ export function recvLinkCandidates(anyPay){
       seen[gid] = true;
       var items = State.transactions.filter(function(x){ return x.installment && x.installment.group === gid; }).sort(function(a, b){ return a.installment.n - b.installment.n; });
       if (!anyPay && items[items.length - 1].date < todayKey()) return;
-      out.push({id: 'g:' + gid, items: items, date: items[0].date, label: t.installment.baseDescription + ' · ' + items.length + 'x de ' + fmtMoney(items[items.length - 1].amount)});
+      out.push({id: 'g:' + gid, items: items, date: purchaseDateOf(items[0]), label: t.installment.baseDescription + ' · ' + items.length + 'x de ' + fmtMoney(items[items.length - 1].amount)});
     } else if (t.date >= since){
       out.push({id: 't:' + t.id, items: [t], date: t.date, label: (t.description || catLabel(t.category, 'expense')) + ' · ' + fmtMoney(t.amount)});
     }

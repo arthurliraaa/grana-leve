@@ -2,6 +2,7 @@
  * Lançamento: popup do botão +, edição, estorno, compra parcelada inteira e adiantamento de parcelas.
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
+import {purchaseDateOf} from '../domain/transactions.js';
 import {todayKey, formatDateBr, formatDateFull, validDateStr, monthBounds, shiftMonthKey, addMonthsIso} from '../domain/dates.js';
 import {money, sumMoney, fmtMoney, splitAmount} from '../domain/money.js';
 import {findById} from '../domain/util.js';
@@ -237,7 +238,7 @@ export async function reverseTx(id){
   }
   var a = await openModal({
     title: 'Registrar estorno',
-    body: '<p><strong>' + escapeHtml(name) + '</strong> · ' + formatDateBr(t.date) + ' · ' + escapeHtml(paymentLabel(t) || 'sem forma de pagamento') +
+    body: '<p><strong>' + escapeHtml(name) + '</strong> · ' + formatDateBr(purchaseDateOf(t)) + ' · ' + escapeHtml(paymentLabel(t) || 'sem forma de pagamento') +
         (t.installment ? ' · ' + t.installment.total + 'x' : '') + (already ? ' · já estornado ' + fmtMoney(already) : '') + '</p>' +
       (t.installment ? '<p class="card-sub">Parcelas já cobradas: ' + charged.length + ' (' + fmtMoney(sumMoney(charged, function(x){ return x.amount; })) + ') · futuras: ' + future.length +
         ' (' + fmtMoney(sumMoney(future, function(x){ return x.amount; })) + ')</p>' : '') +

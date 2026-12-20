@@ -555,7 +555,7 @@ export function paymentLabel(t){
 export function otherTagHtml(t){
   if (isReversal(t)){
     var orig = findById(State.transactions, t.reversal.of);
-    return '<span class="tx-tag good">Estorno' + (orig ? ' de ' + escapeHtml(orig.description || catLabel(orig.category, 'expense')) + ' (' + formatDateBr(orig.date) + ')' : ' de compra excluída') + '</span>';
+    return '<span class="tx-tag good">Estorno' + (orig ? ' de ' + escapeHtml(orig.description || catLabel(orig.category, 'expense')) + ' (' + formatDateBr(purchaseDateOf(orig)) + ')' : ' de compra excluída') + '</span>';
   }
   var revs = t.type === 'expense' ? reversalsOf(State.transactions, t.id) : [];
   if (revs.length) return '<span class="tx-tag good">Estornado: ' + fmtMoney(-sumMoney(revs, function(r){ return r.amount; })) + (revs.some(function(r){ return r.reversal && r.reversal.whole; }) ? ' · compra toda numa fatura só' : '') + '</span>' + forOtherTag(t);
