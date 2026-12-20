@@ -151,6 +151,12 @@ export function expandPurchase(tx, n, group, name, start){
     return t;
   });
 }
+// Data para mostrar: numa parcela, o dia em que a compra foi feita (t.date é o mês em que a parcela pesa). Cadastro
+// antigo sem purchaseDate: volta n−1 meses a partir da data da parcela.
+export function purchaseDateOf(t){
+  if (!t.installment) return t.date;
+  return t.purchaseDate || addMonthsIso(t.date, -((Number(t.installment.n) || 1) - 1));
+}
 // Parcela que venceu antes do cadastro (já acertada).
 export function isSettled(t){ return !!(t.installment && t.installment.settled); }
 export function clampStart(start, n){ var s = Math.round(Number(start)); return s >= 1 ? Math.min(n, s) : 1; }

@@ -6,7 +6,7 @@
 import {todayKey, monthKeyOf, formatDateBr, monthBounds} from '../domain/dates.js';
 import {money, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
-import {isPersonal, myShare, othersShare, whoLabel, categoryExpenses} from '../domain/transactions.js';
+import {isPersonal, myShare, othersShare, whoLabel, categoryExpenses, purchaseDateOf} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
 import {escapeHtml} from './dom.js';
 import {openModal} from './modal.js';
@@ -24,7 +24,7 @@ function lineOf(t, amount, opts){
   var tags = [];
   if (t.installment) tags.push(t.installment.n + '/' + t.installment.total);
   if (opts.card && t.paymentMethod === 'cartao') tags.push('cartão');
-  return {date: t.date, name: t.description || opts.fallback || catLabel(t.category, t.type, t.categoryLabel), tags: tags, who: opts.who || whoLabel(t), amount: amount};
+  return {date: purchaseDateOf(t), name: t.description || opts.fallback || catLabel(t.category, t.type, t.categoryLabel), tags: tags, who: opts.who || whoLabel(t), amount: amount};
 }
 function billLine(o){ return {date: o.date, name: o.b.name, tags: ['conta fixa prevista'], who: MINE, amount: o.amount}; }
 // Tabela de linhas. who: false esconde a coluna “De quem” (usada nos ganhos).

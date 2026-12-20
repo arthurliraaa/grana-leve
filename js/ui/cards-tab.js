@@ -17,7 +17,7 @@ import {openModal} from './modal.js';
 import {pdfWriter, pdfReady} from './pdf.js';
 import {invoicePdfButtonsHtml} from './reports.js';
 import {wireTooltips} from './charts.js';
-import {isForOther, isPersonal, myShare, othersShare, whoLabel} from '../domain/transactions.js';
+import {isForOther, isPersonal, myShare, othersShare, whoLabel, purchaseDateOf} from '../domain/transactions.js';
 import {payAccountFor, renderBanks} from './accounts-tab.js';
 import {monthPayments, nextMonthInvoices, two, txRowHtml} from './home-tab.js';
 import {State, accountName, cardUsed, catOptions, expenseCats, installmentGroups, invoiceItems, invoiceStatus, k, totalAccountsBalance} from './state.js';
@@ -102,7 +102,7 @@ export async function cardReport(cardId){
           '</span><span class="tabular cd-val">' + fmtMoney(x.value) + '</span><span class="tabular cd-pct">' + pct(x.value, d.total) + '%</span></summary>' +
           '<div class="table-scroll"><table class="data-table"><thead><tr><th>Data</th><th>Compra</th><th>De quem</th><th>Valor</th></tr></thead><tbody>' + x.items.map(function(t){
             var who = whoOf(t);
-            return '<tr><td>' + formatDateBr(t.date) + '</td><td>' + escapeHtml(t.description || '-') + (t.installment ? ' <small class="tx-meta">' + t.installment.n + '/' + t.installment.total + '</small>' : '') +
+            return '<tr><td>' + formatDateBr(purchaseDateOf(t)) + '</td><td>' + escapeHtml(t.description || '-') + (t.installment ? ' <small class="tx-meta">' + t.installment.n + '/' + t.installment.total + '</small>' : '') +
               '</td><td><span class="who-tag ' + (who === 'Seu' || who === 'Sua parte (dividida)' ? 'mine' : 'others') + '">' + escapeHtml(who) + '</span></td><td class="tabular">' + fmtMoney(amountOf(t)) + '</td></tr>';
           }).join('') + '</tbody></table></div></details>';
       }).join('') + '</div>';
@@ -139,7 +139,7 @@ export async function cardReport(cardId){
       d.catRows.forEach(function(x){
         w.band(x.label + '  ·  ' + fmtMoney(x.value));
         w.header(['Data', 'Compra', 'De quem', 'Valor'], DC);
-        x.items.forEach(function(t){ w.row([formatDateBr(t.date), (t.description || '-') + (t.installment ? ' ' + t.installment.n + '/' + t.installment.total : ''), whoOf(t), fmtMoney(amountOf(t))], DC); });
+        x.items.forEach(function(t){ w.row([formatDateBr(purchaseDateOf(t)), (t.description || '-') + (t.installment ? ' ' + t.installment.n + '/' + t.installment.total : ''), whoOf(t), fmtMoney(amountOf(t))], DC); });
         w.space(8);
       });
     }

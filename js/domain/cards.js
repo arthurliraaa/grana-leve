@@ -12,6 +12,7 @@
  * - Fatura paga em parte: o que faltou vai para a fatura seguinte ou é parcelado nas seguintes
  *   (partialPayment/carryIns). Só os juros contam como gasto novo.
  */
+import {purchaseDateOf} from './transactions.js';
 import {parseDate, pad2, daysInMonth, toDateKey, monthLabelOf, shiftMonthKey} from './dates.js';
 import {money, sumMoney, splitAmount} from './money.js';
 
@@ -64,7 +65,7 @@ export function txInvoiceKey(t, card){
 }
 export function invoiceItems(list, card, key){
   return list.filter(function(t){ return isCardExpense(t, card) && txInvoiceKey(t, card) === key; })
-    .sort(function(a,b){ return a.date.localeCompare(b.date); });
+    .sort(function(a,b){ return purchaseDateOf(a).localeCompare(purchaseDateOf(b)); });
 }
 // Fatura paga em parte: invoicePayments[key] = {amount (pago), total, mode, rest, n, parcel, feeTxIds}.
 // mode 'aberto': o resto (rest) vai inteiro para a fatura seguinte (rotativo).

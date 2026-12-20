@@ -393,3 +393,6 @@ deste mês” preenche `net` uma vez só (e desmarca “Repete todo mês” em P
 ## Busca de lançamentos
 `js/domain/search.js`: `searchTokens(texto)`, `txMatches(lançamento, tokens, textoSemAcento)`, `fold`. `filterTransactions` (tx-list.js)
 monta o texto com `searchText(t)`; na lista, com busca ativa, a base são todos os lançamentos (`renderTransactionsTab`).
+
+## Data mostrada numa parcela
+`purchaseDateOf(t)` (domain/transactions.js): nas listas, faturas e PDFs a parcela mostra o dia da compra; `t.date` segue sendo o mês em que ela pesa.

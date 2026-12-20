@@ -5,7 +5,7 @@
 import {formatDateFull, formatDateBr, monthBounds, shiftMonthKey, todayKey} from '../domain/dates.js';
 import {fmtMoney, money} from '../domain/money.js';
 import {sum} from '../domain/util.js';
-import {myShare, othersShare, whoLabel} from '../domain/transactions.js';
+import {myShare, othersShare, whoLabel, purchaseDateOf} from '../domain/transactions.js';
 import {findById} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
 import {carryMine, invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
@@ -45,7 +45,7 @@ function billsTable(w, list){
 function purchaseHeader(w){ w.header(['Data', 'Descrição', 'Categoria', 'Minha parte', 'Outras pessoas', 'Total'], PURCHASE_COLS); }
 function purchaseRow(w, t){
   var who = whoLabel(t);
-  w.row([formatDateBr(t.date), (t.description || '-') + (who !== 'Seu' ? ' (' + who + ')' : ''), catLabel(t.category, 'expense', t.categoryLabel),
+  w.row([formatDateBr(purchaseDateOf(t)), (t.description || '-') + (who !== 'Seu' ? ' (' + who + ')' : ''), catLabel(t.category, 'expense', t.categoryLabel),
     fmtMoney(myShare(t)), fmtMoney(othersShare(t)), fmtMoney(t.amount)], PURCHASE_COLS);
 }
 

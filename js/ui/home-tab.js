@@ -7,7 +7,7 @@ import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthB
 import {monthClosing} from '../domain/closing.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
-import {isForOther, isRefund, isReversal, reversalsOf, myShare} from '../domain/transactions.js';
+import {isForOther, isRefund, isReversal, reversalsOf, myShare, purchaseDateOf} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
 import {statusForPct} from '../domain/budgets.js';
 import {recvDueByMonth, recvRemaining} from '../domain/receivables.js';
@@ -597,7 +597,7 @@ export function txRowHtml(t){
   return '<div class="tx-row" data-id="'+escapeHtml(t.id)+'">' +
     catBadge(t.category, t.type) +
     '<div class="tx-main"><div class="tx-desc"><span class="tx-name">'+escapeHtml(t.description || cat)+'</span>' + (tags ? '<span class="tx-tags">' + tags + '</span>' : '') + '</div>' +
-    '<div class="tx-meta">'+escapeHtml(cat) + ' · ' + formatDateBr(t.date) + (pay ? ' · ' + escapeHtml(pay) : '') + '</div></div>' +
+    '<div class="tx-meta">'+escapeHtml(cat) + ' · ' + (t.installment ? 'compra em ' : '') + formatDateBr(purchaseDateOf(t)) + (pay ? ' · ' + escapeHtml(pay) : '') + '</div></div>' +
     '<span class="tx-amount ' + (isExpense && t.amount > 0 ? 'expense' : 'income') + ' tabular">' + (isExpense && t.amount > 0 ? '-' : '+') + ' ' + fmtMoney(Math.abs(t.amount)) + '</span>' +
     '<button class="tx-del tx-edit" type="button" data-edit-tx="'+escapeHtml(t.id)+'" aria-label="Editar lançamento" title="Editar">' + icon('edit') + '</button>' +
     '<button class="tx-del" type="button" data-del-tx="'+escapeHtml(t.id)+'" aria-label="Excluir lançamento" title="Excluir">' + icon('trash') + '</button>' +
