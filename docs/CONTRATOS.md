@@ -26,6 +26,9 @@ monthPayments({tx, bankGroups, accountMoves, billOccurrences, cur, today})
 monthSpend({totals /* monthTotals */, others /* monthOthers */, payments /* monthPayments */,
             hasAccounts, available, balanceDone})
   -> {income, mine, others, total, left, leftMine, leftOthers, saldoAll, saldoMine}
+// Como ficou: monthSpend({figures, others, payments, hasAccounts, available}); monthPayments também
+// recebe `receivables`; accountMoves é uma função(acc); billOccurrences de monthProjection vem de
+// projectionBills(key, billMonth, cards, today).
 
 // Mês futuro: o registrado + contas fixas não lançadas + previsões de entrada não recebidas.
 monthProjection({key, curKey, totals, billOccurrences, forecastOccurrences})

@@ -18,7 +18,7 @@ export function planWith(base, months, key, cat, val){
   return plan;
 }
 export function statusForPct(pct){
-  if (pct >= 1) return 'critical';
+  if (pct > 1 + 1e-9) return 'critical';   // exatamente 100% é “no limite”
   if (pct >= 0.8) return 'warning';
   return 'good';
 }
@@ -33,7 +33,7 @@ export function budgetAlerts(spentByCat, limits, near){
     var limit = Number(limits[cat]) || 0, spent = Number(spentByCat[cat]) || 0;
     if (!(limit > 0)) return;
     var pct = spent / limit;
-    if (pct > 1) out.push({cat: cat, pct: pct, level: 'over', spent: spent, limit: limit});
+    if (pct > 1 + 1e-9) out.push({cat: cat, pct: pct, level: 'over', spent: spent, limit: limit});
     else if (pct >= from) out.push({cat: cat, pct: pct, level: 'near', spent: spent, limit: limit});
   });
   return out.sort(function(a, b){ return b.pct - a.pct; });

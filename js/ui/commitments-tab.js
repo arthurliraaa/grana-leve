@@ -2,6 +2,7 @@
  * Compromissos: dívidas (Eu devo) e valores a receber (Me devem).
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
+import {debtLeft, debtInstallments, debtPay} from '../domain/debts.js';
 import {purchaseDateOf} from '../domain/transactions.js';
 import {pixKeyProblem, whatsappNumber} from '../domain/contact.js';
 import * as Cards from '../domain/cards.js';
@@ -11,7 +12,7 @@ import {findById, uid} from '../domain/util.js';
 import {clampInstall} from '../domain/transactions.js';
 
 import {invoiceKeyFor, invoiceDates} from '../domain/cards.js';
-import {recvInstallInfo, recvNextAmount, recvNextDue, recvRemaining, recvDefaultRefund, recvDueByMonth, recvDueCount} from '../domain/receivables.js';
+import {recvInstallInfo, recvNextAmount, recvNextDue, recvRemaining, recvDefaultRefund, recvDueByMonth, recvDueCount, recvParts} from '../domain/receivables.js';
 
 import {DEFAULT_URGENCY, urgencyOf, byUrgency} from '../domain/urgency.js';
 import {Store} from '../data/store.js';
@@ -48,7 +49,6 @@ function personHead(name, meta, label, total, extra){
     '<div class="person-info"><h4>' + escapeHtml(name || 'Sem nome de quem cobra') + '</h4><span class="tx-meta">' + meta + '</span></div>' +
     '<div class="person-total"><span class="tx-meta">' + label + '</span><strong class="tabular">' + fmtMoney(total) + '</strong></div>' + (extra || '') + '</div>';
 }
-function debtLeft(d){ return Math.max(0, Number(d.totalAmount||0) - Number(d.paidAmount||0)); }
 export function renderDebts(){
   renderPeopleList();
   var gs = installmentGroups().filter(function(g){ return g.future.length; });
@@ -109,8 +109,7 @@ function debtCardHtml(d){
   var remaining = debtLeft(d);
   var pct = d.totalAmount > 0 ? Math.min(1, Number(d.paidAmount||0)/Number(d.totalAmount)) : 0;
   var done = remaining <= 0;
-  var per = Number(d.monthlyPayment) || 0;
-  var total = per ? Math.ceil(Number(d.totalAmount || 0) / per - 0.0001) : 0, left = per ? Math.ceil(remaining / per - 0.0001) : 0;
+  var inst = debtInstallments(d), per = inst ? inst.per : 0, total = inst ? inst.total : 0, left = inst ? inst.left : 0;
   var dpend = d.shared && d.shared.sid ? pendingPaidEvents(sharedRowOf(d.shared.sid)) : [];
   var cc = compactCard('d', d.id, {name: d.name, amount: remaining, pct: pct, attention: dpend.length > 0, late: false,
     detail: done ? 'Quitada' : per ? 'Parcela ' + fmtMoney(per) + ' · faltam cerca de ' + left + ' de ' + total : 'Falta pagar'});
@@ -151,9 +150,8 @@ function sharedDebtHtml(d){
 // Cada pagamento fica no histórico da dívida e pode ser desfeito (o registro continua, marcado).
 export async function payDebt(id){
   var d = findById(State.debts, id);
-  var remaining = Math.max(0, Number(d.totalAmount) - Number(d.paidAmount||0));
-  var per = Number(d.monthlyPayment) > 0 ? Number(d.monthlyPayment) : 0;
-  var maxN = per ? Math.max(1, Math.ceil(remaining / per - 0.0001)) : 1;
+  var remaining = debtLeft(d), inst = debtInstallments(d);
+  var per = inst ? inst.per : 0, maxN = inst ? Math.max(1, inst.left) : 1;
   var a = await openModal({
     title: 'Registrar pagamento',
     body: '<p>“' + escapeHtml(d.name) + '”: faltam ' + fmtMoney(remaining) + (per ? ' (cerca de ' + maxN + ' parcela(s) de ' + fmtMoney(per) + ')' : '') + '.</p>' +
@@ -193,7 +191,7 @@ export async function payDebt(id){
     txId = saved.id;
   }
   var pays = (d.payments || []).concat([{id: uid(), date: todayKey(), amount: a.amount, n: a.n, accountId: a.accountId, asExpense: a.asExpense, txId: txId}]);
-  var newPaid = money(Math.min(Number(d.totalAmount), Number(d.paidAmount||0) + a.amount));
+  var newPaid = debtPay(d, a.amount);
   await Store.update(k(), 'debts', id, {paidAmount: newPaid, payments: pays});
   d.paidAmount = newPaid; d.payments = pays;
   renderAll();
@@ -912,7 +910,7 @@ export function wireCommitments(){
     if (!validDateStr(due)){ toast('Use uma data entre 1900 e 3000.'); return; }
     var total = perMode ? money(typed * n) : typed;
     var r = {person:person, kind: kind, description: desc, phone: document.getElementById('recvPhone').value.trim(), totalAmount: total, receivedAmount: 0, dueDate: due || null, urgency: document.getElementById('recvUrgency').value, createdAt: Date.now()};
-    if (n > 1){ r.installments = n; r.installmentAmount = perMode ? typed : Math.floor(total * 100 / n) / 100; }
+    if (n > 1){ r.installments = n; r.installmentAmount = perMode ? typed : recvParts(total, n)[n - 1]; }
     // Compra feita no meu cartão: pode ser uma compra já lançada (fica ligada a ela) ou entrar agora
     // na fatura, já parcelada. Em qualquer caso o "A receber" guarda o cartão.
     var link = kind === 'cartao' ? recvLinkOf(document.getElementById('recvLink').value) : null;

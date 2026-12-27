@@ -4,6 +4,19 @@ import {monthKeyOf, monthsBetween, daysInMonth, pad2, shiftMonthKey, parseDate} 
 import {money, sumMoney} from './money.js';
 import {findById} from './util.js';
 
+// Valor que cai no mês key: o último definido até ele (mudar o valor vale do mês da mudança em diante).
+export function voucherAmountFor(v, key){
+  /** @type {any} */
+  var best = null;
+  (v.amounts || []).forEach(function(a){ if (a.from <= key && (!best || a.from >= best.from)) best = a; });
+  return money(best ? best.amount : v.amount);
+}
+// O que gravar ao mudar o valor mensal: guarda o anterior para os meses que já passaram.
+export function voucherAmountPatch(v, amount, today){
+  var cur = monthKeyOf(today);
+  var past = (v.amounts && v.amounts.length ? v.amounts : [{from: '0000-00', amount: money(v.amount)}]).filter(function(a){ return a.from < cur; });
+  return {amount: money(amount), amounts: past.concat({from: cur, amount: money(amount)})};
+}
 // Gastos antigos com "vale" sem vale cadastrado contam no primeiro vale.
 export function voucherOf(t, vouchers){
   if (t.voucherId) return findById(vouchers, t.voucherId);
@@ -28,26 +41,27 @@ export function creditedOn(v, key, today){
 }
 function trackedBalance(v, all, today){
   var cur = monthKeyOf(today), hasInitial = v.initialBalance !== null && v.initialBalance !== undefined && v.initialBalance !== '', start = v.startDate || today;
-  function spentSince(date){ return sumMoney(all.filter(function(t){ return t.date >= date && (v.carryOver || monthKeyOf(t.date) <= cur); }), function(t){ return t.amount; }); }
+  function spentSince(date){ return sumMoney(all.filter(function(t){ return t.date >= date && t.date <= today; }), function(t){ return t.amount; }); }
   if (v.carryOver){
     // Soma um crédito por mês que já caiu. Com saldo informado, só o que caiu depois dele (o informado já inclui o que veio antes).
-    var count = 0;
+    var credits = 0;
     for (var m = monthKeyOf(start); m <= shiftMonthKey(cur, 1); m = shiftMonthKey(m, 1)){
       var d = creditedOn(v, m, today), marked = typeof (v.credited || {})[m] === 'string';
-      if (d && (!hasInitial || (marked ? d >= start : d > start))) count++;
+      if (d && (!hasInitial || (marked ? d >= start : d > start))) credits += voucherAmountFor(v, m);
     }
-    return money((hasInitial ? Number(v.initialBalance) : 0) + Number(v.amount) * count - spentSince(start));
+    return money((hasInitial ? Number(v.initialBalance) : 0) + credits - spentSince(start));
   }
   // Sem acúmulo: o crédito que vale agora é o último que caiu; o que sobra do anterior continua até o próximo cair.
-  var latest = '', latestMarked = false;
+  var latest = '', latestKey = '', latestMarked = false;
   for (var i = -2; i <= 1; i++){
     var key = shiftMonthKey(cur, i), on = creditedOn(v, key, today);
-    if (on && on > latest){ latest = on; latestMarked = typeof (v.credited || {})[key] === 'string'; }
+    if (on && on > latest){ latest = on; latestKey = key; latestMarked = typeof (v.credited || {})[key] === 'string'; }
   }
   if (hasInitial && v.startDate && (!latest || (latestMarked ? latest < start : latest <= start))) return money(Number(v.initialBalance) - spentSince(start));
-  if (latest) return money(Number(v.amount) - spentSince(latest));
+  if (latest) return money(voucherAmountFor(v, latestKey) - spentSince(latest));
   return money(-spentSince(cur + '-01'));
 }
+// Gasto agendado (data futura) só desconta no dia dele.
 // Saldo: com acúmulo, parte do saldo informado (ou do primeiro crédito) e soma um crédito por mês;
 // sem acúmulo, é o crédito do mês menos o que foi gasto no mês. Com o dia em que cai (ou marcação), o crédito só conta depois de cair.
 export function voucherBalance(v, list, vouchers, today){
@@ -55,12 +69,12 @@ export function voucherBalance(v, list, vouchers, today){
   var all = voucherTx(v, list, vouchers);
   if (tracksCredit(v)) return trackedBalance(v, all, today);
   if (!v.carryOver){
-    return money(Number(v.amount) - sumMoney(all.filter(function(t){ return monthKeyOf(t.date) === cur; }), function(t){ return t.amount; }));
+    return money(voucherAmountFor(v, cur) - sumMoney(all.filter(function(t){ return monthKeyOf(t.date) === cur && t.date <= today; }), function(t){ return t.amount; }));
   }
   var start = v.startDate || today;
-  var base = v.initialBalance !== null && v.initialBalance !== undefined && v.initialBalance !== '' ? Number(v.initialBalance) : Number(v.amount);
-  var credits = base + Number(v.amount) * Math.max(0, monthsBetween(monthKeyOf(start), cur));
-  var spent = sumMoney(all.filter(function(t){ return t.date >= start; }), function(t){ return t.amount; });
+  var credits = v.initialBalance !== null && v.initialBalance !== undefined && v.initialBalance !== '' ? Number(v.initialBalance) : voucherAmountFor(v, monthKeyOf(start));
+  for (var i = 1; i <= monthsBetween(monthKeyOf(start), cur); i++) credits += voucherAmountFor(v, shiftMonthKey(monthKeyOf(start), i));
+  var spent = sumMoney(all.filter(function(t){ return t.date >= start && t.date <= today; }), function(t){ return t.amount; });
   return money(credits - spent);
 }
 

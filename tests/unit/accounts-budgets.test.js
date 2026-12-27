@@ -49,7 +49,7 @@ test('planejamento por mês: herda o último mês planejado e não altera os ant
   assert.deepEqual(budgetsFor(base, months, '2026-10'), {alimentacao: 800, lazer: 100}); // o anterior não mudou
   assert.equal(budgetLocked('2026-09', '2026-10'), true);
   assert.equal(budgetLocked('2026-11', '2026-10'), false);
-  assert.deepEqual([0.5, 0.8, 1].map(statusForPct), ['good', 'warning', 'critical']);
+  assert.deepEqual([0.5, 0.8, 1, 1.01].map(statusForPct), ['good', 'warning', 'warning', 'critical']);
 });
 
 test('a receber parcelado: parcela atual e próximo vencimento', () => {

@@ -3,9 +3,9 @@
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
 import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthBounds, monthLabelOf, shiftMonthKey, parseDate} from '../domain/dates.js';
-import {creditDay, nextCredit, creditedOn, creditDate} from '../domain/vouchers.js';
-import {money, fmtMoney, splitAmount} from '../domain/money.js';
-import {findById, sum, uid} from '../domain/util.js';
+import {creditDay, nextCredit, creditedOn, creditDate, voucherAmountPatch} from '../domain/vouchers.js';
+import {money, fmtMoney, splitAmount, sumMoney} from '../domain/money.js';
+import {findById, uid} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
 import {invoiceLabel} from '../domain/cards.js';
@@ -61,8 +61,8 @@ export function bankGroups(){
 export function accountHtml(a){
   var cur = monthBounds(0).key, bal = accountBalance(a), moves = accountMoves(a).map(function(m){ return Object.assign({accId: a.id}, m); });
   var month = moves.filter(function(m){ return monthKeyOf(m.date) === cur && m.kind !== 'Ajuste de saldo'; });
-  var inM = sum(month.filter(function(m){ return m.amount > 0; }), function(m){ return m.amount; });
-  var outM = -sum(month.filter(function(m){ return m.amount < 0; }), function(m){ return m.amount; });
+  var inM = sumMoney(month.filter(function(m){ return m.amount > 0; }), function(m){ return m.amount; });
+  var outM = -sumMoney(month.filter(function(m){ return m.amount < 0; }), function(m){ return m.amount; });
   return '<div class="bank-sec account-card" aria-label="Conta ' + escapeHtml(a.name) + '">' +
     '<div class="sec-head"><span class="sec-title">' + icon('bank') + 'Conta</span>' +
       '<span class="sec-actions">' + (State.accounts.length > 1 ? '<button class="btn btn-ghost btn-sm" type="button" data-acc-transfer="' + a.id + '">' + icon('swap') + 'Transferir</button>' : '') +
@@ -362,19 +362,9 @@ export async function toggleInvoicePaid(cardId, key){
         var out = {mode: mode, accountId: form.acc ? form.acc.value : '', date: date, paidNow: total};
         if (mode === 'total') return out;
         if (form.covers && form.covers.value === 'others') out.covers = 'others';
-        var paidNow = money(form.paidNow.value), rest = money(total - paidNow);
-        if (form.paidNow.value === '' || !(paidNow >= 0)) return {error: 'Informe quanto você pagou agora.'};
-        if ((mode === 'aberto' || mode === 'adiantado') && !(paidNow > 0)) return {error: 'Informe quanto você pagou. Se não pagou nada, deixe a fatura em aberto.'};
-        if (!(rest > 0)) return {error: 'Esse valor paga a fatura toda (tudo o que falta): escolha “Paguei a fatura toda”.'};
-        out.paidNow = paidNow; out.rest = rest;
-        if (mode === 'adiantado') return out;
-        if (mode === 'aberto'){ out.fee = money(form.fee.value) > 0 ? money(form.fee.value) : 0; return out; }
-        var n = Math.round(Number(form.n.value)), parcel = money(form.parcel.value);
-        if (!(n >= 2 && n <= 48)) return {error: 'O parcelamento vai de 2 a 48 parcelas.'};
-        if (!(parcel > 0)) return {error: 'Informe o valor de cada parcela.'};
-        if (money(parcel * n) < rest) return {error: n + 'x de ' + fmtMoney(parcel) + ' dá menos que o que faltou (' + fmtMoney(rest) + '). Confira o valor da parcela.'};
-        out.n = n; out.parcel = parcel; out.fee = money(parcel * n - rest);
-        return out;
+        var plan = Cards.partialPlan(total, form.paidNow.value === '' ? null : money(form.paidNow.value), mode,
+          Math.round(Number(form.n.value)), money(form.parcel.value), money(form.fee.value));
+        return plan.error ? plan : Object.assign(out, plan);
       }
     });
     if (!choice) return;
@@ -507,7 +497,7 @@ export function renderVouchers(){
   var cur = monthBounds(0).key;
   wrap.innerHTML = State.vouchers.map(function(v){
     var monthTx = voucherTx(v).filter(function(t){ return monthKeyOf(t.date) === cur; });
-    var spent = sum(monthTx, function(t){ return t.amount; });
+    var spent = sumMoney(monthTx, function(t){ return t.amount; });
     var bal = voucherBalance(v);
     var pct = Number(v.amount) > 0 ? Math.min(1, spent / Number(v.amount)) : 0;
     return '<div class="goal-card">' +
@@ -539,12 +529,13 @@ export async function editVoucher(id){
       if (!name || !(amount > 0)) return {error:'Informe o nome e o valor mensal do vale.'};
       var dayRaw = String(form.day.value || '').trim(), day = Math.floor(Number(dayRaw));
       if (dayRaw !== '' && !(day >= 1 && day <= 31)) return {error:'O dia em que o vale cai vai de 1 a 31.'};
-      var patch = {name:name, amount:amount, carryOver: form.carry.checked, creditDay: dayRaw === '' ? null : day};
+      var patch = {name:name, carryOver: form.carry.checked, creditDay: dayRaw === '' ? null : day};
+      Object.assign(patch, amount === money(v.amount) ? {amount: amount} : voucherAmountPatch(v, amount, todayKey()));
       var bal = money(form.balance.value);
       if (form.carry.checked && bal !== voucherBalance(v)){ patch.initialBalance = bal; patch.startDate = todayKey(); patch.adjustedAt = Date.now(); }
       // Ao reajustar o saldo, gastos de hoje já lançados não podem descontar de novo.
       if (patch.startDate){
-        patch.initialBalance = money(bal + sum(voucherTx(v).filter(function(t){ return t.date >= patch.startDate; }), function(t){ return t.amount; }));
+        patch.initialBalance = money(bal + sumMoney(voucherTx(v).filter(function(t){ return t.date === patch.startDate; }), function(t){ return t.amount; }));
       }
       await Store.update(k(), 'vouchers', id, patch);
       Object.assign(v, patch);

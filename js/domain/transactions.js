@@ -22,6 +22,22 @@ export function isRefund(t){ return t.type === 'income' && !!t.refund; }
 // Estorno: crédito (valor negativo) ligado à compra original em reversal.of.
 export function isReversal(t){ return !!t.reversal; }
 export function reversalsOf(list, id){ return list.filter(function(t){ return t.reversal && t.reversal.of === id; }); }
+// Estorno de uma compra (group: as parcelas dela, ou só ela): o que já foi estornado, o que ainda dá
+// para estornar do que já foi cobrado (base: cobrado − já estornado), o que falta de cada parcela
+// futura e o que ainda dá para estornar da compra toda (toGo).
+export function reversalPlan(group, list, today){
+  function reversed(x){ return -sumMoney(reversalsOf(list, x.id), function(r){ return r.amount; }); }
+  var charged = group.filter(function(x){ return !x.installment || x.date <= today; });
+  var already = sumMoney(group, reversed);
+  return {
+    already: already, charged: charged,
+    base: money(Math.max(0, sumMoney(charged, function(x){ return x.amount; }) - sumMoney(charged, reversed))),
+    future: group.filter(function(x){ return x.installment && x.date > today; })
+      .map(function(x){ return {tx: x, left: money(x.amount - reversed(x))}; })
+      .filter(function(f){ return f.left > 0; }),
+    toGo: money(sumMoney(group, function(x){ return x.amount; }) - already)
+  };
+}
 export function isPersonal(t){ return !isForOther(t) && !isRefund(t) && !t.outsideTotals; }
 // Compra dividida (split: {total, mine, people: [{person, receivableId, amount}]}): só a sua parte é
 // gasto seu. Numa parcela padrão (valor igual ao de splitAmount da compra), a sua parte é a parcela
@@ -59,6 +75,19 @@ export function othersShare(t){
   if (t.type !== 'expense') return 0;
   if (isForOther(t)) return Number(t.amount) || 0;
   return t.split ? money(Number(t.amount) - myShare(t)) : 0;
+}
+// Parte de cada pessoa num gasto: quem pagou por ela leva tudo; na dividida, a parte proporcional.
+export function peopleShares(t){
+  if (isForOther(t)) return [{person: t.forOther.person || 'Outra pessoa', amount: Number(t.amount) || 0}];
+  if (!(t.split && Number(t.split.total) > 0 && isPersonal(t))) return [];
+  return (t.split.people || []).map(function(p){ return {person: p.person || 'Outra pessoa', amount: money(Number(t.amount) * Number(p.amount) / Number(t.split.total))}; });
+}
+// Totais de uma lista de lançamentos, só com o que é meu nos ganhos e gastos; others: o de outras pessoas.
+export function listTotals(list){
+  var expenses = list.filter(function(t){ return t.type === 'expense' && isPersonal(t); });
+  function paid(method){ return sumMoney(expenses.filter(function(t){ return t.paymentMethod === method; }), myShare); }
+  return {income: sumMoney(list.filter(function(t){ return t.type === 'income' && isPersonal(t); }), function(t){ return t.amount; }),
+    expense: sumMoney(expenses, myShare), others: sumMoney(list, othersShare), onCard: paid('cartao'), onVale: paid('vale')};
 }
 // Divide o total entre as pessoas: valores em R$ ou em % do total. Devolve a parte de cada uma e a sua.
 export function splitShares(total, entries, percent){

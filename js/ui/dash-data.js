@@ -2,6 +2,7 @@
  * Início, dados: números do mês, o que falta pagar, faturas, crédito × débito e projeções.
  * Sem HTML: só calcula (a tela fica em home-tab.js e dash-charts.js).
  */
+import {debtLeft, debtInstallments} from '../domain/debts.js';
 import {bankGroups} from './accounts-tab.js';
 import {todayKey, monthKeyOf, monthBounds, shiftMonthKey} from '../domain/dates.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
@@ -10,7 +11,8 @@ import {myShare, othersShare} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
 import * as Budgets from '../domain/budgets.js';
 import {recvInstallInfo, recvNextAmount, recvRemaining} from '../domain/receivables.js';
-import {invoiceLeftMine, othersOwedBack, othersOwedList} from '../domain/invoice-split.js';
+import {invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
+import * as MonthSummary from '../domain/month-summary.js';
 import {dailyAllowance} from '../domain/daily.js';
 import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {urgencyOf} from '../domain/urgency.js';
@@ -34,7 +36,7 @@ export function dashboardFigures(){
     balanceEnd: money(balanceDone + expectedIncome - t.expenseScheduled - sumMoney(pendingBills().filter(function(o){ return o.key === cur.key; }), function(o){ return o.amount; })),
     invoices: Cards.invoicesSummary(State.transactions, State.cards, today),
     savedInGoals: sumMoney(State.goals.filter(function(g){ return !g.deletedAt; }), function(g){ return g.currentAmount; }),
-    debtRemaining: money(sumMoney(State.debts, function(d){ return Math.max(0, Number(d.totalAmount||0)-Number(d.paidAmount||0)); })),
+    debtRemaining: money(sumMoney(State.debts, debtLeft)),
     installRemaining: money(sumMoney(installmentGroups(), function(g){ return g.remaining; })),
     toReceive: sumMoney(State.receivables, recvRemaining)
   };
@@ -54,17 +56,9 @@ export function pendingIncomeList(){
 // Os números do mês nas duas versões: o TOTAL (tudo o que saiu, inclusive o que é de outras pessoas e
 // elas vão devolver) e o que é REALMENTE MEU. Mesma regra em todas as telas.
 export function spendFigures(){
-  var f = dashboardFigures(), t = f.t, mp = monthPayments(), hasAcc = State.accounts.length > 0, avail = hasAcc ? totalAccountsBalance() : 0;
-  var mine = t.expenseDone, others = monthOthers(monthBounds(0).key, true), total = money(mine + others);
-  return {f: f, mp: mp, hasAcc: hasAcc, avail: avail, income: t.incomeDone, mine: mine, others: others, total: total,
-    left: mp.left, leftMine: mp.leftMine, leftOthers: money(mp.left - mp.leftMine), owedBack: mp.owedBack,
-    saldoAll: hasAcc ? money(avail - mp.left) : money(f.balanceDone - others),
-    // “Se te devolverem”: paga tudo e recebe o que as outras pessoas ainda devem destas contas (o que já devolveram está no saldo).
-    saldoMine: hasAcc ? money(avail - mp.left + mp.owedBack) : f.balanceDone,
-    // Previsão do fim do mês: com contas, o que sobra depois de pagar mais o que ainda vai entrar (se tudo
-    // já foi pago, é o que há nas contas); sem contas, a conta antiga (ganhos − gastos do mês).
-    endAll: hasAcc ? money(avail - mp.left + f.expectedIncome) : f.balanceEnd,
-    endMine: hasAcc ? money(avail - mp.left + mp.owedBack + f.expectedIncome) : f.balanceEnd};
+  var f = dashboardFigures(), mp = monthPayments(), hasAcc = State.accounts.length > 0;
+  var sp = MonthSummary.monthSpend({figures: f, others: monthOthers(monthBounds(0).key, true), payments: mp, hasAccounts: hasAcc, available: hasAcc ? totalAccountsBalance() : 0});
+  return Object.assign({f: f, mp: mp}, sp);
 }
 
 /* ---------- Início: 3 cartões de resumo, cada um com + para os detalhes ---------- */
@@ -88,7 +82,7 @@ export function upcomingCommitments(){
       note: 'conta fixa', go: 'fixas'});
   });
   State.debts.forEach(function(d){
-    var left = money(Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)));
+    var left = debtLeft(d);
     if (left <= 0) return;
     var p = debtParcels(d);
     out.push({title: d.name + (d.creditor ? ' · ' + d.creditor : ''), amount: p ? Math.min(Number(d.monthlyPayment), left) : left, date: null, late: false,
@@ -98,64 +92,10 @@ export function upcomingCommitments(){
     return (b.late - a.late) || (URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]) || String(a.date || '9999').localeCompare(String(b.date || '9999'));
   });
 }
-// O que sai do bolso neste mês, por banco: o que já foi pago (débitos, Pix, faturas e adiantamentos
-// que saíram da conta) e o que ainda falta (faturas em aberto que vencem até este mês, contas fixas e
-// gastos agendados; fatura atrasada de mês anterior também conta, porque continua devida).
-// Transferências entre contas não contam. Linha "Dinheiro" para o que não tem banco.
+// O que sai do bolso neste mês, por banco (regra em domain/month-summary.js).
 export function monthPayments(){
-  var cur = monthBounds(0).key, today = todayKey(), rows = [], parts = {invoices: 0, bills: 0, scheduled: 0}, mineParts = {invoices: 0, bills: 0, scheduled: 0};
-  var pending = [], later = [];   // faturas ainda não pagas: as que se pagam até este mês e as dos meses seguintes
-  var bills = pendingBills().filter(function(o){ return o.key === cur; });
-  // fn: o que somar de cada gasto agendado (o valor todo ou só a parte que é minha).
-  function scheduled(match, fn){
-    return sumMoney(State.transactions.filter(function(t){ return t.type === 'expense' && !t.reversal && t.date > today && t.date.slice(0, 7) === cur && t.paymentMethod !== 'cartao' && match(t); }), fn || function(t){ return t.amount; });
-  }
-  bankGroups().forEach(function(g){
-    var first = g.acc || g.cards[0], paid = 0, left = 0, leftMine = 0;
-    if (g.acc){
-      paid += -sumMoney(accountMoves(g.acc).filter(function(m){ return m.amount < 0 && m.kind !== 'Transferência' && m.kind !== 'Ajuste de saldo' && m.date.slice(0, 7) === cur; }), function(m){ return m.amount; });
-      var sc = scheduled(function(t){ return t.accountId === g.acc.id; });
-      var bl = sumMoney(bills.filter(function(o){ return o.b.pay === 'acc:' + g.acc.id; }), function(o){ return o.amount; });
-      var scMine = scheduled(function(t){ return t.accountId === g.acc.id; }, myShare);
-      parts.scheduled += sc; parts.bills += bl; left += sc + bl;
-      mineParts.scheduled += scMine; mineParts.bills += bl; leftMine += scMine + bl;
-    }
-    g.cards.forEach(function(c){
-      Cards.invoiceKeys(State.transactions, c).forEach(function(key){
-        var dueMonth = Cards.invoiceDates(key, c).due.slice(0, 7);
-        if (dueMonth > cur){   // fatura de mês que ainda não chegou
-          if (Cards.invoiceStatus(c, key, today, State.transactions) !== 'paga') later.push({card: c, key: key});
-          return;
-        }
-        var thisMonth = dueMonth === cur, pay = (c.invoicePayments || {})[key];
-        // Pagamentos sem conta escolhida não aparecem no saldo: entram aqui.
-        if (thisMonth && pay && !pay.accountId && Cards.invoiceStatus(c, key, today, State.transactions) === 'paga') paid += Number(pay.amount) || 0;
-        if (thisMonth) paid += sumMoney(Cards.invoiceAdvances(c, key).filter(function(x){ return !x.accountId; }), function(x){ return x.amount; });
-        if (Cards.invoiceStatus(c, key, today, State.transactions) !== 'paga'){
-          var il = Cards.invoiceLeft(State.transactions, c, key); parts.invoices += il; left += il;
-          // A parte minha do que falta: o que já foi pago abate primeiro a minha parte (domain/invoice-split.js).
-          var mineLeft = invoiceLeftMine(State.transactions, c, key);
-          pending.push({card: c, key: key});
-          mineParts.invoices += mineLeft; leftMine += mineLeft;
-        }
-      });
-    });
-    if (paid > 0 || left > 0) rows.push({name: first.name, paid: money(paid), left: money(left), mine: money(leftMine), go: 'cartoes'});
-  });
-  var cashPaid = sumMoney(State.transactions.filter(function(t){ return t.type === 'expense' && !t.reversal && t.paymentMethod === 'conta' && !t.accountId && t.date <= today && t.date.slice(0, 7) === cur && !t.outsideTotals; }), function(t){ return t.amount; });
-  var cashSc = scheduled(function(t){ return !t.accountId; }), cashBills = sumMoney(bills.filter(function(o){ return o.b.pay === 'conta' || !o.b.pay; }), function(o){ return o.amount; });
-  parts.scheduled += cashSc; parts.bills += cashBills;
-  var cashScMine = scheduled(function(t){ return !t.accountId; }, myShare);
-  mineParts.scheduled += cashScMine; mineParts.bills += cashBills;
-  var cashLeft = cashSc + cashBills;
-  if (cashPaid > 0 || cashLeft > 0) rows.push({name: 'Dinheiro', paid: money(cashPaid), left: money(cashLeft), mine: money(cashScMine + cashBills), go: 'lancamentos'});
-  var invoicesOwed = othersOwedBack(State.transactions, State.receivables, pending, later);
-  return {rows: rows, paid: sumMoney(rows, function(r){ return r.paid; }), left: sumMoney(rows, function(r){ return r.left; }), leftMine: sumMoney(rows, function(r){ return r.mine; }),
-    invoices: money(parts.invoices), invoicesMine: money(mineParts.invoices), bills: money(parts.bills), scheduled: money(parts.scheduled),
-    // O que as outras pessoas ainda vão devolver do que falta pagar (faturas e gastos agendados).
-    invoicesOwed: invoicesOwed, owedBack: money(invoicesOwed + parts.scheduled - mineParts.scheduled),
-    // Quem vai devolver: por pessoa (faturas) e os gastos agendados fora do cartão, que têm parte de outras pessoas.
-    owedList: othersOwedList(State.transactions, State.receivables, pending, later).concat(parts.scheduled - mineParts.scheduled > 0.004 ? [{id: null, person: 'Gastos agendados (fora do cartão)', amount: money(parts.scheduled - mineParts.scheduled)}] : [])};
+  return MonthSummary.monthPayments({tx: State.transactions, receivables: State.receivables, bankGroups: bankGroups(), accountMoves: accountMoves,
+    billOccurrences: pendingBills(), cur: monthBounds(0).key, today: todayKey()});
 }
 // “Quanto posso gastar por dia”: o que há nas contas menos o que vence antes do próximo salário (sem salário informado,
 // até o fim do mês). Vence antes: faturas ainda não pagas (inclusive atrasadas), contas fixas que faltam (no cartão, só se a
@@ -229,10 +169,8 @@ export function nextMonthInvoices(){
 }
 // Dívida com parcela mensal: quantas parcelas no total e quantas já foram pagas (estimado pelo valor).
 function debtParcels(d){
-  var per = Number(d.monthlyPayment) || 0, total = Number(d.totalAmount) || 0;
-  if (!(per > 0) || !(total > 0)) return null;
-  var n = Math.ceil(total / per - 0.0001), left = Math.ceil(Math.max(0, total - Number(d.paidAmount || 0)) / per - 0.0001);
-  return n > 1 ? {total: n, done: Math.max(0, n - left), left: left} : null;
+  var inst = debtInstallments(d);
+  return inst && inst.total > 1 ? {total: inst.total, done: Math.max(0, inst.total - inst.left), left: inst.left} : null;
 }
 // Tudo o que está sendo pago ou recebido em parcelas, com quantas foram e quantas faltam.
 export function installmentProgress(){
@@ -245,7 +183,7 @@ export function installmentProgress(){
       total: g.total, done: g.done, left: g.future.length, leftAmount: g.remaining, per: g.perInstallment, go: 'cartoes', people: people.filter(Boolean)});
   });
   State.debts.forEach(function(d){
-    var p = debtParcels(d), left = money(Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)));
+    var p = debtParcels(d), left = debtLeft(d);
     if (!p || !(left > 0)) return;
     out.push({kind: 'pagar', title: d.name, where: d.creditor ? 'Você deve a ' + d.creditor : 'Dívida', total: p.total, done: p.done, left: p.left, leftAmount: left, per: Number(d.monthlyPayment), go: 'dividas',
       people: d.creditor ? [d.creditor] : []});
@@ -324,12 +262,8 @@ export function compactMoney(v){
 // O que se espera de um mês: o registrado mais, daqui para frente, as contas fixas ainda não lançadas
 // e as previsões de entrada ainda não recebidas. Meses passados são só o registrado.
 export function monthProjection(key){
-  var cur = monthBounds(0).key, t = monthTotals(key), ahead = key >= cur;
-  var bills = ahead ? billMonth(key).filter(function(o){ return !o.paid && !o.skipped; }) : [];
-  var fcs = ahead ? forecastOccurrences(key).filter(function(o){ return o.received === undefined; }) : [];
-  var expExtra = sumMoney(bills, function(o){ return o.amount; }), incExtra = sumMoney(fcs, function(o){ return o.f.amount; });
-  return {key: key, inc: money(t.income + incExtra), exp: money(t.expense + expExtra), incReg: t.income, expReg: t.expense,
-    incExtra: incExtra, expExtra: expExtra, bills: bills, future: key > cur, forecast: key > cur || expExtra > 0 || incExtra > 0};
+  return MonthSummary.monthProjection({key: key, curKey: monthBounds(0).key, totals: monthTotals(key),
+    billOccurrences: MonthSummary.projectionBills(key, billMonth, State.cards, todayKey()), forecastOccurrences: forecastOccurrences(key)});
 }
 // Gastos por categoria do mês, com as contas fixas previstas.
 export function projectCats(key, all){

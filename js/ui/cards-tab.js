@@ -5,7 +5,7 @@
 import {moreMenu} from './commitments-tab.js';
 import {todayKey, formatDateBr, monthLabelOf, shiftMonthKey} from '../domain/dates.js';
 import {money, fmtMoney} from '../domain/money.js';
-import {findById, sum} from '../domain/util.js';
+import {findById} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
 import {invoiceKeyFor, invoiceDates, invoiceLabel} from '../domain/cards.js';
@@ -17,7 +17,7 @@ import {openModal} from './modal.js';
 import {pdfWriter, pdfReady} from './pdf.js';
 import {invoicePdfButtonsHtml} from './reports.js';
 import {wireTooltips} from './charts.js';
-import {isForOther, isPersonal, myShare, othersShare, whoLabel, purchaseDateOf} from '../domain/transactions.js';
+import {myShare, othersShare, whoLabel, purchaseDateOf} from '../domain/transactions.js';
 import {payAccountFor, renderBanks} from './accounts-tab.js';
 import {monthPayments, nextMonthInvoices, two, txRowHtml} from './home-tab.js';
 import {State, accountName, cardUsed, catOptions, expenseCats, installmentGroups, invoiceItems, invoiceStatus, k, totalAccountsBalance} from './state.js';
@@ -28,12 +28,6 @@ import {populatePaymentSelect} from './tx-list.js';
 // Filtros: período, categoria e de quem é o gasto (tudo, só a minha parte ou só a de outras pessoas:
 // pago por alguém que vai devolver ou a parte dos outros numa compra dividida).
 var WHO = [{id: 'all', label: 'Tudo (minha parte e outras pessoas)'}, {id: 'mine', label: 'Só a minha parte'}, {id: 'others', label: 'Só de outras pessoas'}];
-// Parte de cada pessoa num gasto: quem pagou por ela leva tudo; na dividida, a parte proporcional.
-function peopleShares(t){
-  if (isForOther(t)) return [{person: t.forOther.person || 'Outra pessoa', amount: Number(t.amount) || 0}];
-  if (!(t.split && Number(t.split.total) > 0 && isPersonal(t))) return [];
-  return (t.split.people || []).map(function(p){ return {person: p.person || 'Outra pessoa', amount: money(Number(t.amount) * Number(p.amount) / Number(t.split.total))}; });
-}
 export async function cardReport(cardId){
   var c = findById(State.cards, cardId);
   var cats = [{id:'all', label:'Todas as categorias'}].concat(catOptions(expenseCats()));
@@ -49,22 +43,10 @@ export async function cardReport(cardId){
   function whoOf(t){ return st.who === 'mine' && t.split ? 'Sua parte (dividida)' : whoLabel(t); }
   function amountOf(t){ return st.who === 'mine' ? myShare(t) : st.who === 'others' ? othersShare(t) : Number(t.amount); }
   function data(){
-    var ks = keys();
-    var rows = ks.map(function(key){
-      var items = invoiceItems(c, key).filter(function(t){ return st.cat === 'all' || t.category === st.cat; });
-      return {key:key, items:items, mine: money(sum(items, myShare)), others: money(sum(items, othersShare)), total: money(sum(items, amountOf))};
-    });
-    if (st.period === 'next') rows = rows.filter(function(r){ return r.total !== 0; });
-    var byCat = {}, byPerson = {}, catItems = {};
-    rows.forEach(function(r){ r.items.forEach(function(t){
-      byCat[t.category] = (byCat[t.category]||0) + amountOf(t);
-      if (amountOf(t) !== 0) (catItems[t.category] = catItems[t.category] || []).push(t);
-      peopleShares(t).forEach(function(p){ var kk = p.person.trim().toLowerCase(); (byPerson[kk] = byPerson[kk] || {person: p.person.trim(), value: 0}).value += p.amount; });
-    }); });
-    var catRows = expenseCats().map(function(x){ return {label:x.label, color:x.color, value: money(byCat[x.id]||0), items: (catItems[x.id] || []).slice().sort(function(a, b){ return a.date.localeCompare(b.date); })}; }).filter(function(x){ return x.value > 0; }).sort(function(a,b){ return b.value - a.value; });
-    var people = Object.keys(byPerson).map(function(kk){ return {person: byPerson[kk].person, value: money(byPerson[kk].value)}; }).filter(function(p){ return p.value > 0; }).sort(function(a, b){ return b.value - a.value; });
-    return {rows: rows, catRows: catRows, people: people, total: money(sum(rows, function(r){ return r.total; })),
-      mine: money(sum(rows, function(r){ return r.mine; })), others: money(sum(rows, function(r){ return r.others; }))};
+    var r = Cards.cardReport(keys(), function(key){ return invoiceItems(c, key); }, st);
+    if (st.period === 'next') r.rows = r.rows.filter(function(x){ return x.total !== 0; });
+    var catRows = expenseCats().map(function(x){ return {label:x.label, color:x.color, value: money(r.byCat[x.id]||0), items: (r.catItems[x.id] || []).slice().sort(function(a, b){ return a.date.localeCompare(b.date); })}; }).filter(function(x){ return x.value > 0; }).sort(function(a,b){ return b.value - a.value; });
+    return {rows: r.rows, catRows: catRows, people: r.people, total: r.total, mine: r.mine, others: r.others};
   }
   function pct(v, t){ return t > 0 ? Math.round(100 * v / t) : 0; }
   function render(modal){

@@ -5,11 +5,11 @@
 import {todayKey, formatDateBr, formatDateFull, validDateStr, monthBounds, shiftMonthKey, monthsBetween} from '../domain/dates.js';
 import {creditDate} from '../domain/vouchers.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
-import {findById, sum} from '../domain/util.js';
+import {findById} from '../domain/util.js';
 import * as Cats from '../domain/categories.js';
 import {CUSTOM_COLORS} from '../domain/categories.js';
 import * as Tx from '../domain/transactions.js';
-import {MAX_INSTALLMENTS, clampInstall, isForOther, isRefund, isPersonal, myShare, othersShare, splitShares} from '../domain/transactions.js';
+import {MAX_INSTALLMENTS, clampInstall, isForOther, isRefund, isPersonal, myShare, splitShares, splitEqual, listTotals} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
 import * as Search from '../domain/search.js';
 import {invoiceKeyFor, invoiceDates} from '../domain/cards.js';
@@ -352,12 +352,7 @@ export function renderTransactionsTab(){
   var filtering = tx.length !== base.length || isFiltering();
   if (searchAll) document.getElementById('txMonthLabel').textContent = 'Todos os meses';
   syncFilterButton();
-  var income = sum(tx.filter(function(t){ return t.type==='income' && isPersonal(t); }), function(t){ return t.amount; });
-  var expenseTx = tx.filter(function(t){ return t.type==='expense' && isPersonal(t); });
-  var others = sum(tx, othersShare);
-  var expense = sum(expenseTx, myShare);
-  var onCard = sum(expenseTx.filter(function(t){ return t.paymentMethod==='cartao'; }), myShare);
-  var onVale = sum(expenseTx.filter(function(t){ return t.paymentMethod==='vale'; }), myShare);
+  var totals = listTotals(tx), income = totals.income, others = totals.others, expense = totals.expense, onCard = totals.onCard, onVale = totals.onVale;
   // Os gastos aparecem como total (tudo o que saiu) e, se houver, a divisão entre o que é meu e de outras pessoas.
   var bits = [(searchAll ? 'Buscando em todos os meses: ' : filtering ? 'Filtrando: ' : '') + tx.length + ' lançamento(s)', 'ganhos ' + fmtMoney(income),
     'gastos ' + fmtMoney(expense + others) + (others > 0.004 ? ' (seus ' + fmtMoney(expense) + ' · de outras pessoas ' + fmtMoney(others) + ')' : '') + (onCard ? ' · no cartão ' + fmtMoney(onCard) : '') + (onVale ? ' · no vale ' + fmtMoney(onVale) : '')];
@@ -391,7 +386,7 @@ function listWithRefundGroups(sorted){
     if (!(g && g.list.length >= 3)){ out.push(txRowHtml(t)); return; }
     if (placed[key]) return;
     placed[key] = true;
-    var total = sum(g.list, function(x){ return Number(x.amount) || 0; }), gk = 'refund:' + key;
+    var total = sumMoney(g.list, function(x){ return Number(x.amount) || 0; }), gk = 'refund:' + key;
     out.push('<details class="tx-group" data-group-key="' + escapeHtml(gk) + '"' + (State.txGroupOpen[gk] ? ' open' : '') + '><summary><span class="tg-ico" aria-hidden="true">🤝</span>' +
       '<span class="tg-main"><strong>Devoluções de ' + escapeHtml(g.name) + '</strong><small>' + g.list.length + ' recebimentos · último em ' + formatDateBr(g.list[0].date) + '</small></span>' +
       '<span class="tabular tg-total">+ ' + fmtMoney(total) + '</span></summary>' + g.list.map(txRowHtml).join('') + '</details>');
@@ -411,7 +406,7 @@ function purchaseNotices(key){
       Tx.monthOf(t) !== key && (!t.installment || t.installment.n === 1);
   }));
   if (!list.length) return '';
-  var noteTotal = sum(list, function(t){ return t.installment ? Number(t.installment.totalAmount) : Number(t.amount); });
+  var noteTotal = sumMoney(list, function(t){ return t.installment ? Number(t.installment.totalAmount) : Number(t.amount); });
   // Aberto por padrão na tela larga; no celular fechado (a lista vem primeiro), a menos que a pessoa tenha escolhido abrir.
   var saved = getPrefs().txNotesOpen, narrow = !!(window.matchMedia && window.matchMedia('(max-width: 620px)').matches);
   return '<details class="purchase-notes" data-notes-toggle' + ((saved === undefined || saved === null ? !narrow : saved !== false) ? ' open' : '') + '><summary class="tiles-group">Compras deste mês que entram em faturas seguintes <span>não somam aqui · ' +
@@ -448,9 +443,8 @@ export function renderTxYear(mb){
   var year = mb.key.slice(0, 4), months = [], totInc = 0, totExp = 0, totOth = 0;
   for (var m = 1; m <= 12; m++){
     var key = year + '-' + (m < 10 ? '0' : '') + m, tx = filterTransactions(txForMonth(key));
-    var inc = sum(tx.filter(function(t){ return t.type === 'income' && isPersonal(t); }), function(t){ return t.amount; });
-    var exp = sum(tx.filter(function(t){ return t.type === 'expense'; }), myShare);
-    totInc += inc; totExp += exp; totOth += sum(tx, othersShare);
+    var totals = listTotals(tx), inc = totals.income, exp = totals.expense;
+    totInc = money(totInc + inc); totExp = money(totExp + exp); totOth = money(totOth + totals.others);
     months.push({key: key, income: money(inc), expense: money(exp)});
   }
   var yb = [(isFiltering() ? 'Filtrando: ' : '') + 'Ano de ' + year, 'ganhos ' + fmtMoney(totInc),
@@ -571,7 +565,8 @@ export function wireTransactions(){
   document.getElementById('txSplitEqual').addEventListener('click', function(){
     var rows = qsa('#txSplitRows .split-row'), total = splitTotal();
     if (!rows.length) return;
-    var each = splitPercent() ? Math.floor(10000 / (rows.length + 1)) / 100 : Math.floor(total * 100 / (rows.length + 1)) / 100;
+    // As outras pessoas ficam com a parte sem a sobra; os centavos que sobram são seus.
+    var each = splitEqual(splitPercent() ? 100 : total, rows.length + 1)[rows.length];
     rows.forEach(function(r){ qs('.sp-val', r).value = each; });
     updateSplitSummary();
   });

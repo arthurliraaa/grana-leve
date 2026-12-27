@@ -8,7 +8,7 @@ import {goalUseImpact} from '../domain/simulate.js';
 import * as Inv from '../domain/investments.js';
 import {cachedIndexes, fetchIndexes} from '../data/rates.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
-import {findById, sum, uid} from '../domain/util.js';
+import {findById, uid} from '../domain/util.js';
 import {isPersonal, myShare} from '../domain/transactions.js';
 
 import {statusForPct, monthBurn, alertPercent} from '../domain/budgets.js';
@@ -142,7 +142,7 @@ export function renderBudgets(){
   function budgetRowHtml(c){
     var catTx = monthTx.filter(function(t){ return t.category === c.id; }).sort(function(a, b){ return b.date.localeCompare(a.date); });
     var limit = budgetLimit(mb.key, c.id);
-    var spent = sum(catTx, myShare);
+    var spent = sumMoney(catTx, myShare);
     var pct = limit > 0 ? spent/limit : 0;
     var status = limit > 0 ? statusForPct(pct) : 'none';
     var avg3 = spent3[c.id] > 0 ? spent3[c.id] / 3 : 0;

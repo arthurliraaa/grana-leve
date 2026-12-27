@@ -34,8 +34,8 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 
 ## Cartão de crédito
 
-- **A compra conta como gasto na data da compra** (no mês em que foi feita), não no mês em
-  que a fatura é paga.
+- **A compra conta como gasto no mês em que vence a fatura dela** (ver “Mês do gasto no
+  cartão”); pagar a fatura não é um gasto novo.
 - Como nos bancos, a fatura leva o **nome do mês em que vence** (fecha 31/10 e vence 07/11 =
   fatura de novembro). Internamente ela é guardada pelo mês em que fecha.
 - Compra feita **antes** do dia de fechamento entra na fatura que está aberta; compra feita
@@ -218,6 +218,8 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - **Com acúmulo**: saldo informado (ou o 1º crédito) + um crédito por mês − gastos com o
   vale desde então.
 - **Sem acúmulo**: crédito do mês − gastos com o vale no mês.
+- Gasto agendado (data futura) só desconta no dia dele.
+- Mudar o valor mensal vale **do mês da mudança em diante** (`amounts`, como nas contas fixas).
 
 ## Lançamento por mensagem
 
@@ -462,3 +464,10 @@ O Início não mostra saldo negativo nem “o mês fecha no vermelho”: “Quan
 - O que a pessoa abriu fica aberto enquanto o app está aberto (`State.dcOpen`). O que pede atenção (aviso da outra pessoa esperando confirmação,
   parcelas para atualizar pelas faturas) já vem aberto e a linha diz “precisa de atenção”.
 - Os botões do grupo (“Registrar tudo”, “Cobrar tudo”) ficam à vista. No computador a linha não aparece e o cartão é o de sempre.
+
+## Crédito de estorno, estorno parcial e previsão das contas fixas
+- Estorno maior que a fatura em que entrou: a sobra abate as faturas seguintes e já libera o
+  limite do cartão. A fatura anterior que ainda não foi paga continua devida.
+- Estorno parcial de compra parcelada: dá para estornar até o que foi cobrado menos o que já
+  foi estornado; numa parcela futura, só o que falta dela.
+- Conta fixa paga no cartão e ainda não lançada entra na previsão do mês em que vence a fatura.

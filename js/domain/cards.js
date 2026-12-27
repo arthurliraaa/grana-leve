@@ -12,9 +12,9 @@
  * - Fatura paga em parte: o que faltou vai para a fatura seguinte ou é parcelado nas seguintes
  *   (partialPayment/carryIns). Só os juros contam como gasto novo.
  */
-import {purchaseDateOf} from './transactions.js';
+import {purchaseDateOf, myShare, othersShare, peopleShares} from './transactions.js';
 import {parseDate, pad2, daysInMonth, toDateKey, monthLabelOf, shiftMonthKey} from './dates.js';
-import {money, sumMoney, splitAmount} from './money.js';
+import {money, sumMoney, splitAmount, fmtMoney} from './money.js';
 
 export function invoiceKeyFor(dateStr, card){
   var d = parseDate(dateStr);
@@ -75,6 +75,43 @@ export function invoiceItems(list, card, key){
 export function partialPayment(card, key){
   var p = (card.invoicePayments || {})[key];
   return p && p.mode && p.rest > 0 ? p : null;
+}
+// Confere um pagamento de parte da fatura: total é o que faltava e paidNow o que foi pago (null = não
+// informado). mode: 'adiantado' | 'aberto' (fee: juros informados) | 'parcelado' (n parcelas de parcel).
+// Devolve {paidNow, rest, fee?, n?, parcel?} ou {error} com a frase para a pessoa.
+export function partialPlan(total, paidNow, mode, n, parcel, fee){
+  var rest = money(total - Number(paidNow || 0));
+  if (paidNow === null || !(paidNow >= 0)) return {error: 'Informe quanto você pagou agora.'};
+  if (mode !== 'parcelado' && !(paidNow > 0)) return {error: 'Informe quanto você pagou. Se não pagou nada, deixe a fatura em aberto.'};
+  if (!(rest > 0)) return {error: 'Esse valor paga a fatura toda (tudo o que falta): escolha “Paguei a fatura toda”.'};
+  var out = {paidNow: money(paidNow), rest: rest};
+  if (mode === 'adiantado') return out;
+  if (mode === 'aberto') return Object.assign(out, {fee: fee > 0 ? money(fee) : 0});
+  if (!(n >= 2 && n <= 48)) return {error: 'O parcelamento vai de 2 a 48 parcelas.'};
+  if (!(parcel > 0)) return {error: 'Informe o valor de cada parcela.'};
+  if (money(parcel * n) < rest) return {error: n + 'x de ' + fmtMoney(parcel) + ' dá menos que o que faltou (' + fmtMoney(rest) + '). Confira o valor da parcela.'};
+  return Object.assign(out, {n: n, parcel: money(parcel), fee: money(parcel * n - rest)});
+}
+// Relatório do cartão: por fatura (keys), categoria e pessoa. itemsFor(key): compras da fatura;
+// who: 'all' | 'mine' | 'others'; cat: categoria ou 'all'. byCat e people seguem o filtro de quem.
+export function cardReport(keys, itemsFor, opts){
+  function amountOf(t){ return opts.who === 'mine' ? myShare(t) : opts.who === 'others' ? othersShare(t) : Number(t.amount); }
+  var byCat = {}, byPerson = {}, catItems = {};
+  var rows = keys.map(function(key){
+    var items = itemsFor(key).filter(function(t){ return opts.cat === 'all' || t.category === opts.cat; });
+    items.forEach(function(t){
+      byCat[t.category] = sumMoney([byCat[t.category] || 0, amountOf(t)], Number);
+      if (amountOf(t) !== 0) (catItems[t.category] = catItems[t.category] || []).push(t);
+      peopleShares(t).forEach(function(p){
+        var id = p.person.trim().toLowerCase(), who = byPerson[id] = byPerson[id] || {person: p.person.trim(), value: 0};
+        who.value = sumMoney([who.value, p.amount], Number);
+      });
+    });
+    return {key: key, items: items, mine: sumMoney(items, myShare), others: sumMoney(items, othersShare), total: sumMoney(items, amountOf)};
+  });
+  var people = Object.keys(byPerson).map(function(id){ return byPerson[id]; }).filter(function(p){ return p.value > 0; }).sort(function(a, b){ return b.value - a.value; });
+  return {rows: rows, byCat: byCat, catItems: catItems, people: people, total: sumMoney(rows, function(r){ return r.total; }),
+    mine: sumMoney(rows, function(r){ return r.mine; }), others: sumMoney(rows, function(r){ return r.others; })};
 }
 // Saldos de faturas anteriores que caem na fatura `key`: [{from, mode, i, n, amount}].
 export function carryIns(card, key){
@@ -163,9 +200,13 @@ export function invoiceStatus(card, key, today, list){
 // Limite usado = o que falta pagar das faturas ainda não pagas (inclui parcelas futuras, que já
 // ocupam o limite; o que foi adiantado libera limite).
 export function cardUsed(list, card, today){
-  return sumMoney(invoiceKeys(list, card).filter(function(key){ return invoiceStatus(card, key, today, list) !== 'paga'; }), function(key){
+  var keys = invoiceKeys(list, card);
+  var used = sumMoney(keys.filter(function(key){ return invoiceStatus(card, key, today, list) !== 'paga'; }), function(key){
     return invoiceLeft(list, card, key);
   });
+  // Crédito de estorno que nenhuma fatura absorveu ainda também libera limite.
+  var credit = keys.length ? creditCarryIn(list, card, shiftMonthKey(keys[keys.length - 1], 1)) : 0;
+  return money(Math.max(0, used - credit));
 }
 
 // Faturas que já fecharam e não foram marcadas como pagas (o valor não muda mais), da mais antiga

@@ -119,7 +119,7 @@ function summaryHtml(d){
   return '<dl class="share-sum">' +
     '<dt>Quem cobra</dt><dd>' + escapeHtml(d.from) + '</dd>' +
     (d.desc ? '<dt>Do quê</dt><dd>' + escapeHtml(d.desc) + '</dd>' : '') +
-    '<dt>Total</dt><dd class="tabular">' + fmtMoney(d.total) + (d.n ? ' em ' + d.n + 'x de ' + fmtMoney(d.per) : '') + '</dd>' +
+    '<dt>Total</dt><dd class="tabular">' + fmtMoney(d.total) + (d.n ? ' em ' + d.n + 'x de ' + fmtMoney(d.per) + (money(d.total - d.per * (d.n - 1)) > d.per ? ' (a 1ª de ' + fmtMoney(money(d.total - d.per * (d.n - 1))) + ')' : '') : '') + '</dd>' +
     '<dt>Já pago</dt><dd class="tabular">' + fmtMoney(d.received) + '</dd>' +
     '<dt>Falta</dt><dd class="tabular"><strong>' + fmtMoney(left) + '</strong></dd>' +
     (d.due ? '<dt>' + (d.n ? '1ª parcela' : 'Combinado para') + '</dt><dd>' + formatDateFull(d.due) + '</dd>' : '') +
