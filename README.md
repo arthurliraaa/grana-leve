@@ -1,15 +1,57 @@
-# Grana Leve 🌿
+<div align="center">
+
+<img src="icons/icon-512.png" width="112" alt="Logo do Grana Leve: uma folha">
+
+# Grana Leve
+
+**Controle do dinheiro sem trabalho e sem ansiedade:** escreva como se fala,<br>veja o mês de relance e saiba quanto sobra depois das faturas.
+
+<p>
+  <a href="https://grana-leve.vercel.app"><b>📲 Usar agora</b></a> ·
+  <a href="docs/regras-financeiras.md">📐 Regras</a> ·
+  <a href="docs/publicar.md">🚀 Publicar</a> ·
+  <a href="SECURITY.md">🔒 Segurança</a>
+</p>
+
+<p>
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-0E6B5C?style=flat-square&logo=pwa&logoColor=white">
+  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-0E6B5C?style=flat-square&logo=javascript&logoColor=white">
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-0E6B5C?style=flat-square&logo=supabase&logoColor=white">
+  <img alt="Vercel" src="https://img.shields.io/badge/Vercel-0E6B5C?style=flat-square&logo=vercel&logoColor=white">
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/telas/inicio.png" alt="Tela Início"><br><b>Início</b><br><sub>quanto sobra no mês</sub></td>
+    <td align="center" width="25%"><img src="docs/telas/lancamentos.png" alt="Tela Ganhos e gastos"><br><b>Ganhos e gastos</b><br><sub>tudo o que entrou e saiu</sub></td>
+    <td align="center" width="25%"><img src="docs/telas/cartoes.png" alt="Tela Cartões"><br><b>Cartões</b><br><sub>faturas a pagar</sub></td>
+    <td align="center" width="25%"><img src="docs/telas/metas.png" alt="Tela Metas"><br><b>Metas</b><br><sub>quanto falta</sub></td>
+  </tr>
+</table>
+
+<sub>Telas com dados de demonstração.</sub>
+
+</div>
 
 Aplicativo gratuito de controle financeiro pessoal para jovens e famílias. É um projeto de
 Atividade Extensionista do curso de Engenharia de Software, que parte de uma pesquisa com 48
-pessoas sobre hábitos financeiros. Funciona no celular e no computador, instala como app (PWA)
-e está no ar em **https://grana-leve.vercel.app**.
+pessoas sobre hábitos financeiros. Funciona no celular e no computador e instala como app (PWA).
 
-A ideia central: anotar gasto não deveria dar trabalho nem ansiedade. Dá para escrever como se
-fala (“gastei 30 no mercado”), ver o mês de relance e saber, sem fazer conta, quanto sobra depois
-de pagar as faturas.
+## Sumário
 
-## O que o app faz
+- [✨ O que o app faz](#-o-que-o-app-faz)
+- [⚙️ Como funciona por dentro](#-como-funciona-por-dentro)
+- [💻 Como rodar](#-como-rodar)
+- [🧪 Testes](#-testes)
+- [📁 Estrutura](#-estrutura)
+- [🚀 Publicação e desempenho](#-publicação-e-desempenho)
+- [🔒 Segurança e privacidade](#-segurança-e-privacidade)
+- [♿ Acessibilidade](#-acessibilidade)
+- [🗺️ Próximos passos](#-próximos-passos)
+
+---
+
+## ✨ O que o app faz
 
 **Dia a dia**
 - **Lançamento por mensagem**: “gastei 30 no mercado e 20 no uber”, “recebi 1.500 de salário
@@ -78,7 +120,7 @@ usar”, botão “Ajuda e sugestões” e modo claro/escuro (a troca de tema se
 aparece ao abrir o app e ao entrar na conta (quem pede “reduzir movimento” não a vê). Os dados podem ser exportados em backup e a
 conta pode ser apagada pelo próprio app.
 
-## Como funciona por dentro
+## ⚙️ Como funciona por dentro
 
 - **JavaScript puro (módulos ES), sem framework e sem etapa de build no desenvolvimento.** As regras
   de dinheiro, datas, faturas e saldos ficam em `js/domain/` (sem tela, testáveis no Node); a
@@ -91,7 +133,7 @@ conta pode ser apagada pelo próprio app.
   abre com a última cópia. Escrever sem internet ainda não é possível com conta na nuvem (a tela
   avisa que nada foi salvo).
 
-## Como rodar
+## 💻 Como rodar
 
 Precisa do Node.js 20 ou mais novo.
 
@@ -104,7 +146,7 @@ npm run preview    # serve dist/ em http://localhost:5501
 
 O app usa módulos ES; abrir o `index.html` direto do disco não funciona.
 
-## Testes
+## 🧪 Testes
 
 ```bash
 npm run lint       # ESLint
@@ -120,7 +162,7 @@ E2E_ROOT=dist node tests/e2e/run.js 01 04   # testes no navegador contra a vers�
 O GitHub Actions roda lint, testes de regras, do banco e do navegador a cada push, mais um teste
 de fumaça contra o `dist/` e a auditoria das dependências (`.github/workflows/verificacao.yml`).
 
-## Estrutura
+## 📁 Estrutura
 
 ```
 index.html            telas (apresentação, login, app) e ícones SVG
@@ -142,7 +184,7 @@ docs/                 regras financeiras e passo a passo de publicação
 materiais-divulgacao/ posts, imagens, vídeos e os scripts que os geram (fora do site publicado)
 ```
 
-## Publicação e desempenho
+## 🚀 Publicação e desempenho
 
 O site é publicado no **Vercel** a cada push na `main`. O `vercel.json` manda rodar `npm run build`
 e publicar `dist/`. O build (`tools/build.js`) junta os mais de 60 módulos em um JavaScript principal e **um** CSS
@@ -156,7 +198,7 @@ só é baixado do CDN, com verificação de integridade, na primeira vez que se 
 fica parado com internet). Detalhes e a configuração do Supabase estão
 em [`docs/publicar.md`](docs/publicar.md).
 
-## Segurança e privacidade
+## 🔒 Segurança e privacidade
 
 O que já está implementado:
 
@@ -198,7 +240,7 @@ com a interface pronta.
 
 Para **relatar uma vulnerabilidade**, veja [`SECURITY.md`](SECURITY.md).
 
-## Acessibilidade
+## ♿ Acessibilidade
 
 - Contraste dentro do WCAG 2.1 AA nos dois temas; alvos de toque de 44 px no celular.
 - Abas e menus com `role` correto e teclado (setas, Home, End, Esc); popups deixam o resto da
@@ -207,7 +249,7 @@ Para **relatar uma vulnerabilidade**, veja [`SECURITY.md`](SECURITY.md).
 - `tests/e2e/08-acessibilidade.e2e.js` roda o axe-core em todas as telas e popups, nos dois
   temas.
 
-## Próximos passos
+## 🗺️ Próximos passos
 
 - Fila de gravação sem internet (hoje a tela só avisa que nada foi salvo).
 - Open Finance (via agregador) e WhatsApp (API da Meta): a interface já está na aba Conexões;
