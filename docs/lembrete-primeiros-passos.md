@@ -24,11 +24,12 @@ Pré-requisitos: o e-mail do Brevo já funcionando (o mesmo do e-mail de boas-vi
    select public.send_onboarding_nudges(100);
    ```
    Devolve quantos pedidos de envio saíram. O resultado de cada envio aparece no Brevo (Logs de transacional).
-4. **Depois, automático** (todo dia às 11h de Brasília; opcional):
+4. **Depois, automático** (a cada 3 meses: dia 1º de janeiro, abril, julho e outubro, às 11h de Brasília; opcional):
    ```sql
    create extension if not exists pg_cron;
-   select cron.schedule('grana-leve-lembrete', '0 14 * * *', $$ select public.send_onboarding_nudges(100); $$);
+   select cron.schedule('grana-leve-lembrete', '0 14 1 1,4,7,10 *', $$ select public.send_onboarding_nudges(250); $$);
    ```
+   Cada pessoa continua recebendo uma vez só: o envio trimestral pega quem ainda não foi avisado.
    Para desligar: `select cron.unschedule('grana-leve-lembrete');`
 
 ## Quem pedir para não receber
