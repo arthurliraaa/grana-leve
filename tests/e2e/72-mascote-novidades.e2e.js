@@ -41,6 +41,9 @@ L.run(async ({page}) => {
   await L.addTx(page, {amount: 30, desc: 'Mercado', category: 'alimentacao'});
   await L.reload(page); await L.sleep(500);
   await L.tab(page, 'dashboard'); await L.sleep(300);
+  L.ok(await page.$eval('#newsCard', e => e.hidden), 'na primeira semana de conta o cartão de novidades não aparece');
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)){ const v = localStorage.getItem(k); if (v.includes('"createdAt"')) localStorage.setItem(k, v.replace(/"createdAt":("[^"]*"|\d+)/g, '"createdAt":' + (Date.now() - 8 * 86400000))); } });
+  await L.reload(page); await L.sleep(500);
   L.ok(await page.$eval('#newsCard', e => !e.hidden && /Novidades:/.test(e.textContent)), 'quem já usa vê o cartão de novidades no Início');
   await page.click('#granaCorner .gr-corner-btn'); await L.sleep(900);
   L.ok(/Converse com o Grana/.test(await L.modalTitle(page)), 'tocar no mascote abre a conversa');

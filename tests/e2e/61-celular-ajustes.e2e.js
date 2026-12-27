@@ -40,11 +40,11 @@ L.run(async ({page}) => {
   const d = await L.db(page);
   await L.addTx(page, {amount: 120, pay: 'card:' + d.cards[0].id, desc: 'Mercado', category: 'alimentacao'});
   await L.tab(page, 'cartoes'); await L.sleep(200);
-  const top = await page.$eval('#walletSummary .ws-actions', e => e.getBoundingClientRect().top);
+  const top = await page.$eval('#cardsPdf .ws-actions', e => e.getBoundingClientRect().top);
   const eq = await page.$eval('#walletSummary .ws-eq', e => e.getBoundingClientRect().top);
-  L.ok(top < eq, 'os botões de PDF ficam acima da conta “Nas contas − Faturas = Sobra”');
+  L.ok(top > eq, 'os botões de PDF ficam no fim da tela, depois da conta “Nas contas − Faturas = Sobra”');
   for (const off of ['0', '1']){
-    await page.$eval('#walletSummary [data-allinv-pdf="' + off + '"]', e => e.click()); await L.sleep(900);
+    await page.$eval('#cardsPdf [data-allinv-pdf="' + off + '"]', e => e.click()); await L.sleep(900);
     if (/Faturas/.test(await L.modalTitle(page).catch(() => '') || '')) break;
   }
   const vis = await page.$eval('#modalRoot [data-pdf="download"]', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).catch(() => false);

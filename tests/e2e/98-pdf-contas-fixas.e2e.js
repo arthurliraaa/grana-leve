@@ -15,7 +15,7 @@ L.run(async ({page}) => {
   await L.reload(page); await L.tab(page, 'cartoes'); await L.sleep(500);
 
   // Pede um PDF para carregar o jsPDF; depois passa a anotar os textos que ele escreve.
-  await page.$eval('#walletSummary [data-allinv-pdf="0"]', e => e.click());
+  await page.$eval('#cardsPdf [data-allinv-pdf="0"]', e => e.click());
   const ok = await page.waitForFunction(() => window.jspdf && window.jspdf.jsPDF, {timeout: 15000}).then(() => true).catch(() => false);
   if (!ok){ console.log('Pulado: sem internet para baixar o jsPDF do CDN.'); return; }
   await L.sleep(800); await L.closeModal(page);
@@ -34,7 +34,7 @@ L.run(async ({page}) => {
 
   L.section('PDF de todas as faturas');
   await reset();
-  await page.$eval('#walletSummary [data-allinv-pdf="1"]', e => e.click()); await L.sleep(1200);   // a compra de novembro vence em dezembro
+  await page.$eval('#cardsPdf [data-allinv-pdf="1"]', e => e.click()); await L.sleep(1200);   // a compra de novembro vence em dezembro
   let t = await texts();
   L.ok(/Contas fixas deste mês/.test(t) && /Internet/.test(t) && /Streaming/.test(t), 'lista as contas fixas ainda não pagas (' + t.slice(0, 80) + '…)');
   L.ok(/Cartão Inter/.test(t) && /Conta Nubank/.test(t), 'diz com o que cada uma é paga');

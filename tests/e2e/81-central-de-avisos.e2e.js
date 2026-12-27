@@ -24,8 +24,7 @@ L.run(async ({page}) => {
   await L.closeModal(page);
   await page.evaluate((key) => { const k = 'granaleve_prefs_' + key; const cur = JSON.parse(localStorage.getItem(k) || '{}'); cur.whatsNewSeen = '2000-01-01'; delete cur.noticesNewsSeen; localStorage.setItem(k, JSON.stringify(cur)); }, email.toLowerCase());
   await L.reload(page); await L.sleep(400);
-  const nBadge = await page.$eval('#noticesBadge', e => e.hidden ? 0 : Number(e.textContent.replace('+', '')));
-  L.ok(nBadge > 0, 'com novidades que a pessoa ainda não viu, o sino mostra um número (' + nBadge + ')');
+  L.ok(await page.$eval('#noticesBadge', e => !e.hidden && e.classList.contains('dot') && !e.textContent), 'com novidades que a pessoa ainda não viu, o sino mostra um ponto, sem número');
   await page.$eval('#noticesBtn', e => e.click()); await L.sleep(400);
   L.ok(await page.$eval('.notice-rel', e => e.open) && !!(await page.$('[data-notice-screen]')), 'a atualização nova vem aberta, com o botão “Ver”');
   await L.closeModal(page); await L.sleep(300);

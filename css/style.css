@@ -2649,3 +2649,33 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .owed-list{ list-style:none; margin:0 0 10px; padding:0; display:grid; gap:4px; }
 .owed-list li{ display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); }
 .owed-total{ border-bottom:0 !important; font-weight:700; }
+
+/* Início: o gasto por dia mora dentro do resumo do mês */
+.home-hero .daily-card{ margin:10px 0 0; padding:10px 0 0; background:none; border:0; border-top:1px solid var(--border); border-radius:0; }
+.home-hero .daily-card[hidden]{ display:none; }
+/* Novidades em uma linha */
+.news-card{ display:flex; align-items:center; gap:8px; padding:4px 8px 4px 14px; }
+.news-line{ flex:1; min-width:0; min-height:40px; display:flex; align-items:center; gap:8px; font:inherit; font-size:.85rem; text-align:left; color: var(--text-primary); background:none; border:0; padding:0; cursor:pointer; }
+.news-line span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bell-badge.dot{ min-width:9px; width:9px; height:9px; padding:0; top:4px; right:4px; background: var(--accent); }
+.ws-how{ margin-top:8px; }
+.ws-how summary{ cursor:pointer; font-size:.82rem; color: var(--text-secondary); min-height:32px; }
+.card-pdf-end{ display:flex; justify-content:center; margin-top:16px; }
+@media (max-width: 507px){
+  .sync-badge .sync-dot.local + .sync-text{ display:inline; max-width:5.4em; line-height:1.1; text-align:left; font-size:.75rem; }
+  .sync-badge:has(.sync-dot.cloud){ display:none; }
+  .topbar:has(#profileBtn) #themeToggle{ display:none; }
+}
+@media (max-width: 359px){
+  .sync-badge .sync-dot.local + .sync-text{ display:none; }
+}
+
+/* Ganhos e gastos: ações raras no ⋯ */
+.tx-menu{ margin-left:auto; }
+.tx-menu .more-pop{ left:auto; right:0; }
+/* Celular: editar e excluir aparecem ao tocar na linha (continuam disponíveis para teclado e leitor de tela) */
+@media (max-width: 620px){
+  .tx-row:has(> [data-del-tx]){ cursor:pointer; position:relative; }
+  .tx-row:has(> [data-del-tx]):not(.open):not(:focus-within) > .tx-del{ position:absolute; width:1px; height:1px; min-width:0; min-height:0; overflow:hidden; clip-path:inset(50%); }
+}
+#tab-lanc > .card:first-of-type .card-head-tools:has(> .tx-menu){ width:100%; }

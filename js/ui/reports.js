@@ -51,8 +51,8 @@ function purchaseRow(w, t){
 
 // Botões dos PDFs das faturas de todos os cartões (este mês e o que vem): em destaque e centralizados.
 export function invoicePdfButtonsHtml(){
-  return '<div class="ws-actions"><button type="button" class="btn btn-primary btn-pdf" data-allinv-pdf="0">' + icon('list') + 'PDF das faturas do mês</button>' +
-    '<button type="button" class="btn btn-primary btn-pdf" data-allinv-pdf="1">' + icon('calendar') + 'PDF do mês que vem</button></div>';
+  return '<div class="ws-actions"><button type="button" class="btn btn-ghost btn-sm btn-pdf" data-allinv-pdf="0">' + icon('list') + 'PDF das faturas do mês</button>' +
+    '<button type="button" class="btn btn-ghost btn-sm btn-pdf" data-allinv-pdf="1">' + icon('calendar') + 'PDF do mês que vem</button></div>';
 }
 
 export async function generateInvoicePdf(cardId, key){

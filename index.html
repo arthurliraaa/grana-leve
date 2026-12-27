@@ -278,10 +278,10 @@
             <span class="month-lbl" id="monthLabel"></span>
           </div>
           <div class="month-kpis" id="monthKpis"></div>
+          <div class="daily-card" id="dailyCard" hidden></div>
           <p class="month-status" id="monthStatus" aria-live="polite"></p>
         </div>
         <div class="card closing-card" id="closingCard" hidden></div>
-        <div class="card daily-card" id="dailyCard" hidden></div>
         <div class="card news-card" id="newsCard" hidden></div>
         <div class="backup-banner" id="backupBanner" role="status" hidden></div>
         <div class="first-steps" id="firstSteps" hidden></div>
@@ -405,7 +405,7 @@
                 <button class="btn btn-ghost btn-sm forecast-toggle" type="button" id="forecastToggle" aria-expanded="false" aria-controls="forecastPanel">
                   <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span>Previstas</span><span class="count-badge" id="forecastCount">0</span><span class="sr-only" id="forecastSr"></span>
                 </button>
-                <button class="linklike" type="button" id="manageCatsBtn">Personalizar categorias</button>
+                <details class="card-menu tx-menu"><summary class="btn btn-ghost btn-sm" title="Importar, baixar e personalizar"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg><span class="sr-only">Mais ações: importar, baixar e personalizar</span></summary><div class="more-pop"><button type="button" id="importStmtBtn"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Importar extrato</button><button type="button" id="exportCsvBtn"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Baixar CSV</button><button type="button" id="manageCatsBtn"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg>Personalizar categorias</button></div></details>
               </div>
             </div>
             <section class="forecast-panel" id="forecastPanel" aria-labelledby="forecastTitle" hidden>
@@ -484,7 +484,7 @@
                 <strong id="txMonthLabel">—</strong>
                 <button type="button" id="nextMonth" aria-label="Próximo mês"><svg class="ico"><use href="#i-chevron-right"/></svg></button>
               </div>
-              <div class="card-head-tools tx-file-tools"><button class="btn btn-soft btn-sm" type="button" id="importStmtBtn"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Importar extrato</button><button class="btn btn-soft btn-sm" type="button" id="exportCsvBtn"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Baixar CSV</button></div>
+              
             </div>
             <div class="segmented tx-views" role="group" aria-label="Como ver os lançamentos">
               <button type="button" data-txview="list" aria-pressed="true" class="active">Lista</button>
@@ -592,6 +592,7 @@
           </form>
           <div id="voucherList" class="stack-lg" style="margin-top:14px"></div>
         </div>
+        <div id="cardsPdf" class="card-pdf-end"></div>
       </div>
 
       <!-- Limites -->
@@ -847,7 +848,7 @@
 <!-- Celular: barra inferior com o + no centro. No computador, só o + aparece (flutuante). -->
 <nav class="bottomnav" id="bottomnav" aria-label="Menu rápido" hidden>
   <a class="bn-item" href="#/inicio" data-tab="dashboard"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Início</span></a>
-  <a class="bn-item" href="#/lancamentos" data-tab="lancamentos"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Ganhos e gastos</span></a>
+  <a class="bn-item" href="#/lancamentos" data-tab="lancamentos"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Extrato</span></a>
   <button class="fab" id="fabAdd" type="button" aria-label="Lançar gasto ou ganho" title="Lançar gasto ou ganho"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
   <a class="bn-item" href="#/contas" data-tab="cartoes"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg><span>Cartões</span></a>
   <button class="bn-item" type="button" id="moreBtn" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Mais</span></button>

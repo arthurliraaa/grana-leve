@@ -85,7 +85,7 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard');
   L.ok(await page.$eval('.sidenav', el => getComputedStyle(el).display) === 'none', 'menu lateral some no celular');
   const items = await page.$$eval('#bottomnav > *', els => els.map(e => (e.textContent || e.getAttribute('aria-label')).trim()));
-  L.ok(items.join('|') === 'Início|Ganhos e gastos|Lançar gasto ou ganho|Cartões|Mais' || items.join('|') === 'Início|Ganhos e gastos||Cartões|Mais', 'barra: Início, Ganhos e gastos, +, Cartões, Mais');
+  L.ok(items.join('|') === 'Início|Extrato|Lançar gasto ou ganho|Cartões|Mais' || items.join('|') === 'Início|Extrato||Cartões|Mais', 'barra: Início, Extrato, +, Cartões, Mais');
   await page.click('#bottomnav [data-tab="cartoes"]'); await L.sleep(120);
   L.ok(!(await page.$eval('#tab-cartoes', el => el.hidden)) && await page.$eval('#bottomnav [data-tab="cartoes"]', el => el.classList.contains('active')), 'barra abre Cartões e marca o item');
   await page.click('#moreBtn'); await L.sleep(150);

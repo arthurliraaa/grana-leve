@@ -53,6 +53,8 @@ async function renderMetrics(){
       tile('Participantes do estudo', m.participants, m.accounts ? Math.round(100 * m.participants / m.accounts) + '% das contas' : '') +
       tile('Chat salvo / corrigido', m.chat_saves + ' / ' + corrections, m.chat_saves ? 'correções por salvamento: ' + (corrections / m.chat_saves).toFixed(1) : '') +
       tile('Bloqueadas', m.blocked) +
+      (m.funnel ? tile('Primeiro gasto', m.funnel.first_expense + ' de ' + m.funnel.accounts, 'contas novas com a 1ª semana completa') +
+        tile('Voltaram na 1ª semana', m.funnel.returned + ' de ' + m.funnel.accounts, 'abriram o app do 2º ao 7º dia') : '') +
     '</div>' +
     '<div class="admin-grid">' +
       bars('Uso nos últimos 30 dias (participantes)', m.events_30d, EVENT_LABELS) +

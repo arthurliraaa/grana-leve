@@ -159,9 +159,8 @@ export function renderNewsCard(){
   var rel = State.session ? newsCardRelease() : null;
   el.hidden = !rel;
   if (!rel){ el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="news-head"><strong>' + icon('bolt') + ' Novidades: ' + escapeHtml(rel.title) + '</strong><button type="button" class="news-x" data-news-close aria-label="Fechar as novidades" title="Fechar">×</button></div>' +
-    '<ul class="news-short">' + rel.items.map(function(it){ return '<li>' + escapeHtml(it.title) + '</li>'; }).join('') + '</ul>' +
-    '<div class="card-actions"><button type="button" class="btn btn-primary btn-sm" data-news-open>Ver o que mudou</button></div>';
+  el.innerHTML = '<button type="button" class="news-line" data-news-open>' + icon('bolt') + '<span>Novidades: ' + escapeHtml(rel.title) + '</span></button>' +
+    '<button type="button" class="news-x" data-news-close aria-label="Fechar as novidades" title="Fechar">×</button>';
 }
 
 /* ---------- eventos (delegados no documento) ---------- */

@@ -247,6 +247,8 @@ export function createSupabaseStore(client, collections){
     /* ---------- Conteúdos e administração ---------- */
     async listContent(){ return check(await client.from('content').select('id, kind, position, data').order('position')); },
     async isAdmin(){ try { return !!check(await client.rpc('is_admin')); } catch(e){ return false; } },
+    // Marca a volta na primeira semana (só a data). Falha em silêncio: é contagem, não pode atrapalhar a abertura.
+    async markReturn(){ try { await client.rpc('mark_return'); } catch(e){ /* sem internet ou banco sem a migração */ } },
     async adminMetrics(){ return check(await client.rpc('admin_metrics')); },
     async adminAccounts(){ return check(await client.rpc('admin_list_accounts')); },
     async adminSetBlocked(id, blocked){ return check(await client.rpc('admin_set_blocked', {p_user: id, p_blocked: blocked})); },

@@ -33,7 +33,7 @@ L.run(async ({page}) => {
 
   L.section('Contas e cartões');
   await L.tab(page, 'cartoes'); await L.sleep(400);
-  const w = await page.evaluate(() => ({boxes: [...document.querySelectorAll('.ws-eq .ws-box')].map(e => Math.round(e.getBoundingClientRect().top)), pdf: [...document.querySelectorAll('#walletSummary .ws-actions .btn')].map(e => Math.round(e.getBoundingClientRect().top)),
+  const w = await page.evaluate(() => ({boxes: [...document.querySelectorAll('.ws-eq .ws-box')].map(e => Math.round(e.getBoundingClientRect().top)), pdf: [...document.querySelectorAll('#cardsPdf .ws-actions .btn')].map(e => Math.round(e.getBoundingClientRect().top)),
     over: [...document.querySelectorAll('.ws-eq .ws-box strong')].some(e => e.getBoundingClientRect().right > e.closest('.ws-box').getBoundingClientRect().right + 1),
     bank: document.querySelector('#bankList .bank-sec, #bankList .card, #secBanks') ? Math.round(document.querySelector('#secBanks').getBoundingClientRect().top) : -1, vh: innerHeight}));
   L.ok(w.boxes.length === 3 && new Set(w.boxes).size === 1, '“nas contas − faturas = sobra” numa linha só');

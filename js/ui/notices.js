@@ -1,8 +1,8 @@
 /*
  * Central de avisos (o sininho no topo): os próximos avisos (calculados aqui, com as regras de Perfil), os que já chegaram (o servidor
  * guarda os enviados por 30 dias, inclusive os de salário) e as novidades do app (domain/changelog.js), para ver por lá quando o app for
- * atualizado. Tocar num aviso leva para a tela dele. O número no sino conta os avisos que chegaram e as novidades que a pessoa ainda
- * não viu, desde a última vez que abriu a central neste aparelho.
+ * atualizado. Tocar num aviso leva para a tela dele. O número no sino conta só os avisos que chegaram desde a última vez que a pessoa
+ * abriu a central neste aparelho; novidade ainda não vista aparece como um ponto.
  */
 import {todayKey} from '../domain/dates.js';
 import {whenLabel, sentHistory, unseenCount} from '../domain/reminders.js';
@@ -40,9 +40,10 @@ export function noticesBtnHtml(){
 function paintBadge(){
   var badge = document.getElementById('noticesBadge'), btn = document.getElementById('noticesBtn');
   if (!badge) return;
-  var n = unseenCount(history, getPrefs().noticesSeenAt) + unseenNews().length;
-  badge.hidden = n === 0; badge.textContent = n > 9 ? '9+' : String(n);
-  if (btn) btn.setAttribute('aria-label', n ? 'Avisos: ' + badge.textContent + (n === 1 ? ' novo' : ' novos') : 'Avisos');   // o nome acessível contém o texto visível do número
+  // Número só para aviso que chegou (pede ação). Novidade do app é só um ponto.
+  var n = unseenCount(history, getPrefs().noticesSeenAt), dot = !n && unseenNews().length > 0;
+  badge.hidden = !n && !dot; badge.classList.toggle('dot', dot); badge.textContent = n ? (n > 9 ? '9+' : String(n)) : '';
+  if (btn) btn.setAttribute('aria-label', n ? 'Avisos: ' + badge.textContent + (n === 1 ? ' novo' : ' novos') : dot ? 'Avisos: há novidades do app' : 'Avisos');   // o nome acessível contém o texto visível do número
 }
 async function loadHistory(){
   if (Store.mode !== 'supabase' || !Store.pushListSent || !State.session) { history = []; return; }

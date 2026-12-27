@@ -65,7 +65,7 @@ L.run(async ({page}) => {
 
   L.section('Personalizar categoria criada: nome, emoji e cor');
   await L.tab(page, 'lancamentos');
-  await page.click('#manageCatsBtn'); await L.sleep(150);
+  await L.menuAction(page, '#manageCatsBtn'); await L.sleep(150);
   L.ok(await L.modalTitle(page) === 'Personalizar categorias', 'abre “Personalizar categorias”');
   L.ok(await page.$$eval('#catManageBody .cat-row', els => els.length) >= 15, 'lista as categorias padrão e as criadas');
   await page.click('[data-cat-edit="' + pets.id + '"]'); await L.sleep(100);
@@ -103,7 +103,7 @@ L.run(async ({page}) => {
   L.ok(/Bichos/.test(await L.text(page, '#txList')) && !/Pets/.test(await L.text(page, '#txList')), 'lançamentos mostram o nome novo');
   L.ok(await page.$eval('#txList .cat-badge', el => el.textContent) !== '', 'lançamentos mostram o emoji da categoria');
   L.ok(await page.$eval('#txCategory', el => [...el.options].some(o => o.textContent === '🍕 Comida')), 'formulário mostra emoji e nome novo');
-  await page.click('#manageCatsBtn'); await L.sleep(150);
+  await L.menuAction(page, '#manageCatsBtn'); await L.sleep(150);
   await page.click('[data-cat-edit="alimentacao"]'); await L.sleep(100);
   await page.click('[data-cat-reset]'); await L.sleep(250);
   d = await L.db(page);

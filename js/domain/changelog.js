@@ -5,6 +5,11 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-27', title: 'Menos coisa na tela', items: [
+    {title: 'O mês num relance', go: 'dashboard', text: 'No Início, a sobra e quanto dá para gastar por dia ficam juntos, sem repetição.'},
+    {title: 'Lista em primeiro lugar', go: 'lancamentos', text: 'Importar extrato, baixar CSV e personalizar categorias foram para o menu ⋯. No celular, toque num lançamento para editar ou excluir.'},
+    {title: 'Cartões e avisos mais calmos', go: 'cartoes', text: 'Os PDFs foram para o fim de Cartões, e o sino só mostra número quando chega um aviso.'}
+  ]},
   {id: '2026-12-08', title: 'Conferir a fatura sem sofrimento', items: [
     {title: 'Ache o que faltou anotar', go: 'cartoes', text: 'Em cada cartão, “Conferir fatura”: digite o total do banco e veja a diferença, marcando o que já achou. As marcas ficam guardadas.'},
     {title: 'Ou deixe o app comparar', go: 'cartoes', text: 'Escolha a fatura em PDF, OFX ou CSV (lida só no seu aparelho): o app mostra o que falta, o que está a mais e o que tem outro valor, e você adiciona com um toque.'}

@@ -103,13 +103,14 @@ export var INFO_PAGES = {
 export var ONLINE_PAGES = {
   'privacidade': {title: 'Política de privacidade', body:
     '<div class="term">' +
-    '<p class="term-meta">Atualizada em 02/12/2026</p>' +
+    '<p class="term-meta">Atualizada em 27/12/2026</p>' +
     '<p>O Grana Leve guarda sua conta e seus dados num servidor no Brasil, para você usar o app em qualquer aparelho. Esta página explica o que guardamos, quem vê e como você controla seus dados.</p>' +
     '<h4>Quem é responsável</h4>' +
     '<p>O Grana Leve é um projeto de extensão do curso de Engenharia de Software, mantido por Arthur Lira, que é o controlador dos dados e o encarregado (LGPD, art. 41). ' +
       'Contato para assuntos de dados pessoais: <strong>' + escapeHtml(CONTACT_EMAIL) + '</strong>.</p>' +
     '<h4>O que guardamos</h4>' +
-    '<ul><li><strong>Conta:</strong> nome, e-mail e senha. A senha é protegida pelo serviço de login: ninguém consegue lê-la, nem a administração do app.</li>' +
+    '<ul><li><strong>Volta na primeira semana:</strong> a data em que você abriu o app de novo nos primeiros 7 dias, para sabermos quantas pessoas continuam usando. Não leva valores.</li>' +
+      '<li><strong>Conta:</strong> nome, e-mail e senha. A senha é protegida pelo serviço de login: ninguém consegue lê-la, nem a administração do app.</li>' +
       '<li><strong>Entrar com o Google:</strong> o Google nos informa só o seu nome, e-mail e foto de perfil; não temos acesso à sua senha do Google, aos seus e-mails nem a outros dados da conta.</li>' +
       '<li><strong>O que você registra:</strong> lançamentos, contas, cartões, metas, dívidas, valores a receber (com o nome e, se você informar, o WhatsApp de quem te deve), compras divididas, contas fixas, histórico de pagamentos, previsões, planejamento e categorias.</li>' +
       '<li><strong>Neste aparelho:</strong> preferências como o tema ficam só no seu navegador. O que você preenche na calculadora do salário (empregos, descontos e ganhos) e as regras dos seus avisos ficam na sua conta, para aparecerem no celular e no computador.</li></ul>' +

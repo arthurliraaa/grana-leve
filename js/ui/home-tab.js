@@ -222,7 +222,7 @@ export function renderDailyCard(){
   var head, sub;
   if (d.free > 0){
     head = 'Você pode gastar ' + v(d.perDay) + ' por dia';
-    sub = until + ' (' + days + '). Sobram ' + v(d.free) + ' depois de pagar o que vence antes.' + (d.owed > 0.004 ? ' Se te devolverem: ' + v(d.perDayBack) + ' por dia.' : '');
+    sub = until + ' (' + days + ').';
   } else if (d.freeBack > 0){
     head = 'Só se te devolverem: ' + v(d.perDayBack) + ' por dia';
     sub = until + ' (' + days + '). Sem a devolução, faltam ' + v(-d.free) + ' para pagar o que vence antes.';
@@ -241,7 +241,7 @@ export function renderDailyCard(){
       (d.due.length ? '' : row('Nada vence antes disso', fmtMoney(0))) +
       row(d.free < 0 ? 'Falta' : 'Sobra', fmtMoney(Math.abs(d.free)), 'daily-total') +
       (d.owed > 0.004 ? row('Parte de outras pessoas nesses pagamentos', fmtMoney(d.owed)) : '') +
-    '</ul><p class="daily-note">Não conta dívidas sem data, vales' + (d.incoming > 0.004 ? ' nem os ' + fmtMoney(d.incoming) + ' que ainda devem entrar antes disso' : ' nem ganhos que ainda vão entrar') + '.' +
+    '</ul><p class="daily-note">' + (d.free > 0 && d.owed > 0.004 ? 'Se te devolverem: ' + v(d.perDayBack) + ' por dia. ' : '') + 'Não conta dívidas sem data, vales' + (d.incoming > 0.004 ? ' nem os ' + fmtMoney(d.incoming) + ' que ainda devem entrar antes disso' : ' nem ganhos que ainda vão entrar') + '.' +
       (d.hasSalary ? '' : ' <button type="button" class="linklike" data-salary-open="">Informe quando cai o seu salário</button>') + '</p></details>';
 }
 // “Ainda a entrar” (o que está por vir) e, à parte, o que já devia ter caído e não foi confirmado (não entra nas somas).

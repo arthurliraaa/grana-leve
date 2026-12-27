@@ -56,7 +56,7 @@ L.run(async ({page}) => {
   for (let n = 0; n < 9; n++){
     await page.click('.tut-card [data-tut="next"]'); await L.sleep(260);
     const t = await stepTitle(); titles.push(t);
-    if (/Importar o extrato/.test(t)) spots.import = await covers('#importStmtBtn');
+    if (/Importar o extrato/.test(t)) spots.import = await covers('.tx-menu > summary');
     if (/Seu salário/.test(t)) spots.salary = await covers('#forecastToggle');
     if (/Avisos e novidades/.test(t)) spots.bell = await covers('#noticesBtn');
   }

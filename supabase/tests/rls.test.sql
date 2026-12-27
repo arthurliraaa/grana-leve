@@ -352,3 +352,27 @@ select t.ok(t.fails($$select public.send_onboarding_nudges()$$), 'quem está log
 select t.ok(t.fails($$select * from public.onboarding_nudge_candidates()$$), 'nem ver a lista de quem receberia');
 select t.ok(t.fails($$update public.profiles set nudge_sent_at = null, no_emails = false$$), 'a pessoa não mexe nas marcas do lembrete pelo app');
 reset role;
+
+select t.section('Onde as pessoas param: criou, primeiro gasto, voltou (sem valores)');
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('99999999-1111-0000-0000-000000000009', 'volta@teste.com', '{"name":"Eva"}');
+select t.ok((select returned_at from public.profiles where id = '99999999-1111-0000-0000-000000000009') is null, 'conta nova ainda não voltou');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '99999999-1111-0000-0000-000000000009', false);
+select public.mark_return();
+select t.ok((select returned_at from public.profiles where id = auth.uid()) is null, 'no primeiro dia não conta como volta');
+select t.ok(t.fails($$update public.profiles set returned_at = now() where id = auth.uid()$$), 'não marca a volta por conta própria');
+insert into public.user_data (collection, id, doc) values ('transactions', 'e1', '{"type":"expense","amount":10}');
+reset role;
+update public.profiles set created_at = now() - interval '2 days' where id = '99999999-1111-0000-0000-000000000009';
+set role authenticated;
+select public.mark_return();
+select t.ok((select returned_at from public.profiles where id = auth.uid()) is not null, 'do segundo ao sétimo dia, a volta é marcada');
+reset role;
+-- A janela de 7 dias fechou: entra na contagem.
+update public.profiles set created_at = now() - interval '8 days' where id = '99999999-1111-0000-0000-000000000009';
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-0000-0000-000000000003', false);
+select t.ok(public.admin_metrics() -> 'funnel' = '{"accounts":1,"first_expense":1,"returned":1}'::jsonb, 'métricas: criou conta, primeiro gasto e voltou');
+reset role;

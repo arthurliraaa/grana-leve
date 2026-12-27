@@ -24,7 +24,7 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard'); await L.sleep(300);
   let txt = await L.text(page, '#dailyCard');
   L.ok(!(await hidden()) && /Você pode gastar R\$\s?130,00 por dia/.test(txt), '2.000 − 700 que vencem antes = 1.300, em 10 dias: R$ 130 por dia');
-  L.ok(/Até 27\/11, quando cai o salário \(10 dias\)/.test(txt) && /Sobram R\$\s?1\.300,00/.test(txt), 'diz até quando, quantos dias e quanto sobra');
+  L.ok(/Até 27\/11, quando cai o salário \(10 dias\)/.test(txt) && /Sobra\s*R\$\s?1\.300,00/.test(txt), 'diz até quando, quantos dias e quanto sobra');
   L.ok(/Se te devolverem: R\$\s?150,00 por dia/.test(txt), 'e quanto fica se a Maria devolver');
   await page.$eval('#dailyCard summary', e => e.click()); await L.sleep(150);
   const items = await page.$$eval('#dailyCard li', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ').trim()));

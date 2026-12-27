@@ -114,11 +114,11 @@ export function renderTopbar(){
   var wrap = document.getElementById('topbarActions');
   if (State.session){
     var cloud = Store.mode === 'cloud' || Store.mode === 'supabase';
-    var where = Store.mode === 'supabase' ? 'Dados salvos na sua conta, em servidor no Brasil.' : cloud ? 'Dados salvos na nuvem do app.' : 'Dados salvos só neste navegador.';
+    var where = Store.mode === 'supabase' ? 'Dados salvos na sua conta, em servidor no Brasil.' : cloud ? 'Dados salvos na nuvem do app.' : 'Dados salvos só neste aparelho, neste navegador.';
     wrap.innerHTML =
       noticesBtnHtml() +
       '<button type="button" class="sync-badge" id="storageBtn" title="' + where + ' Toque para ver detalhes e backup." aria-label="' + where + ' Ver detalhes e backup">' +
-        '<span class="sync-dot ' + (cloud ? 'cloud' : 'local') + '" aria-hidden="true"></span><span class="sync-text">' + (Store.mode === 'supabase' ? 'Sincronizado' : cloud ? 'Na nuvem' : 'Só neste navegador') + '</span>' +
+        '<span class="sync-dot ' + (cloud ? 'cloud' : 'local') + '" aria-hidden="true"></span><span class="sync-text">' + (Store.mode === 'supabase' ? 'Sincronizado' : cloud ? 'Na nuvem' : 'Só neste aparelho') + '</span>' +
       '</button>' +
       // O nome lido pelo leitor de tela começa pelo texto visível (“Olá, Arthur”) e diz para onde leva.
       '<button type="button" class="user-chip" id="profileBtn" title="Perfil e conta">' +
@@ -345,6 +345,8 @@ async function enterAppFlow(profileHint){
   var profile = got[1];
   State.research = (profile && profile.research) || null;
   State.profileCreatedAt = profile ? (profile.created_at || (profile.createdAt ? new Date(profile.createdAt).toISOString() : null)) : null;
+  // Conta na primeira semana: marca a volta (o banco decide se conta).
+  if (Store.markReturn && Date.now() - Date.parse(State.profileCreatedAt) < 7 * 86400000) Store.markReturn();
   State.isAdmin = got[2];
   State.content = got[3];
   document.getElementById('navAdmin').hidden = !State.isAdmin;
@@ -705,6 +707,8 @@ async function clickHome(t, e){
       return true;
     }
     if (t.closest('[data-explain="devolver"]')){ explainReturn(); return true; }
+    // No celular, editar e excluir ficam escondidos até tocar na linha (css/style.css).
+    if ((el = t.closest('.tx-row')) && !t.closest('button, a, input, label') && el.querySelector('[data-del-tx]')){ el.classList.toggle('open'); return true; }
     if (t.closest('#txFilterBtn')){
       var fp = document.getElementById('txFilterPanel'), fb = document.getElementById('txFilterBtn');
       fp.hidden = !fp.hidden; fb.setAttribute('aria-expanded', String(!fp.hidden));

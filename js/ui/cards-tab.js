@@ -175,13 +175,15 @@ function nextMonthHtml(next, cash, after, afterMine){
 }
 export function renderWalletSummary(){
   var el = document.getElementById('walletSummary');
+  var pdfEnd = document.getElementById('cardsPdf');
+  pdfEnd.innerHTML = State.cards.length ? invoicePdfButtonsHtml() : '';
   if (!State.accounts.length && !State.cards.length){ el.innerHTML = ''; return; }
   var mp = monthPayments(), next = nextMonthInvoices();
   var cash = State.accounts.length ? totalAccountsBalance() : null;
   function box(label, value, sub, cls){ return '<div class="ws-box"><span class="tile-lbl">' + label + '</span><strong class="tabular ' + (cls || '') + '">' + fmtMoney(value) + '</strong>' + (sub ? '<span class="tile-sub">' + sub + '</span>' : '') + '</div>'; }
   // Três caixas que se leem como uma conta: o que há nas contas − o que falta nas faturas do mês = o que sobra.
   var rest = mp.invoices, after = cash === null ? 0 : money(cash - rest), afterMine = cash === null ? 0 : money(cash - rest + mp.invoicesOwed), showCards = State.cards.length > 0;
-  el.innerHTML = (showCards ? invoicePdfButtonsHtml() : '') + '<div class="ws-eq">' +
+  el.innerHTML = '<div class="ws-eq">' +
     (cash !== null ? box('Nas contas', cash, State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta'), cash < 0 ? 'neg-text' : '') : '') +
     (showCards ? (cash !== null ? '<span class="ws-op" aria-hidden="true">−</span>' : '') + box('Faturas a pagar', rest, rest > 0 ? 'Desse total, seu: ' + fmtMoney(mp.invoicesMine) : 'nenhuma fatura a pagar neste mês') : '') +
     (cash !== null && showCards ? '<span class="ws-op" aria-hidden="true">=</span>' + (Math.abs(after - afterMine) < 0.005 ? box('Sobra depois de pagar', after, '', after < 0 ? 'neg-text' : '') :
@@ -189,7 +191,7 @@ export function renderWalletSummary(){
       two('Se ninguém devolver', after, after < 0 ? 'neg-text' : 'pos-text', true) + two('Se te devolverem', afterMine, afterMine < 0 ? 'neg-text' : 'pos-text', true) + '</span></div>') : '') +
     '</div>' +
     (showCards && (next.total > 0 || next.fixedTotal > 0) ? nextMonthHtml(next, cash, after, afterMine) : '') +
-    (showCards ? '<p class="ws-note">“Faturas a pagar” é o que ainda falta das faturas que vencem neste mês (o que você já pagou ou adiantou não entra), com tudo o que está nelas, inclusive a parte de outras pessoas. O que você paga abate primeiro a sua parte; “se te devolverem” soma a parte das outras pessoas que ainda não entrou numa conta.</p>' : '');
+    (showCards ? '<details class="ws-how"><summary><span class="info-i" aria-hidden="true">i</span> Como ler esses valores</summary><p class="ws-note">“Faturas a pagar” é o que ainda falta das faturas que vencem neste mês (o que você já pagou ou adiantou não entra), com tudo o que está nelas, inclusive a parte de outras pessoas. O que você paga abate primeiro a sua parte; “se te devolverem” soma a parte das outras pessoas que ainda não entrou numa conta.</p></details>' : '');
 }
 // Cartões aparecem dentro do bloco do banco (renderBanks, em accounts-tab.js).
 export function renderCards(){

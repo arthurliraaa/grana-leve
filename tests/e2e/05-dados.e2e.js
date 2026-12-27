@@ -22,8 +22,8 @@ L.run(async ({browser, page}) => {
   await L.signup(page);
 
   L.section('Indicador no topo abre “Seus dados e backup”');
-  L.ok(await L.text(page, '#storageBtn') === 'Só neste navegador', 'topo mostra “Só neste navegador”');
-  L.ok(/só neste navegador/.test(await page.$eval('#storageBtn', el => el.getAttribute('aria-label'))), 'indicador tem descrição para leitor de tela');
+  L.ok(await L.text(page, '#storageBtn') === 'Só neste aparelho', 'topo mostra “Só neste aparelho”');
+  L.ok(/só neste navegador|só neste aparelho/i.test(await page.$eval('#storageBtn', el => el.getAttribute('aria-label'))), 'indicador tem descrição para leitor de tela');
   await page.click('#storageBtn'); await L.sleep(150);
   L.ok(await L.modalTitle(page) === 'Seus dados e backup', 'abre “Seus dados e backup”');
   let modalTxt = await L.text(page, '#modalRoot');
@@ -113,6 +113,6 @@ L.run(async ({browser, page}) => {
   L.ok(/Continuar só neste navegador/.test(body) && /Tentar de novo/.test(body), 'oferece tentar de novo ou continuar');
   await p2.click('#modalRoot .modal-actions [data-modal-close]'); await L.sleep(300);
   L.ok(await p2.$eval('#viewApp', el => !el.hidden), 'continuando, entra só neste navegador');
-  L.ok(await p2.$eval('#storageBtn', el => el.textContent) === 'Só neste navegador', 'e o topo mostra que está no navegador');
+  L.ok(await p2.$eval('#storageBtn', el => el.textContent) === 'Só neste aparelho', 'e o topo mostra que está no navegador');
   await p2.close();
 });

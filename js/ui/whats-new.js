@@ -15,10 +15,13 @@ var OFF_KEY = 'granaleve_whatsnew';
 function isOff(){ try { return localStorage.getItem(OFF_KEY) === 'off'; } catch(e){ return false; } }
 function hasData(){ return !!(State.transactions.length || State.accounts.length || State.cards.length || State.goals.length || State.bills.length || State.forecasts.length || State.debts.length); }
 
-// Cartão de novidades no Início: a última novidade, até a pessoa fechar. Conta nova e vazia não vê (para ela tudo é novo).
+// Cartão de novidades no Início: a última novidade, até a pessoa fechar. Conta nova e vazia não vê (para ela tudo é novo),
+// e ninguém vê na primeira semana de conta.
+var FIRST_WEEK_MS = 7 * 86400000;
 export function newsCardRelease(){
   var latest = latestId(CHANGELOG), prefs = getPrefs();
   if (!latest || prefs.whatsNewCard === latest) return null;
+  if (State.profileCreatedAt && Date.now() - Date.parse(State.profileCreatedAt) < FIRST_WEEK_MS) return null;
   if (!prefs.whatsNewCard && !prefs.whatsNewSeen && !hasData()) return null;
   return CHANGELOG[0];
 }
