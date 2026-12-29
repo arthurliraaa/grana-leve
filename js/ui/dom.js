@@ -26,6 +26,8 @@ export function inkOn(color){
 export function touchLayout(){ return typeof matchMedia === 'function' && matchMedia('(max-width: 620px), (pointer: coarse)').matches; }
 // Foco automático (ninguém tocou no campo): só no computador. No celular não faz nada.
 export function autoFocus(el){ if (el && !touchLayout()) el.focus(); }
+// Formulário de cadastro que recolhe no celular: sem nenhum item ele fica aberto (é o que há para fazer); com itens, abre pelo botão.
+export function syncCollapsible(id, hasItems){ document.getElementById(id).classList.toggle('empty', !hasItems); }
 export function qs(sel, root){ return (root||document).querySelector(sel); }
 export function qsa(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
 

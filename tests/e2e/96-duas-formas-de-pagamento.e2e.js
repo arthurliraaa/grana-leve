@@ -16,7 +16,7 @@ L.run(async ({page}) => {
   L.ok(!!(await page.$('#mPay2Box')), 'o lançamento novo tem a opção “Pagar com mais de uma forma”');
   await page.type('#mAmount', '100'); await page.type('#mDesc', 'Tênis');
   await L.setVal(page, '#mPay', 'card:' + azul); await L.sleep(200);
-  await page.$eval('#mPay2Box', e => { e.open = true; });
+  await page.$eval('#mMore', e => { e.open = true; }); await page.$eval('#mPay2Box', e => { e.open = true; });
   await L.setVal(page, '#mPay2', 'card:' + roxo);
   await page.type('#mAmount2', '30'); await L.sleep(200);
   L.ok(await page.$eval('#mAmount1', e => e.value) === '70', 'digitar 30 na segunda já preenche 70 na primeira');
@@ -40,7 +40,7 @@ L.run(async ({page}) => {
   L.section('Popup: validação');
   await page.$eval('#fabAdd', e => e.click()); await L.sleep(400);
   await page.type('#mAmount', '50'); await L.setVal(page, '#mPay', 'card:' + azul);
-  await page.$eval('#mPay2Box', e => { e.open = true; });
+  await page.$eval('#mMore', e => { e.open = true; }); await page.$eval('#mPay2Box', e => { e.open = true; });
   await page.type('#mAmount2', '50');
   await L.submitModal(page); await L.sleep(300);
   L.ok(/precisa ser menor que o total/.test(await L.text(page, '.modal')), 'segunda forma igual ao total é recusada');

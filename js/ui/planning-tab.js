@@ -16,7 +16,7 @@ import {getPrefs, setPref} from '../data/session.js';
 import {urgencyOf, byUrgency} from '../domain/urgency.js';
 
 import {Store} from '../data/store.js';
-import {qs, qsa, escapeHtml, optionsHtml, icon, toast, autoFocus} from './dom.js';
+import {qs, qsa, escapeHtml, optionsHtml, icon, toast, autoFocus, syncCollapsible} from './dom.js';
 import {askAmount, openModal} from './modal.js';
 import {moreMenu} from './commitments-tab.js';
 import {renderDashboard, txRowHtml, compactMoney} from './home-tab.js';
@@ -240,6 +240,7 @@ export function calendarUrl(title, dateIso, details){
 }
 
 export function renderGoals(){
+  syncCollapsible('goalFormCard', State.goals.length > 0);
   refreshGoalRates();
   var counts = {};
   GOAL_FILTERS.forEach(function(f){ counts[f.id] = 0; });

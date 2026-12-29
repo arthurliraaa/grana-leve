@@ -52,6 +52,8 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4.5 8.6A15 15 0 0 0 2.5 12S6 18.5 12 18.5c1.5 0 2.9-.4 4-1M9.5 5.9A8.6 8.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a15 15 0 0 1-2.3 3M10 10a3 3 0 0 0 4 4M3.5 3.5l17 17"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -276,6 +278,7 @@
           <div class="page-head">
             <h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span id="greeting">Olá</span></h2>
             <span class="month-lbl" id="monthLabel"></span>
+            <button type="button" class="icon-btn hide-values" data-hide-values></button>
           </div>
           <div class="month-kpis" id="monthKpis"></div>
           <div class="daily-card" id="dailyCard" hidden></div>
@@ -547,7 +550,7 @@
 
       <!-- Cartões -->
       <div id="tab-cartoes" class="tab-panel" tabindex="-1" hidden>
-        <h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>Contas e cartões</h2>
+        <div class="title-row"><h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>Contas e cartões</h2><button type="button" class="icon-btn hide-values" data-hide-values></button></div>
         <p class="tab-intro">Suas contas, cartões e vale. Os saldos e as faturas se atualizam sozinhos com o que você lança.</p>
         <div id="walletSummary" class="wallet-summary" aria-live="polite"></div>
         <nav class="jump-chips" aria-label="Ir para uma parte da página">
@@ -623,7 +626,8 @@
       <div id="tab-metas" class="tab-panel" tabindex="-1" hidden>
         <h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Metas</h2>
         <p class="tab-intro">Junte dinheiro para um objetivo (uma viagem, a reserva de emergência) e acompanhe quanto falta, ou crie uma meta sem valor alvo para só ir juntando.</p>
-        <div class="card">
+        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="goalFormCard" data-label="Nova meta" aria-expanded="false" aria-controls="goalFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova meta</span></button>
+        <div class="card collapsible-form" id="goalFormCard">
           <div class="card-head"><h3>Nova meta</h3></div>
           <form id="goalForm" class="new-item-form">
             <div class="field f-full"><label for="goalName">Nome da meta</label><input id="goalName" type="text" maxlength="50" required placeholder="Ex: viagem, reserva de emergência"></div>

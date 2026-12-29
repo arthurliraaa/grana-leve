@@ -33,22 +33,23 @@ export function txModalBody(t, isEdit){
   return '<div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
     '<div class="field"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (t.amount || '') + '"></span>' +
       (isEdit ? '' : '<button type="button" class="linklike sal-link" id="mSalaryLink" data-m-salary hidden>É salário? Calcular o líquido</button>') + '</div>' +
+    '<div class="field"><label for="mDesc">O que foi? (opcional)</label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
     '<div class="field"><label for="mCategory">Categoria</label><select id="mCategory" name="category"></select><span class="field-hint" id="mCatHint" hidden></span></div>' +
     '<div class="field" id="mNewCatField" hidden><label for="mNewCat">Nome da nova categoria</label><input id="mNewCat" name="newCat" type="text" maxlength="30" placeholder="Ex: Pets, Academia"></div>' +
-    '<div class="field"><label for="mDate">Data</label><input id="mDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(t.date || todayKey()) + '"' + (inst ? ' disabled' : '') + '></div>' +
     '<div class="field" id="mPayField"><label for="mPay">Forma de pagamento</label><select id="mPay" name="pay"' + (inst ? ' disabled' : '') + '></select></div>' +
     accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : undefined) +
     (isEdit ? '' : '<div class="field" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
+    '<div class="field"><label for="mDate">Data</label><input id="mDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(t.date || todayKey()) + '"' + (inst ? ' disabled' : '') + '></div>' +
+    // O que quase ninguém usa em todo lançamento fica junto, recolhido.
+    (isEdit ? '' : '<details class="more-options" id="mMore"><summary><span>Mais opções</span><span class="opt">dividir, pagar por alguém, duas formas</span></summary>') +
     (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
       '<div class="field"><label for="mAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="mAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
       '<div class="field"><label for="mPay2">Segunda forma de pagamento</label><select id="mPay2" name="pay2"></select></div>' +
       '<div class="field"><label for="mAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
-      '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>') +
-    '<div class="field"><label for="mDesc">Descrição (opcional)</label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
+      '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>' + othersHtml() + '</details>') +
     (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, use o botão abaixo.</p>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-m-group style="justify-self:start">' + icon('edit') + 'Editar a compra inteira</button>' : '') +
     (isEdit && t.type === 'expense' && !t.writeOff ? '<button type="button" class="btn btn-ghost btn-sm" data-m-reversal style="justify-self:start">' + icon('swap') + 'Registrar estorno</button>' : '') +
-    (isEdit ? '' : othersHtml()) +
     (isEdit ? '' : '<button type="button" class="linklike" data-m-chat style="justify-self:start">Prefere escrever? Lance pelo chat</button>');
 }
 
@@ -98,6 +99,7 @@ export async function openTxModal(t){
         if (qs('#mSalaryLink', modal)) qs('#mSalaryLink', modal).hidden = isExp;   // ganho: calcular o líquido do salário (como no formulário da aba)
         qs('#mPayField', modal).hidden = !isExp;
         if (pay2Box) pay2Box.hidden = !isExp;
+        if (qs('#mMore', modal)) qs('#mMore', modal).hidden = !isExp;
         syncPay2();
         if (qs('#mAccField', modal)) qs('#mAccField', modal).hidden = isExp;
         if (!instSel) return;

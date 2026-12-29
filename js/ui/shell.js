@@ -24,6 +24,7 @@ import {cardReport, editCard, renderCards} from './cards-tab.js';
 import {maybeWelcome, openQuickEntry} from './chat.js';
 import {openFeedback} from './feedback.js';
 import {maybeTutorial, startTutorial} from './tutorial.js';
+import {syncPrivacy, toggleValues} from './privacy.js';
 import {leaveShared, openPendingFor, syncShared} from './shared-sync.js';
 import {acceptPendingCharge, capturePendingCharge} from './share-charge.js';
 import {chargePerson, chargeReceivable, editDebt, editReceivable, shareRecv, forgiveReceivable, linkReceivable, payDebt, receiveAll, receiveReceivable, renderDebts, renderReceivables, undoPayment, syncReceivable} from './commitments-tab.js';
@@ -111,6 +112,7 @@ export function closeAuth(quiet){
 }
 
 export function renderTopbar(){
+  syncPrivacy();
   var wrap = document.getElementById('topbarActions');
   if (State.session){
     var cloud = Store.mode === 'cloud' || Store.mode === 'supabase';
@@ -622,6 +624,7 @@ async function clickHome(t, e){
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
     if (t.closest('[data-closing-open]')){ withPart('closing', function(m){ m.openClosing(); }); return true; }
+    if (t.closest('[data-hide-values]')){ toggleValues(); return true; }
     if (t.closest('[data-closing-hide]')){ setPref('closingSeen', shiftMonthKey(monthBounds(0).key, -1)); renderClosingCard(); return true; }
     if ((el = t.closest('[data-dc-toggle]'))){
       var dk = el.getAttribute('data-dc-toggle'), card = el.closest('.debt-card'), nowOpen = !card.classList.contains('dc-open');
@@ -633,7 +636,7 @@ async function clickHome(t, e){
       var box = document.getElementById(el.getAttribute('data-toggle-form')), opening = !box.classList.contains('open');
       box.classList.toggle('open', opening); el.setAttribute('aria-expanded', String(opening));
       el.querySelector('span').textContent = opening ? 'Fechar o formulário' : el.getAttribute('data-label');
-      if (opening) box.scrollIntoView({block: 'start', behavior: 'smooth'});
+      if (opening) el.scrollIntoView({block: 'start', behavior: 'smooth'});
       return true;
     }
     if ((el = t.closest('[data-quick]'))){ setQuickFilter(el.getAttribute('data-quick')); return true; }
@@ -1061,7 +1064,14 @@ function wireConnectionState(){
 }
 
 // Navegação: logo, endereço (#/rota), menus laterais e de baixo, “Mais” e as abas com setas.
+// Computador: o + fica na barra do topo, sempre à vista (flutuando, ele cobria botões da página). Celular: volta ao centro da barra.
+function placeFab(){
+  var fab = document.getElementById('fabAdd'), wide = window.matchMedia('(min-width: 900px)').matches;
+  if (wide) qs('.topbar-actions').prepend(fab); else qs('#bottomnav [data-tab="lancamentos"]').after(fab);
+}
 function wireNavigation(){
+  placeFab();
+  window.matchMedia('(min-width: 900px)').addEventListener('change', placeFab);
   document.getElementById('brandHome').addEventListener('click', function(){
     if (State.session) { showView('viewApp'); showTab('dashboard'); } else { showView('viewLanding'); }
   });

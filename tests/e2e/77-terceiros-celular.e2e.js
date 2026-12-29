@@ -14,7 +14,7 @@ L.run(async ({page}) => {
   await open();
   L.ok(await page.$eval('#mOthers', e => !e.hidden), 'o popup do + oferece “Pagou por alguém ou vai dividir?”');
   await page.type('#mAmount', '80');
-  await click('#mOthers > summary'); await L.sleep(100);
+  await click('#mMore > summary'); await L.sleep(100); await click('#mOthers > summary'); await L.sleep(100);
   L.ok(await L.noHorizontalScroll(page), 'cabe na tela de 375 px');
 
   L.section('Paguei por outra pessoa');
@@ -35,7 +35,7 @@ L.run(async ({page}) => {
   L.section('Dividir com outras pessoas');
   await open();
   await page.type('#mAmount', '100'); await page.type('#mDesc', 'Pizza');
-  await click('#mOthers > summary');
+  await click('#mMore > summary'); await L.sleep(100); await click('#mOthers > summary');
   await click('#mSplit'); await L.sleep(150);
   L.ok(await page.$eval('#mSplitBox', e => !e.hidden) && await page.$$eval('#mSplitRows .split-row', r => r.length) === 1, 'abre a divisão com uma pessoa');
   await page.type('#mSplitRows .sp-name', 'João'); await page.type('#mSplitRows .sp-val', '30');
@@ -52,7 +52,7 @@ L.run(async ({page}) => {
   await L.setVal(page, '#mPay', 'card:' + d.cards[0].id);
   await page.type('#mAmount', '300'); await page.type('#mDesc', 'Fone');
   await L.setVal(page, '#mInstall', 3);
-  await click('#mOthers > summary'); await click('#mForOther');
+  await click('#mMore > summary'); await L.sleep(100); await click('#mOthers > summary'); await click('#mForOther');
   await page.type('#mOtherName', 'Ana');
   await L.submitModal(page); await L.sleep(500);
   d = await L.db(page);

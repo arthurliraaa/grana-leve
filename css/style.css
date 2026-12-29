@@ -2598,7 +2598,8 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
   #tab-compromissos > .tab-intro, #tab-dividas > .tab-intro, #tab-receber > .tab-intro{ display:none; }
   .form-toggle{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0 0 8px; }
   .form-toggle[aria-expanded="true"]{ background: var(--surface); color: var(--text-primary); border:1px solid var(--border); }
-  .collapsible-form:not(.open){ display:none; }
+  .collapsible-form:not(.open):not(.empty){ display:none; }
+  .form-toggle:has(+ .collapsible-form.empty){ display:none; }
   .import-charge{ margin-bottom:8px; }
 }
 
@@ -2679,3 +2680,17 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
   .tx-row:has(> [data-del-tx]):not(.open):not(:focus-within) > .tx-del{ position:absolute; width:1px; height:1px; min-width:0; min-height:0; overflow:hidden; clip-path:inset(50%); }
 }
 #tab-lanc > .card:first-of-type .card-head-tools:has(> .tx-menu){ width:100%; }
+
+/* Esconder valores (olho) */
+.hide-values{ flex:none; }
+.home-hero .page-head .hide-values{ margin-left:auto; }
+.title-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+
+/* O + no computador: botão na barra do topo, sem cobrir a página */
+.topbar .fab{ position:static; width:auto; height:40px; padding:0 16px 0 12px; border-radius:12px; box-shadow:none; display:flex; align-items:center; gap:6px; font:inherit; font-size:.9rem; font-weight:600; }
+.topbar .fab::after{ content:'Lançar'; }
+.topbar .fab .ico{ width:18px; height:18px; }
+.topbar:not(:has(#profileBtn)) .fab{ display:none; }
+
+/* Lançamento: opções raras juntas */
+#mMore > .more-options{ margin-top:10px; }
