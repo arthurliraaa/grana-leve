@@ -2,6 +2,7 @@
  * Ganhos e gastos → Contas fixas: cadastro, vencimentos do mês, lançamento automático no dia (vira
  * gasto sozinho), mudar o valor de um mês, desfazer, mudar o valor "a partir de", encerrar e excluir.
  */
+import {payPicker} from './pay-picker.js';
 import {Store} from '../data/store.js';
 import {BILL_FREQS, billOccurrences, billsMonthSummary, billNext, billAmountFor} from '../domain/bills.js';
 import {money, fmtMoney} from '../domain/money.js';
@@ -204,6 +205,7 @@ async function payBill(id, key){
       '<p class="field-hint">Vira um gasto em “Ganhos e gastos” (' + escapeHtml(ctx.catLabel(b.category)) + ') e desconta da conta ou entra na fatura do cartão escolhido.</p>',
     submitLabel: 'Lançar',
     onOpen: function(modal){
+      payPicker(qs('#bpPay', modal));
       qs('#bpAmount', modal).addEventListener('input', function(e){ qs('#bpKeepField', modal).hidden = money(e.target.value) === o.amount; });
     },
     onSubmit: function(form){
@@ -286,6 +288,7 @@ async function editBill(id){
         '<div class="field"><label for="beFrom">A partir de</label><input id="beFrom" name="from" type="month" value="' + cur + '"></div>' +
         '<p class="field-hint">Os meses anteriores continuam com o valor antigo.</p></fieldset>',
     submitLabel: 'Salvar',
+    onOpen: function(modal){ payPicker(qs('#bePay', modal)); },
     onSubmit: async function(form){
       var name = form.name.value.trim(), day = Number(form.day.value), amount = money(form.amount.value), from = form.from.value;
       if (!name) return {error: 'Dê um nome para a conta.'};
@@ -325,6 +328,7 @@ async function deleteBill(id){
 export function initBills(context){
   ctx = context;
   qs('#billForm').addEventListener('submit', addBill);
+  payPicker(qs('#billPay'));
   ['change', 'input'].forEach(function(ev){ qs('#billPay').addEventListener(ev, syncBillDay); qs('#billDay').addEventListener(ev, syncBillDay); });
   qs('#billPrev').addEventListener('click', function(){ offset--; renderBills(); });
   qs('#billNext').addEventListener('click', function(){ offset++; renderBills(); });

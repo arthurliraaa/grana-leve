@@ -27,6 +27,7 @@ import {paymentLabel, txRowHtml} from './home-tab.js';
 import {renderBudgets} from './planning-tab.js';
 import {renderAll, showTab} from './shell.js';
 import {State, catLabel, categoryNameProblem, categorySelectHtml, wireCategorySuggestion, expandInstallments, expenseCats, forecastOccurrences, incomeCats, installHint, invoiceStatus, k, maxTxMonthOffset, txForMonth, voucherOf} from './state.js';
+import {payPicker} from './pay-picker.js';
 import {manageCategories, openTxModal, saveTransactions, savedToast} from './tx-edit.js';
 
 /* ---------- Ganhos e gastos ---------- */
@@ -598,6 +599,7 @@ export function wireTransactions(){
   document.getElementById('txForOther').addEventListener('change', function(e){ if (e.target.checked) resetSplit(); syncTxFormVisibility(); });
   document.getElementById('txSplit').addEventListener('change', function(e){ if (e.target.checked) document.getElementById('txForOther').checked = false; syncTxFormVisibility(); });
   // Pagou com vale: já sugere a categoria Alimentação.
+  payPicker(document.getElementById('txPayment'));
   document.getElementById('txPayment').addEventListener('change', function(e){
     if (e.target.value.indexOf('vale') === 0 && currentTxType() === 'expense') document.getElementById('txCategory').value = 'alimentacao';
     syncTxFormVisibility();

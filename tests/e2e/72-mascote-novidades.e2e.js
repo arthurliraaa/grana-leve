@@ -1,4 +1,4 @@
-// Grana, o mascote (dúvidas pelo sentido da pergunta), e as novidades do app: página inicial, Início e janela de primeira abertura.
+// Grana, o ajudante (dúvidas pelo sentido da pergunta), e as novidades do app: página inicial, Início e janela de primeira abertura.
 import * as L from './lib.js';
 
 L.run(async ({page}) => {
@@ -11,7 +11,7 @@ L.run(async ({page}) => {
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('granaleve_backend', 'local'); });
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
   await page.waitForSelector('#meetGrana .gr-svg'); await L.sleep(300);
-  L.ok(await page.$eval('#meetGrana', e => /Conheça o Grana/.test(e.textContent)) && await page.$$eval('#meetGrana .gr-svg', s => s.length) >= 1, 'a página inicial apresenta o Grana, o mascote');
+  L.ok(await page.$eval('#meetGrana', e => /basta clicar/.test(e.textContent)) && await page.$$eval('#meetGrana .gr-svg', s => s.length) >= 1, 'a página inicial apresenta o Grana, o ajudante');
   await page.$eval('#meetGrana', e => e.scrollIntoView({block: 'center'}));
   await askLanding('como anoto uma despesa?');
   L.ok(/gastei 30 no mercado/.test(await lastBot()), 'entende “como anoto uma despesa?” como lançar gasto (sem a palavra “gasto”)');
@@ -26,7 +26,8 @@ L.run(async ({page}) => {
   L.ok(await page.$$eval('#meetGrana .gr-msg.me', m => m.length) >= 4, 'dá para tocar nos assuntos sugeridos');
   L.ok(/não é enviado a lugar nenhum/.test(await L.text(page, '#meetGrana .gr-note')), 'avisa que a conversa fica no aparelho');
   await page.$eval('[data-gr-poke]', e => e.click()); await L.sleep(200);
-  L.ok(await page.$eval('[data-gr-poke] .gr-svg', e => e.getAttribute('data-mood')) === 'happy', 'tocar no mascote o deixa feliz (e ele fala)');
+  L.ok(await page.$eval('[data-gr-poke] .gr-svg', e => e.getAttribute('data-mood')) === 'happy', 'tocar no balão faz a folha se desenhar');
+  L.ok(await page.evaluate(() => document.activeElement.matches('#meetGrana [data-gr-form] input')), 'e leva ao campo de pergunta');
   L.ok(/Novidades/.test(await L.text(page, '#landingNews')) && await page.$$eval('#landingNews .news-item', n => n.length) >= 1, 'a página inicial mostra as novidades do app');
   await page.setViewport({width: 375, height: 800}); await L.sleep(200);
   L.ok(await L.noHorizontalScroll(page), 'cabe no celular');
@@ -46,7 +47,7 @@ L.run(async ({page}) => {
   await L.reload(page); await L.sleep(500);
   L.ok(await page.$eval('#newsCard', e => !e.hidden && /Novidades:/.test(e.textContent)), 'quem já usa vê o cartão de novidades no Início');
   await page.click('#granaCorner .gr-corner-btn'); await L.sleep(900);
-  L.ok(/Converse com o Grana/.test(await L.modalTitle(page)), 'tocar no mascote abre a conversa');
+  L.ok(/Tire suas dúvidas/.test(await L.modalTitle(page)), 'tocar no ajudante abre a conversa');
   await page.type('#modalRoot .gr-form input', 'como importo o extrato do banco'); await page.keyboard.press('Enter'); await L.sleep(1700);
   L.ok(/Importar extrato/.test(await L.text(page, '#modalRoot .gr-msg.bot:last-child')) && !!(await page.$('#modalRoot [data-gr-go="lancamentos"]')), 'responde para quem tem conta, com o botão que leva à tela certa');
   await page.$eval('#modalRoot [data-gr-go="lancamentos"]', e => e.click()); await L.sleep(400);

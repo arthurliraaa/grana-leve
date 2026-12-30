@@ -19,13 +19,13 @@ function chipsHtml(labels){
 }
 function botMsg(log, r){
   var d = document.createElement('div'); d.className = 'gr-msg bot';
-  d.innerHTML = '<span class="gr-avatar">' + mascotSvg(r.kind === 'none' ? 'think' : 'happy') + '</span><div class="gr-said"><p>' + escapeHtml(r.text) + '</p>' +
+  d.innerHTML = '<span class="gr-avatar">' + mascotSvg('happy') + '</span><div class="gr-said"><p>' + escapeHtml(r.text) + '</p>' +
     (r.go ? '<button type="button" class="btn btn-primary btn-sm" data-gr-go="' + escapeHtml(r.go.screen) + '">' + escapeHtml(r.go.label) + '</button>' : '') + chipsHtml(r.kind === 'answer' ? r.chips : r.chips) + '</div>';
   log.appendChild(d); scroll(log);
 }
 function reply(root, r){
   var log = root.querySelector('.gr-log'), typing = document.createElement('div');
-  typing.className = 'gr-msg bot gr-typing'; typing.innerHTML = '<span class="gr-avatar">' + mascotSvg('think') + '</span><p aria-label="O Grana está pensando"><i></i><i></i><i></i></p>';
+  typing.className = 'gr-msg bot gr-typing'; typing.innerHTML = '<span class="gr-avatar">' + mascotSvg('idle') + '</span><p aria-label="Procurando a resposta"><i></i><i></i><i></i></p>';
   log.appendChild(typing); scroll(log);
   // Um respiro curto, para a conversa parecer natural (nenhum, para quem pede menos movimento).
   setTimeout(function(){ typing.remove(); botMsg(log, r); }, reduce ? 0 : 420 + Math.min(500, r.text.length * 3));
@@ -44,7 +44,7 @@ export function interact(root, what, ctx){
 // A conversa dentro de um pop-up (Início, com conta). topic: já abre explicando um assunto.
 export function openChatModal(opts){
   openModal({
-    title: 'Converse com o Grana', submitLabel: '', cancelLabel: 'Fechar', body: chatHtml(!!opts.member),
+    title: 'Tire suas dúvidas', submitLabel: '', cancelLabel: 'Fechar', body: chatHtml(!!opts.member),
     onOpen: function(modal){
       var root = modal.querySelector('.gr-chat');
       if (opts.topic) interact(root, {type: 'topic', value: opts.topic}, {member: !!opts.member});

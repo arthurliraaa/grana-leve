@@ -54,8 +54,35 @@ export function pdfWriter(title, subtitle){
   };
   return w;
 }
+/* ---------- animação de abrir o PDF: uma folha sobe, as linhas se escrevem e ela se abre na janela ---------- */
+var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+var OPENING_MS = 1000;   // tempo para a folha ser escrita
+var opening = null;      // {el, at, claimed}
+function painted(){ return new Promise(function(done){ var t = setTimeout(done, 120); requestAnimationFrame(function(){ requestAnimationFrame(function(){ clearTimeout(t); done(); }); }); }); }
+function startOpening(){
+  if (opening) return;
+  var el = document.createElement('div');
+  el.className = 'pdf-opening'; el.setAttribute('role', 'status');
+  el.innerHTML = '<div class="pdf-sheet" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><u></u></div><p>Montando seu PDF…</p>';
+  document.body.appendChild(el);
+  opening = {el: el, at: performance.now(), claimed: false};
+}
+function endOpening(){
+  if (!opening) return;
+  var el = opening.el; opening = null;
+  el.classList.add('is-leaving');
+  setTimeout(function(){ el.remove(); }, 320);
+}
+async function finishOpening(){
+  if (!opening) return;
+  opening.claimed = true;
+  var left = OPENING_MS - (performance.now() - opening.at);
+  if (left > 0) await new Promise(function(done){ setTimeout(done, left); });
+  endOpening();
+}
 // Mostra o PDF dentro do sistema, com opções de baixar e compartilhar.
 export async function showPdf(doc, filename, title){
+  await finishOpening();
   var blob = doc.output('blob');
   var url = URL.createObjectURL(blob);
   var file = null, canShare = false;
@@ -106,6 +133,15 @@ export function loadPdfLib(){
   return jspdfLoading;
 }
 export async function pdfReady(){
+  if (!reduce){
+    startOpening();
+    await painted();   // a folha aparece antes de o PDF ser montado (a montagem ocupa a tela por um instante)
+    var got = hasPdfLib() || await loadPdfLib();
+    if (!got) toast('Não foi possível carregar o gerador de PDF agora. Verifique a internet.');
+    // Quem chamou monta o PDF em seguida e chama showPdf, que assume a animação. Se não chamar (nada a mostrar), ela sai.
+    setTimeout(function(){ if (opening && !opening.claimed) endOpening(); }, 0);
+    return got;
+  }
   if (hasPdfLib()) return true;
   var slow = setTimeout(function(){ toast('Preparando o PDF…'); }, 500);
   var ok = await loadPdfLib();

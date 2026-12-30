@@ -56,7 +56,7 @@ export function renderProfile(){
 
     card('pfT4', 'sun', 'Preferências',
       '<fieldset class="radio-group"><legend>Tema</legend>' + themeOpt('system', 'Automático (igual ao aparelho)') + themeOpt('light', 'Claro') + themeOpt('dark', 'Escuro') + '</fieldset>' +
-      '<label class="check"><input type="checkbox" id="pfCorner"' + (getPrefs().cornerOff ? '' : ' checked') + '> Mostrar o Grana no cantinho da tela (animado, com dicas e para tirar dúvidas)</label>' +
+      '<label class="check"><input type="checkbox" id="pfCorner"' + (getPrefs().cornerOff ? '' : ' checked') + '> Mostrar o botão de dúvidas no cantinho da tela</label>' +
       '<label class="check"><input type="checkbox" id="pfDaily"' + (getPrefs().dailyOff ? '' : ' checked') + '> Mostrar no Início “quanto posso gastar por dia” até o próximo salário</label>' +
       '<label class="check"><input type="checkbox" id="pfWelcome"' + (getPrefs().quickEntryOff ? '' : ' checked') + '> Perguntar se tive gastos ou ganhos ao entrar na conta (só logo depois do login)</label>' +
       '<div class="pref-row"><span>Tutorial de primeiros passos: as partes principais e por onde começar.</span><button class="btn btn-ghost btn-sm" type="button" data-tutorial>Ver o tutorial</button></div>' +
@@ -162,7 +162,7 @@ export function initProfile(context){
     var t = e.target;
     if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-push-lead') || t.hasAttribute('data-push-hour') || t.hasAttribute('data-rem-toggle')){ await ctx.pushAction(t); if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-rem-toggle')) renderProfile(); return; }
     if (e.target.name === 'pfTheme') ctx.setThemePref(e.target.value, e.target);
-    if (e.target.id === 'pfCorner'){ setPref('cornerOff', !e.target.checked); ctx.syncCorner(); toast(e.target.checked ? 'O Grana voltou para o cantinho.' : 'O Grana foi para o descanso.'); }
+    if (e.target.id === 'pfCorner'){ setPref('cornerOff', !e.target.checked); ctx.syncCorner(); toast(e.target.checked ? 'Botão de dúvidas de volta ao cantinho.' : 'Botão de dúvidas escondido.'); }
     if (e.target.id === 'pfDaily'){ setPref('dailyOff', !e.target.checked); ctx.renderDaily(); toast(e.target.checked ? 'O quadro “quanto posso gastar por dia” voltou ao Início.' : 'O quadro “quanto posso gastar por dia” foi ocultado.'); }
     if (e.target.id === 'pfWelcome'){ setPref('quickEntryOff', !e.target.checked); toast(e.target.checked ? 'A pergunta ao entrar está ligada.' : 'A pergunta ao entrar está desligada.'); }
   });

@@ -1,8 +1,8 @@
-// Tela de carregamento: aparece ao abrir e ao entrar na conta, com o Grana animado, e some sozinha (nem aparece com “reduzir movimento”).
+// Tela de carregamento: aparece ao abrir e ao entrar na conta, com a folha da marca, e some sozinha (nem aparece com “reduzir movimento”).
 import * as L from './lib.js';
 
 L.run(async ({page}) => {
-  const splash = () => page.evaluate(() => { const e = document.getElementById('splash'); return e ? {vis: getComputedStyle(e).display !== 'none', leaving: e.classList.contains('is-leaving'), svg: !!e.querySelector('.gr-svg'), brand: /grana\s+leve/i.test(e.textContent)} : null; });
+  const splash = () => page.evaluate(() => { const e = document.getElementById('splash'); return e ? {vis: getComputedStyle(e).display !== 'none', leaving: e.classList.contains('is-leaving'), svg: !!e.querySelector('.splash-logo'), brand: /grana\s+leve/i.test(e.textContent)} : null; });
 
   L.section('Com “reduzir movimento”');
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
@@ -17,7 +17,7 @@ L.run(async ({page}) => {
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
   await page.waitForSelector('#splash', {timeout: 5000});
   const a = await splash();
-  L.ok(a && a.vis && a.svg && a.brand, 'a tela já está lá desde o começo, com o Grana e o nome (' + JSON.stringify(a) + ')');
+  L.ok(a && a.vis && a.svg && a.brand, 'a tela já está lá desde o começo, com a marca e o nome (' + JSON.stringify(a) + ')');
   await page.waitForFunction(() => !document.getElementById('splash'), {timeout: 6000});
   L.ok(true, 'e some sozinha quando o app abriu');
   L.ok(!(await page.$eval('#viewLanding', e => e.hidden)), 'deixando a página inicial à vista');

@@ -53,7 +53,7 @@ test('conversa: cumprimento, agradecimento, quem é e o que faz', () => {
   assert.equal(ask('oi').kind, 'small');
   assert.equal(ask('Bom dia!').id, 'oi');
   assert.equal(ask('muito obrigado').id, 'obrigado');
-  assert.match(ask('quem é você?').text, /mascote/);
+  assert.match(ask('quem é você?').text, /ajuda do Grana Leve/);
   assert.equal(ask('o que você faz?').id, 'ajuda');
   assert.equal(ask('tchau').id, 'tchau');
 });

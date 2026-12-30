@@ -28,7 +28,7 @@
 </head>
 <body>
 <div id="splash" class="splash" role="status" aria-label="Carregando o Grana Leve">
-  <div class="splash-in"><div class="splash-mascot"><svg class="gr-svg" viewBox="0 0 140 140" data-mood="wave" aria-hidden="true" focusable="false"><ellipse class="gr-shadow" cx="70" cy="128" rx="34" ry="6"/><g class="gr-bob"><g class="gr-leaf"><path d="M70 36 C66 22 54 16 44 18 C46 30 56 38 70 36Z" fill="#27b894"/><path d="M70 36 C74 20 88 14 98 18 C96 31 84 39 70 36Z" fill="#1c9d7c"/><path d="M70 38 L70 30" stroke="#0c8a70" stroke-width="3" stroke-linecap="round"/></g><g class="gr-feet"><ellipse cx="52" cy="122" rx="12" ry="7" fill="#0c8a70"/><ellipse cx="88" cy="122" rx="12" ry="7" fill="#0c8a70"/></g><g class="gr-arm gr-arm-l"><circle cx="26" cy="88" r="9" fill="#27b894"/></g><circle class="gr-body" cx="70" cy="80" r="46" fill="#2dc29b"/><ellipse cx="70" cy="94" rx="27" ry="22" fill="#a6efd9"/><g class="gr-arm gr-arm-r"><circle cx="114" cy="88" r="9" fill="#27b894"/></g><g class="gr-face"><g class="gr-eye"><ellipse cx="52" cy="74" rx="9.5" ry="11.5" fill="#fff"/><circle class="gr-pupil" cx="53" cy="76" r="6" fill="#12332c"/><circle cx="55.5" cy="73" r="2.2" fill="#fff"/></g><g class="gr-eye"><ellipse cx="88" cy="74" rx="9.5" ry="11.5" fill="#fff"/><circle class="gr-pupil" cx="87" cy="76" r="6" fill="#12332c"/><circle cx="89.5" cy="73" r="2.2" fill="#fff"/></g><ellipse cx="40" cy="92" rx="7" ry="4.5" fill="#f7a8b8"/><ellipse cx="100" cy="92" rx="7" ry="4.5" fill="#f7a8b8"/><path class="m-idle" d="M61 93 Q70 101 79 93" stroke="#12332c" stroke-width="3.2" fill="none" stroke-linecap="round"/><g class="m-happy"><path d="M58 91 Q70 108 82 91 Z" fill="#12332c"/><path d="M64 99 Q70 104 76 99 Q70 96 64 99Z" fill="#ff7a93"/></g><ellipse class="m-think" cx="70" cy="96" rx="4.2" ry="5.2" fill="#12332c"/></g></g></svg></div><div class="splash-brand">grana <b>leve</b></div><p class="splash-msg" id="splashMsg">Carregando…</p><div class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
+  <div class="splash-in"><svg class="splash-logo" viewBox="0 0 160 160" aria-hidden="true" focusable="false"><path class="gr-balloon" d="M80 14c38 0 66 26 66 61s-28 61-66 61c-8 0-16-1-23-3.5L28 146c-4 2-7-1-6-5l6-24C19 106 14 91 14 75c0-35 28-61 66-61Z"/><g class="sp-coin"><circle cx="44" cy="75" r="14"/><circle class="sp-ring" cx="44" cy="75" r="8.5"/></g><g class="sp-coin"><circle cx="80" cy="75" r="14"/><circle class="sp-ring" cx="80" cy="75" r="8.5"/></g><g class="sp-coin"><circle cx="116" cy="75" r="14"/><circle class="sp-ring" cx="116" cy="75" r="8.5"/></g><g transform="translate(4.6 2.3) scale(4.6)"><path class="gr-leaf" pathLength="1" d="M9.6 22.8C10.8 14 16 9.3 23.5 8.5 22.9 16.4 18 21.8 9.6 22.8Z"/><path class="gr-vein" pathLength="1" d="M12.4 20c2.2-2.6 4.2-4.2 6.8-5.6"/></g></svg><div class="splash-brand">Grana <b>Leve</b></div><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-msg" id="splashMsg">Carregando…</p></div>
 </div>
 <a class="skip-link" href="#main">Pular para o conteúdo</a>
 
@@ -165,8 +165,8 @@
       <div class="grana-stage" data-gr-stage></div>
       <div class="grana-talk">
         <span class="eyebrow">Tire suas dúvidas</span>
-        <h2 id="meetTitle">Conheça o Grana</h2>
-        <p class="lede">O mascote do app. Pergunte o que o Grana Leve pode fazer, do seu jeito: ele entende o sentido da pergunta, não só as palavras.</p>
+        <h2 id="meetTitle">Se tiver dúvida, basta clicar</h2>
+        <p class="lede">Escolha um assunto ou escreva sua pergunta. A resposta aparece na hora.</p>
         <div class="card grana-chatbox" data-gr-chatbox></div>
       </div>
     </section>
@@ -436,10 +436,10 @@
               <div class="field amount-field"><label for="txAmount">Valor</label><span class="money-input money-xl"><span>R$</span><input id="txAmount" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00" required></span><button type="button" class="linklike sal-link" id="txSalaryLink" data-salary-calc="txAmount" hidden>Calcular o líquido do salário</button></div>
               <div class="field"><label for="txDesc">O que foi? <span class="opt">(opcional)</span></label><input id="txDesc" type="text" maxlength="80" placeholder="Ex: mercado da semana"></div>
             </div>
-            <div class="field"><label for="txCategory">Categoria</label><select id="txCategory"></select><span class="field-hint" id="txCatHint" hidden></span></div>
-            <div class="field"><label for="txDate">Data</label><input id="txDate" type="date" min="1900-01-01" max="3000-12-31" required></div>
+            <div class="field f-half"><label for="txCategory">Categoria</label><select id="txCategory"></select><span class="field-hint" id="txCatHint" hidden></span></div>
+            <div class="field f-half"><label for="txDate">Data</label><input id="txDate" type="date" min="1900-01-01" max="3000-12-31" required></div>
             <div class="field f-half" id="txPaymentField"><label for="txPayment">Como você pagou?</label><select id="txPayment"></select></div>
-            <div class="field f-half" id="txAccountField" hidden><label for="txAccount">Onde o dinheiro entrou?</label><select id="txAccount"></select></div>
+            <div class="field f-full" id="txAccountField" hidden><label for="txAccount">Onde o dinheiro entrou?</label><select id="txAccount"></select></div>
             <div class="install-box f-full" id="txInstallField" hidden>
               <div class="install-row">
                 <div class="field"><label for="txInstall">Parcelas</label>
@@ -531,10 +531,10 @@
             <div class="field f-half"><label for="billName">Nome da despesa</label><input id="billName" type="text" autocomplete="off" maxlength="60" required placeholder="Digite o nome, ex.: Internet, Aluguel, Netflix"></div>
             <div class="field"><label for="billAmount">Valor previsto</label><span class="money-input"><span>R$</span><input id="billAmount" type="text" data-money autocomplete="off" inputmode="decimal" required></span></div>
             <div class="field"><label for="billEvery">Frequência</label><select id="billEvery"></select></div>
-            <div class="field f-half"><label for="billPay">Forma de pagamento</label><select id="billPay"></select></div>
             <div class="field"><label for="billDay" id="billDayLabel">Dia do pagamento</label><input id="billDay" type="number" min="1" max="31" required placeholder="Ex: 10"></div>
+            <div class="field f-half"><label for="billStart">A partir de</label><input id="billStart" type="month" required></div>
             <p class="field-hint f-full bill-day-hint" id="billDayHint" aria-live="polite"></p>
-            <div class="field"><label for="billStart">A partir de</label><input id="billStart" type="month" required></div>
+            <div class="field f-half"><label for="billPay">Forma de pagamento</label><select id="billPay"></select></div>
             <div class="f-submit"><button class="btn btn-primary" type="submit">Adicionar conta fixa</button></div>
           </form>
         </div>

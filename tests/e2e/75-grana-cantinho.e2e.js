@@ -24,7 +24,7 @@ L.run(async ({page}) => {
   const dica = await L.text(page, '#granaCornerBubble');
   L.ok(dica.length > 10, 'depois de uns segundos ele fala uma dica (“' + dica.replace(/×$/, '').slice(0, 60) + '…”)');
   await page.$eval('#granaCornerBubble', e => e.click()); await L.sleep(800);
-  L.ok(/Converse com o Grana/.test(await L.modalTitle(page)), 'tocar na dica abre a conversa');
+  L.ok(/Tire suas dúvidas/.test(await L.modalTitle(page)), 'tocar na dica abre a conversa');
   L.ok(await page.$eval('#granaCorner', e => getComputedStyle(e).display) === 'none', 'com um pop-up aberto o Grana sai da frente');
   await L.closeModal(page); await L.sleep(300);
 

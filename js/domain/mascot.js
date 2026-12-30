@@ -1,5 +1,5 @@
 /*
- * Grana, o mascote: responde dúvidas sobre o que o app faz entendendo o SENTIDO da pergunta, não só as palavras exatas.
+ * Grana, o ajudante: responde dúvidas sobre o que o app faz entendendo o SENTIDO da pergunta, não só as palavras exatas.
  * Tudo roda no aparelho (nada do que a pessoa escreve vai para servidor). Como entende:
  *   1. normaliza (sem acento, sem pontuação) e reduz as palavras à raiz (“gastei”, “gastos”, “gastar” → “gast”);
  *   2. agrupa palavras de mesmo sentido em conceitos (“despesa”, “compra”, “paguei” → GASTO), então “como anoto uma despesa?”
@@ -106,9 +106,9 @@ export var KB = [
 
 // Conversa simples: cumprimentos, agradecimento, quem sou eu, o que sei fazer.
 var SMALL = [
-  {id: 'oi', rx: /^(oi+|ola+|opa|e ai|eai|bom dia|boa tarde|boa noite|hey|hello|salve)\b/, text: 'Oi! Eu sou o Grana 💚 Pode me perguntar o que o app faz: lançar gastos, cartões, metas, salário, importar extrato… O que você quer saber?'},
-  {id: 'obrigado', rx: /\b(obrigad[oa]|valeu|brigad[oa]|agradeco|thanks)\b/, text: 'De nada! Estou por aqui se quiser saber mais 💚'},
-  {id: 'quem', rx: /\b(quem (e|eh|é) voce|seu nome|como (voce )?se chama|voce (e|eh) (um )?(robo|ia|humano)|mascote|grana)\b/, text: 'Eu sou o Grana, o mascote do Grana Leve! Fico aqui para tirar dúvidas sobre o app. Não sou uma pessoa nem uma inteligência aberta: conheço bem o que o app faz e, quando não sei, eu digo.'},
+  {id: 'oi', rx: /^(oi+|ola+|opa|e ai|eai|bom dia|boa tarde|boa noite|hey|hello|salve)\b/, text: 'Oi! Pode perguntar o que o app faz: lançar gastos, cartões, metas, salário, importar extrato… O que você quer saber?'},
+  {id: 'obrigado', rx: /\b(obrigad[oa]|valeu|brigad[oa]|agradeco|thanks)\b/, text: 'De nada! Estou por aqui se quiser saber mais.'},
+  {id: 'quem', rx: /\b(quem (e|eh|é) voce|seu nome|como (voce )?se chama|voce (e|eh) (um )?(robo|ia|humano)|mascote|grana)\b/, text: 'Aqui é a ajuda do Grana Leve, para tirar dúvidas sobre o app. Não sou uma pessoa nem uma inteligência aberta: conheço bem o que o app faz e, quando não sei, eu digo.'},
   {id: 'tchau', rx: /^(tchau|ate (logo|mais|breve)|flw|falou)\b/, text: 'Até mais! Qualquer dúvida, é só chamar 👋'}
 ];
 

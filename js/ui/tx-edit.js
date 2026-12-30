@@ -23,6 +23,7 @@ import {paymentLabel} from './home-tab.js';
 import {renderAll, showTab, withPart} from './shell.js';
 import {State, accountName, budgetLimit, catBadge, catLabel, catOptions, categoryNameProblem, categorySelectHtml, wireCategorySuggestion, expandInstallments, expenseCategoryTotals, expenseCats, incomeCats, installmentGroups, invoiceStatus, k, sortTransactions} from './state.js';
 import {accountSelectHtml, addCategory, applyPayment, attachOthers, cardIdOf, fillSplitPair, splitHint, installExtrasHtml, installStepperHtml, installSummary, othersToast, paymentOptions, paymentValue, populateCategorySelect, readInstallExtras} from './tx-list.js';
+import {payPicker} from './pay-picker.js';
 import {othersHtml, readOthers, wireOthers} from './tx-others.js';
 
 /* ---------- Popup de lançamento (botão + e edição) ---------- */
@@ -118,6 +119,7 @@ export async function openTxModal(t){
         });
         pay2Sel.addEventListener('change', syncPay2);
       }
+      payPicker(paySel); payPicker(pay2Sel);
       fillCats(t.category); fillInstall(); sync();
       qs('#mType', modal).addEventListener('click', function(e){
         var b = e.target.closest('button[data-type]');

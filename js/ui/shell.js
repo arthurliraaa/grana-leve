@@ -616,10 +616,11 @@ async function clickHome(t, e){
       return true;
     }
     if ((el = t.closest('[data-sum-more]'))){
-      var n = el.getAttribute('data-sum-more');
-      State.sumOpen[n] = !State.sumOpen[n];
-      renderSummary();
-      qs('[data-sum-more="' + n + '"]').focus();
+      // Os detalhes já estão na página: só mostra ou esconde (redesenhar o resumo refaz todas as contas do mês e demora).
+      var n = el.getAttribute('data-sum-more'), sumOpen = State.sumOpen[n] = !State.sumOpen[n];
+      document.getElementById('sumD' + n).hidden = !sumOpen;
+      el.setAttribute('aria-expanded', String(sumOpen));
+      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^(Ver|Esconder)/, sumOpen ? 'Esconder' : 'Ver'));
       return true;
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }

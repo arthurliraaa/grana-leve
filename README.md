@@ -73,9 +73,9 @@ pessoas sobre hábitos financeiros. Funciona no celular e no computador e instal
   tabelas de 2026. **Mais de um emprego**: cada um tem nome, regime, descontos e ganhos próprios, e o líquido fixo de
   todos é somado (“Usar o total dos empregos”). Cada emprego é calculado à parte, como cada empresa desconta; o teto do
   INSS somando todos e o acerto do imposto de renda na declaração não são recalculados.
-- **Grana, o mascote**: fica no cantinho de todas as telas (inclusive antes do login), animado, com dicas da tela em que você
-  está, e tira dúvidas sobre o que o app faz entendendo o sentido da pergunta (sem enviar nada para fora). O “×” manda o Grana
-  descansar e, em Perfil, dá para chamá-lo de volta. **Novidades** de cada atualização aparecem uma vez na primeira abertura,
+- **Tire suas dúvidas**: um balão no cantinho de todas as telas (inclusive antes do login), com dicas da tela em que você
+  está, e tira dúvidas sobre o que o app faz entendendo o sentido da pergunta (sem enviar nada para fora). O “×” esconde o balão
+  e, em Perfil, dá para mostrá-lo de novo. **Novidades** de cada atualização aparecem uma vez na primeira abertura,
   no Início e na página inicial.
 - **Avisos no celular** (opcional, com conta online): aviso quando o salário deveria cair e um dia antes de vencer fatura ou conta
   fixa, sem valores. Precisa ligar o envio no Supabase uma vez: [`docs/avisos-push.md`](docs/avisos-push.md).
