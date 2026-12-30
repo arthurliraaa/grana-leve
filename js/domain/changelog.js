@@ -5,6 +5,9 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2026-12-29', title: 'Pagamento em dois toques', items: [
+    {title: 'Primeiro o jeito, depois o banco', go: 'lancamentos', text: 'Ao lançar, toque em Pix/débito, Crédito, Dinheiro ou Vale e escolha o banco. Vale também em Simular e em Contas fixas.'}
+  ]},
   {id: '2026-12-27', title: 'Menos coisa na tela', items: [
     {title: 'O mês num relance', go: 'dashboard', text: 'No Início, a sobra e quanto dá para gastar por dia ficam juntos, sem repetição.'},
     {title: 'Lista em primeiro lugar', go: 'lancamentos', text: 'Importar extrato, baixar CSV e personalizar categorias foram para o menu ⋯. No celular, toque num lançamento para editar ou excluir.'},
