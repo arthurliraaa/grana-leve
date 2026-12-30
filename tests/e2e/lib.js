@@ -78,11 +78,13 @@ function openFormsLikeAPerson(page){
   for (const act of ['type', 'click']){
     const original = page[act].bind(page);
     page[act] = async (sel, ...rest) => {
-      await page.evaluate(s => {
-        let el = null; try { el = document.querySelector(s); } catch { return; }
+      const opened = await page.evaluate(s => {
+        let el = null; try { el = document.querySelector(s); } catch { return false; }
         const box = el && el.closest('.collapsible-form');
-        if (box && getComputedStyle(box).display === 'none') document.querySelector('[data-toggle-form="' + box.id + '"]').click();
+        if (!box || getComputedStyle(box).display !== 'none') return false;
+        document.querySelector('[data-toggle-form="' + box.id + '"]').click(); return true;
       }, sel);
+      if (opened) await sleep(500);   // a página rola até o formulário
       return original(sel, ...rest);
     };
   }
@@ -188,7 +190,7 @@ export async function addCard(page, name, limit, closing, due){
   await page.$eval('#bankHasCard', el => { if (!el.checked) el.click(); });
   await page.type('#cardLimit', String(limit));
   await page.type('#cardClosing', String(closing)); await page.type('#cardDue', String(due));
-  await page.click('#accountForm button[type=submit]'); await sleep(250);
+  await page.$eval('#accountForm button[type=submit]', el => el.click()); await sleep(250);   // no celular ele pode estar atrás da barra de baixo
 }
 
 // Datas relativas a hoje, no formato do app.

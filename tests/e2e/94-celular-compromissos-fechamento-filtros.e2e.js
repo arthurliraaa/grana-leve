@@ -60,7 +60,7 @@ L.run(async ({page}) => {
     u.receivables = [{id: 'r9', person: 'Maria Souza', kind: 'combinado', description: 'Jantar', totalAmount: 300, receivedAmount: 50, dueDate: arg.m + '-20', urgency: 'media', createdAt: 1}];
   `, {m: L.monthKey(0)});
   await L.tab(page, 'dividas'); await L.sleep(500);
-  const comp = async sub => page.evaluate(sub => ({intro: getComputedStyle(document.querySelector('#tab-' + sub + ' > .tab-intro')).display, toggle: getComputedStyle(document.querySelector('#tab-' + sub + ' .form-toggle')).display,
+  const comp = async sub => page.evaluate(sub => ({intro: getComputedStyle(document.querySelector('#tab-' + sub + ' .tab-intro')).display, toggle: getComputedStyle(document.querySelector('#tab-' + sub + ' .form-toggle')).display,
     form: getComputedStyle(document.querySelector('#tab-' + sub + ' .collapsible-form')).display, firstCard: Math.round(document.querySelector('#tab-' + sub + ' .debt-grid > *').getBoundingClientRect().top), vh: innerHeight}), sub);
   let c = await comp('dividas');
   L.ok(c.intro === 'none' && c.toggle !== 'none' && c.form === 'none', 'Eu devo: sem texto de ajuda, com o botão “Nova dívida” e o formulário recolhido');

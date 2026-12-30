@@ -2594,15 +2594,21 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .tx-quick .chip.active{ background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight:700; }
 @media (max-width: 620px){ .tx-quick{ gap:6px; flex-wrap:nowrap; } .tx-quick .chip{ flex:1 1 auto; min-height:44px; padding-inline:6px; font-size:.82rem; white-space:nowrap; } }
 
-/* A lista vem primeiro: o formulário de cadastro abre por um botão (sem nada cadastrado, .empty deixa aberto). */
-.form-toggle{ display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0 0 14px; align-self:start; justify-self:start; }
+/* A lista vem primeiro: o formulário de cadastro abre por um botão, sempre à direita da linha do título ou da explicação. */
+.form-toggle{ flex:none; white-space:nowrap; }
+.intro-row{ display:flex; align-items:center; justify-content:space-between; gap:12px 16px; flex-wrap:wrap; background: var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px 12px 10px 16px; }
+.intro-row .tab-intro{ flex:1 1 260px; background:none; border:none; border-radius:0; padding:0; }
 .form-toggle[aria-expanded="true"]{ background: var(--surface); color: var(--text-primary); border:1px solid var(--border); }
 .form-toggle[aria-expanded="true"] .ico{ display:none; }
-.collapsible-form:not(.open):not(.empty){ display:none; }
-.form-toggle:has(+ .collapsible-form.empty){ display:none; }
+.collapsible-form:not(.open){ display:none; }
 @media (max-width: 620px){
-  #tab-compromissos > .tab-intro, #tab-dividas > .tab-intro, #tab-receber > .tab-intro{ display:none; }
-  .form-toggle{ width:100%; margin:0 0 8px; }
+  #tab-compromissos > .tab-intro, #tab-dividas .tab-intro, #tab-receber .tab-intro{ display:none; }
+  .form-toggle{ min-height:44px; }
+  .intro-row .form-toggle{ width:100%; }
+  #tab-dividas .intro-row, #tab-receber .intro-row{ background:none; border:none; padding:0; }
+  #secBanks > .card-head{ flex-wrap:wrap; }
+  #secBanks > .card-head .card-head-tools{ flex-wrap:wrap; gap:8px; width:100%; }
+  #secBanks > .card-head .card-head-tools .btn{ flex:1 1 auto; }
   .import-charge{ margin-bottom:8px; }
 }
 

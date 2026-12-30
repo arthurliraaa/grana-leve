@@ -375,7 +375,7 @@ export function renderReceivables(){
   populateRecvCards();
   renderPeopleList();
   var grid = document.getElementById('recvGrid');
-  if (!State.receivables.length){ grid.innerHTML = '<p class="empty-state">Ninguém te deve nada por aqui. Quando emprestar dinheiro ou alguém usar seu cartão, anote acima.</p>'; return; }
+  if (!State.receivables.length){ grid.innerHTML = '<p class="empty-state">Ninguém te deve nada por aqui. Quando emprestar dinheiro ou alguém usar seu cartão, toque em “Novo valor a receber”.</p>'; return; }
   var items = State.receivables.slice().sort(function(a,b){
     var ad = recvRemaining(a) <= 0, bd = recvRemaining(b) <= 0;
     return (ad - bd) || (URGENCY_RANK[urgencyOf(a)] - URGENCY_RANK[urgencyOf(b)]) || String(recvNextDue(a)||'9999').localeCompare(String(recvNextDue(b)||'9999'));

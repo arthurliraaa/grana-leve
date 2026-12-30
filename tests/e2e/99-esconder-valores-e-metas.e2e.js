@@ -32,7 +32,7 @@ L.run(async ({page}) => {
 
   L.section('Metas antes do formulário (celular)');
   await go('metas');
-  L.ok(await shown('#goalFormCard') && !(await shown('[data-toggle-form="goalFormCard"]')), 'sem metas, o formulário já está aberto');
+  L.ok(!(await shown('#goalFormCard')) && await shown('[data-toggle-form="goalFormCard"]'), 'sem metas, o formulário também fica recolhido');
   await page.evaluate(() => { document.getElementById('goalNoTarget').click(); document.getElementById('goalNoDate').click(); }); await page.type('#goalName', 'Viagem');
   await page.$eval('#goalForm button[type=submit]', e => e.click()); await L.sleep(400);
   const top = await page.$eval('#goalGrid', e => e.getBoundingClientRect().top + scrollY);

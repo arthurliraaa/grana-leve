@@ -31,9 +31,8 @@ export function autoFocus(el){ if (el && !touchLayout()) el.focus(); }
 export function setFormOpen(id, open){
   var box = document.getElementById(id), b = document.querySelector('[data-toggle-form="' + id + '"]');
   box.classList.toggle('open', open);
-  if (b){ b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Fechar o formulário' : b.getAttribute('data-label'); }
+  if (b){ b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Fechar' : b.getAttribute('data-label'); }
 }
-export function syncCollapsible(id, hasItems){ document.getElementById(id).classList.toggle('empty', !hasItems); }
 export function qs(sel, root){ return (root||document).querySelector(sel); }
 export function qsa(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
 

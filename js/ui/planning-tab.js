@@ -16,7 +16,7 @@ import {getPrefs, setPref} from '../data/session.js';
 import {urgencyOf, byUrgency} from '../domain/urgency.js';
 
 import {Store} from '../data/store.js';
-import {qs, qsa, escapeHtml, optionsHtml, icon, toast, autoFocus, syncCollapsible} from './dom.js';
+import {qs, qsa, escapeHtml, optionsHtml, icon, toast, autoFocus} from './dom.js';
 import {askAmount, openModal} from './modal.js';
 import {moreMenu} from './commitments-tab.js';
 import {renderDashboard, txRowHtml, compactMoney} from './home-tab.js';
@@ -240,7 +240,6 @@ export function calendarUrl(title, dateIso, details){
 }
 
 export function renderGoals(){
-  syncCollapsible('goalFormCard', State.goals.length > 0);
   refreshGoalRates();
   var counts = {};
   GOAL_FILTERS.forEach(function(f){ counts[f.id] = 0; });
@@ -252,7 +251,7 @@ export function renderGoals(){
   var grid = document.getElementById('goalGrid');
   var goals = byUrgency(State.goals.filter(function(g){ return goalStatus(g) === State.goalFilter; }), function(a, b){ return String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')); });
   if (!goals.length){
-    var empty = {andamento:'Nenhuma meta em andamento. Que tal criar a primeira acima?', concluidas:'Nenhuma meta concluída ainda. Você chega lá!', naobatidas:'Nenhuma meta com prazo vencido.', excluidas:'Nenhuma meta excluída.'};
+    var empty = {andamento:'Nenhuma meta em andamento. Toque em “Nova meta” para criar.', concluidas:'Nenhuma meta concluída ainda. Você chega lá!', naobatidas:'Nenhuma meta com prazo vencido.', excluidas:'Nenhuma meta excluída.'};
     grid.innerHTML = '<p class="empty-state">' + empty[State.goalFilter] + '</p>';
     return;
   }

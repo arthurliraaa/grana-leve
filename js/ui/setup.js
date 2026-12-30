@@ -111,9 +111,9 @@ async function stepMore(){
 }
 function go(id){
   if (id === 'vale'){ showTab('cartoes'); setTimeout(function(){ var f = document.getElementById('voucherForm'); if (f){ setFormOpen('voucherFormBox', true); f.scrollIntoView({block: 'center'}); autoFocus(document.getElementById('vName')); } }, 200); }
-  else if (id === 'fixas'){ showTab('lancamentos'); setTimeout(function(){ var b = document.getElementById('segbtn-fixas'); if (b) b.click(); }, 150); }
+  else if (id === 'fixas'){ showTab('lancamentos'); setTimeout(function(){ var b = document.getElementById('segbtn-fixas'); if (b) b.click(); setFormOpen('billFormCard', true); }, 150); }
   else if (id === 'limites') showTab('limites');
-  else if (id === 'metas') showTab('metas');
+  else if (id === 'metas'){ showTab('metas'); setFormOpen('goalFormCard', true); }
   else if (id === 'extrato'){ showTab('lancamentos'); withPart('statement', function(m){ m.openStatementImport(); }); }
   else if (id === 'avisos'){ showTab('perfil'); setTimeout(function(){ var h = document.getElementById('pfT10'); if (h) h.scrollIntoView({block: 'start'}); }, 200); }
 }

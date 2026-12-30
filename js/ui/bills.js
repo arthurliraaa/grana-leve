@@ -9,7 +9,7 @@ import {money, fmtMoney} from '../domain/money.js';
 import {todayKey, toDateKey, monthBounds, monthLabelOf, shiftMonthKey, formatDateBr, formatDateFull, validDateStr} from '../domain/dates.js';
 import {findById} from '../domain/util.js';
 import {invoiceFor, invoiceKeyFor, invoiceDates} from '../domain/cards.js';
-import {qs, escapeHtml, optionsHtml, labelOf, toast, syncCollapsible} from './dom.js';
+import {qs, escapeHtml, optionsHtml, labelOf, toast} from './dom.js';
 import {openModal, confirmAction} from './modal.js';
 
 // ctx: {state(), k(), paymentOptions(), applyPayment(tx, pay), catOptions(), catLabel(id), renderAll(), addTx(tx), removeTx(id)}
@@ -139,9 +139,8 @@ export function renderBills(){
   qs('#billMonthLabel').textContent = monthLabelOf(key);
   qs('#billPrev').disabled = offset <= -12;
   qs('#billNext').disabled = offset >= 12;
-  syncCollapsible('billFormCard', bills().length > 0);
   var wasOpen = qs('#billAll') && qs('#billAll').open;
-  qs('#billMonth').innerHTML = !bills().length ? '<p class="empty-state">Nenhuma conta fixa ainda. Cadastre acima (água, luz, internet, aluguel…).</p>' :
+  qs('#billMonth').innerHTML = !bills().length ? '<p class="empty-state">Nenhuma conta fixa ainda. Toque em “Nova conta fixa” para cadastrar água, luz, internet, aluguel…</p>' :
     (!occ.length ? '<p class="tx-meta">Nenhuma conta vence neste mês.</p>' :
       '<p class="card-sub">' + sum.count + ' conta(s) · total ' + fmtMoney(sum.total) + ' · já lançadas ' + fmtMoney(sum.paid) + ' · ainda vão entrar <strong>' + fmtMoney(sum.pending) + '</strong></p>' +
       occ.map(occRowHtml).join('')) +

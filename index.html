@@ -523,8 +523,7 @@
 
         <!-- Contas fixas (água, luz, internet, assinaturas…): gastos do mês, parte de Ganhos e gastos -->
       <div id="tab-fixas" class="subpanel" role="tabpanel" aria-labelledby="segbtn-fixas" hidden>
-        <p class="tab-intro">Luz, internet, aluguel, assinaturas: no dia de cada uma, o gasto entra sozinho.</p>
-        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="billFormCard" data-label="Nova conta fixa" aria-expanded="false" aria-controls="billFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova conta fixa</span></button>
+        <div class="intro-row"><p class="tab-intro">Luz, internet, aluguel, assinaturas: no dia de cada uma, o gasto entra sozinho.</p><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="billFormCard" data-label="Nova conta fixa" aria-expanded="false" aria-controls="billFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova conta fixa</span></button></div>
         <div class="card collapsible-form" id="billFormCard">
           <div class="card-head"><h3>Nova conta fixa</h3></div>
           <form id="billForm" class="new-item-form bill-form">
@@ -561,9 +560,8 @@
         <div class="card" id="secBanks">
           <div class="card-head">
             <h3>Bancos e cartões</h3>
-            <button class="btn btn-ghost btn-sm" type="button" id="transferBtn" hidden><svg class="ico"><use href="#i-swap"/></svg>Transferir entre contas</button>
+            <div class="card-head-tools"><button class="btn btn-ghost btn-sm" type="button" id="transferBtn" hidden><svg class="ico"><use href="#i-swap"/></svg>Transferir entre contas</button><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="bankFormBox" data-label="Novo banco ou cartão" aria-expanded="false" aria-controls="bankFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo banco ou cartão</span></button></div>
           </div>
-          <button type="button" class="btn btn-primary form-toggle" data-toggle-form="bankFormBox" data-label="Novo banco ou cartão" aria-expanded="false" aria-controls="bankFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo banco ou cartão</span></button>
           <div class="collapsible-form" id="bankFormBox">
           <p class="card-sub">Cadastre cada banco uma vez: o saldo da conta e, se tiver, o cartão de crédito do mesmo banco. Cartão sem conta, como o de uma loja? Marque só “Cartão de crédito”.</p>
           <form id="accountForm" class="new-item-form bank-form">
@@ -587,8 +585,7 @@
 
 
         <div class="card" id="secVouchers">
-          <div class="card-head"><h3>Vale-alimentação / refeição</h3></div>
-          <button type="button" class="btn btn-primary form-toggle" data-toggle-form="voucherFormBox" data-label="Novo vale" aria-expanded="false" aria-controls="voucherFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo vale</span></button>
+          <div class="card-head"><h3>Vale-alimentação / refeição</h3><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="voucherFormBox" data-label="Novo vale" aria-expanded="false" aria-controls="voucherFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo vale</span></button></div>
           <div class="collapsible-form" id="voucherFormBox">
           <p class="card-sub">Cadastre seu vale para saber quanto ainda tem de saldo. Gastos pagos com o vale entram aqui sozinhos e já vão para a categoria Alimentação.</p>
           <form id="voucherForm" class="new-item-form">
@@ -631,9 +628,8 @@
 
       <!-- Metas -->
       <div id="tab-metas" class="tab-panel" tabindex="-1" hidden>
-        <h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Metas</h2>
+        <div class="title-row"><h2 class="page-title"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Metas</h2><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="goalFormCard" data-label="Nova meta" aria-expanded="false" aria-controls="goalFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova meta</span></button></div>
         <p class="tab-intro">Junte dinheiro para um objetivo (uma viagem, a reserva de emergência) e acompanhe quanto falta, ou crie uma meta sem valor alvo para só ir juntando.</p>
-        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="goalFormCard" data-label="Nova meta" aria-expanded="false" aria-controls="goalFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova meta</span></button>
         <div class="card collapsible-form" id="goalFormCard">
           <div class="card-head"><h3>Nova meta</h3></div>
           <form id="goalForm" class="new-item-form">
@@ -662,8 +658,7 @@
         </div>
       <!-- Dívidas -->
       <div id="tab-dividas" class="subpanel" role="tabpanel" aria-labelledby="segbtn-dividas">
-        <p class="tab-intro">Empréstimos, financiamentos e acordos: registre cada pagamento e veja quanto falta.</p>
-        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="debtFormCard" data-label="Nova dívida" aria-expanded="false" aria-controls="debtFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova dívida</span></button>
+        <div class="intro-row"><p class="tab-intro">Empréstimos, financiamentos e acordos: registre cada pagamento e veja quanto falta.</p><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="debtFormCard" data-label="Nova dívida" aria-expanded="false" aria-controls="debtFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova dívida</span></button></div>
         <div class="import-charge">
           <label class="btn btn-ghost btn-sm" for="debtImportFile"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>Importar cobrança recebida</label>
           <input id="debtImportFile" type="file" accept=".json,application/json" class="sr-only">
@@ -689,8 +684,7 @@
 
       <!-- A receber -->
       <div id="tab-receber" class="subpanel" role="tabpanel" aria-labelledby="segbtn-receber" hidden>
-        <p class="tab-intro">Quem te deve e quanto. Dá para cobrar com uma mensagem pronta.</p>
-        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="recvFormCard" data-label="Novo valor a receber" aria-expanded="false" aria-controls="recvFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo valor a receber</span></button>
+        <div class="intro-row"><p class="tab-intro">Quem te deve e quanto. Dá para cobrar com uma mensagem pronta.</p><button type="button" class="btn btn-primary btn-sm form-toggle" data-toggle-form="recvFormCard" data-label="Novo valor a receber" aria-expanded="false" aria-controls="recvFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo valor a receber</span></button></div>
         <div class="card collapsible-form" id="recvFormCard">
           <div class="card-head"><h3>Novo valor a receber</h3></div>
           <form id="recvForm" class="new-item-form">
