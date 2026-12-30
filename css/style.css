@@ -2594,14 +2594,15 @@ body.modal-open .gr-corner, body.tut-open .gr-corner, body:has(#viewAuth:not([hi
 .tx-quick .chip.active{ background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight:700; }
 @media (max-width: 620px){ .tx-quick{ gap:6px; flex-wrap:nowrap; } .tx-quick .chip{ flex:1 1 auto; min-height:44px; padding-inline:6px; font-size:.82rem; white-space:nowrap; } }
 
-/* Compromissos no celular: sem textos de ajuda, a lista vem primeiro e o formulário abre por um botão. */
-.form-toggle{ display:none; }
+/* A lista vem primeiro: o formulário de cadastro abre por um botão (sem nada cadastrado, .empty deixa aberto). */
+.form-toggle{ display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0 0 14px; align-self:start; justify-self:start; }
+.form-toggle[aria-expanded="true"]{ background: var(--surface); color: var(--text-primary); border:1px solid var(--border); }
+.form-toggle[aria-expanded="true"] .ico{ display:none; }
+.collapsible-form:not(.open):not(.empty){ display:none; }
+.form-toggle:has(+ .collapsible-form.empty){ display:none; }
 @media (max-width: 620px){
   #tab-compromissos > .tab-intro, #tab-dividas > .tab-intro, #tab-receber > .tab-intro{ display:none; }
-  .form-toggle{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0 0 8px; }
-  .form-toggle[aria-expanded="true"]{ background: var(--surface); color: var(--text-primary); border:1px solid var(--border); }
-  .collapsible-form:not(.open):not(.empty){ display:none; }
-  .form-toggle:has(+ .collapsible-form.empty){ display:none; }
+  .form-toggle{ width:100%; margin:0 0 8px; }
   .import-charge{ margin-bottom:8px; }
 }
 

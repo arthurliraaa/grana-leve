@@ -17,7 +17,7 @@ import {buildBackup} from '../data/backup.js';
 import {loadSession, clearSession, getPrefs, setPref, setPrefsOwner} from '../data/session.js';
 
 import {captchaEnabled, getCaptchaToken, mountCaptcha} from './captcha.js';
-import {qs, qsa, escapeHtml, icon, saveFile, toast, toastAction, autoFocus} from './dom.js';
+import {qs, qsa, escapeHtml, icon, saveFile, toast, toastAction, autoFocus, setFormOpen} from './dom.js';
 import {openModal, confirmAction, attachCounters, enableSwipeClose} from './modal.js';
 import {editAccount, editVoucher, openTransfer, renderAccounts, renderVouchers, toggleInvoicePaid, undoBalanceAdjust, undoInvoiceAdvance, voucherNotYet, voucherReceived} from './accounts-tab.js';
 import {cardReport, editCard, renderCards} from './cards-tab.js';
@@ -635,9 +635,11 @@ async function clickHome(t, e){
     }
     if ((el = t.closest('[data-toggle-form]'))){
       var box = document.getElementById(el.getAttribute('data-toggle-form')), opening = !box.classList.contains('open');
-      box.classList.toggle('open', opening); el.setAttribute('aria-expanded', String(opening));
-      el.querySelector('span').textContent = opening ? 'Fechar o formulário' : el.getAttribute('data-label');
-      if (opening) el.scrollIntoView({block: 'start', behavior: 'smooth'});
+      setFormOpen(box.id, opening);
+      if (opening){
+        if (matchMedia('(max-width: 620px)').matches) el.scrollIntoView({block: 'start', behavior: 'smooth'});
+        autoFocus(box.querySelector('input, select'));
+      }
       return true;
     }
     if ((el = t.closest('[data-quick]'))){ setQuickFilter(el.getAttribute('data-quick')); return true; }
@@ -1080,9 +1082,7 @@ function wireNavigation(){
   document.addEventListener('reset', function(e){
     var box = e.target.closest && e.target.closest('.collapsible-form');
     if (!box || !box.classList.contains('open')) return;
-    box.classList.remove('open');
-    var b = document.querySelector('[data-toggle-form="' + box.id + '"]');
-    if (b){ b.setAttribute('aria-expanded', 'false'); b.querySelector('span').textContent = b.getAttribute('data-label'); }
+    setFormOpen(box.id, false);
   });
   window.addEventListener('popstate', syncFromAddress);
   document.addEventListener('click', function(e){

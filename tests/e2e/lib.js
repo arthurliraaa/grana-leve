@@ -30,7 +30,7 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function launch(){
   if (!CHROME) throw new Error('Chrome não encontrado. Defina CHROME_PATH.');
   const browser = await puppeteer.launch({executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--lang=pt-BR']});
-  const page = await browser.newPage();
+  const page = openFormsLikeAPerson(await browser.newPage());
   if (CLOCK_OFFSET) await page.evaluateOnNewDocument(off => {
     const R = Date, now = () => R.now() + off;
     window.Date = class extends R { constructor(...a){ if (a.length === 0) super(now()); else super(...a); } static now(){ return now(); } };
@@ -73,6 +73,21 @@ export async function signup(page, opts = {}){
   await sleep(300);
   return email;
 }
+// Formulários de cadastro ficam recolhidos: antes de digitar ou clicar num campo escondido, toca no botão que abre.
+function openFormsLikeAPerson(page){
+  for (const act of ['type', 'click']){
+    const original = page[act].bind(page);
+    page[act] = async (sel, ...rest) => {
+      await page.evaluate(s => {
+        let el = null; try { el = document.querySelector(s); } catch { return; }
+        const box = el && el.closest('.collapsible-form');
+        if (box && getComputedStyle(box).display === 'none') document.querySelector('[data-toggle-form="' + box.id + '"]').click();
+      }, sel);
+      return original(sel, ...rest);
+    };
+  }
+  return page;
+}
 // Aceita os termos no cadastro.
 export async function acceptTerms(page){
   await page.$eval('#signupTerms', el => { if (!el.checked) el.click(); });
@@ -104,7 +119,7 @@ export async function tab(page, name){
   if (await page.$eval(link, el => el.getBoundingClientRect().width > 0).catch(() => false)) await page.$eval(link, el => el.click());
   else await page.evaluate(r => { location.hash = '#/' + r; }, ROUTES[area]);
   await sleep(80);
-  if (sub) await page.click('#segbtn-' + sub);
+  if (sub) await page.$eval('#segbtn-' + sub, el => el.click());   // pelo elemento: rolada, a aba pode estar atrás da barra do topo
   await sleep(80);
 }
 // Ação que fica no menu ⋯ (Mais) de um cartão: abre o menu e clica.

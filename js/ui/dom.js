@@ -27,6 +27,12 @@ export function touchLayout(){ return typeof matchMedia === 'function' && matchM
 // Foco automático (ninguém tocou no campo): só no computador. No celular não faz nada.
 export function autoFocus(el){ if (el && !touchLayout()) el.focus(); }
 // Formulário de cadastro que recolhe no celular: sem nenhum item ele fica aberto (é o que há para fazer); com itens, abre pelo botão.
+// Abre ou fecha um formulário recolhido e acerta o texto do botão dele.
+export function setFormOpen(id, open){
+  var box = document.getElementById(id), b = document.querySelector('[data-toggle-form="' + id + '"]');
+  box.classList.toggle('open', open);
+  if (b){ b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Fechar o formulário' : b.getAttribute('data-label'); }
+}
 export function syncCollapsible(id, hasItems){ document.getElementById(id).classList.toggle('empty', !hasItems); }
 export function qs(sel, root){ return (root||document).querySelector(sel); }
 export function qsa(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }

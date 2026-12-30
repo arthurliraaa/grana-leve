@@ -7,7 +7,7 @@
  */
 import {fmtMoney} from '../domain/money.js';
 import {getPrefs, setPref} from '../data/session.js';
-import {escapeHtml, qs, toast, autoFocus} from './dom.js';
+import {escapeHtml, qs, toast, autoFocus, setFormOpen} from './dom.js';
 import {openModal} from './modal.js';
 import {State} from './state.js';
 import {showTab, withPart, renderAll} from './shell.js';
@@ -110,7 +110,7 @@ async function stepMore(){
   return r.go ? r : 'done';
 }
 function go(id){
-  if (id === 'vale'){ showTab('cartoes'); setTimeout(function(){ var f = document.getElementById('voucherForm'); if (f){ f.scrollIntoView({block: 'center'}); autoFocus(document.getElementById('vName')); } }, 200); }
+  if (id === 'vale'){ showTab('cartoes'); setTimeout(function(){ var f = document.getElementById('voucherForm'); if (f){ setFormOpen('voucherFormBox', true); f.scrollIntoView({block: 'center'}); autoFocus(document.getElementById('vName')); } }, 200); }
   else if (id === 'fixas'){ showTab('lancamentos'); setTimeout(function(){ var b = document.getElementById('segbtn-fixas'); if (b) b.click(); }, 150); }
   else if (id === 'limites') showTab('limites');
   else if (id === 'metas') showTab('metas');

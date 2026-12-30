@@ -76,7 +76,7 @@ L.run(async ({page}) => {
   L.ok(await L.noHorizontalScroll(page), 'sem rolagem lateral');
   await page.setViewport({width: 1200, height: 900});
   await L.tab(page, 'dividas'); await L.sleep(300);
-  L.ok(await page.$eval('#debtFormCard', e => getComputedStyle(e).display !== 'none') && await page.$eval('#tab-dividas .form-toggle', e => getComputedStyle(e).display === 'none'), 'no computador o formulário continua à vista (sem botão)');
+  L.ok(await page.$eval('#debtFormCard', e => getComputedStyle(e).display === 'none') && await page.$eval('#tab-dividas .form-toggle', e => getComputedStyle(e).display !== 'none'), 'no computador também: formulário recolhido e botão à vista');
   await page.setViewport(phone);
 
   L.section('Fechamento do mês');

@@ -13,7 +13,7 @@ import {invoiceLabel} from '../domain/cards.js';
 import {badgeHtml, pickerHtml, readPicker, wirePicker} from './brand-picker.js';
 import {lookOf, detectBank} from '../domain/brands.js';
 import {Store} from '../data/store.js';
-import {escapeHtml, icon, optionsHtml, qs, qsa, toast} from './dom.js';
+import {escapeHtml, icon, optionsHtml, qs, qsa, toast, syncCollapsible} from './dom.js';
 import {confirmAction, openModal} from './modal.js';
 import {cardHtml, readCardFields, renderCards, renderWalletSummary} from './cards-tab.js';
 import {moreMenu} from './commitments-tab.js';
@@ -80,6 +80,7 @@ export function renderBanks(){
   document.getElementById('transferBtn').hidden = State.accounts.length < 2;
   var wrap = document.getElementById('bankList');
   var groups = bankGroups();
+  syncCollapsible('bankFormBox', groups.length > 0);
   if (!groups.length){ wrap.innerHTML = '<p class="empty-state">Nenhum banco cadastrado. Adicione acima a conta e, se tiver, o cartão de crédito.</p>'; return; }
   // Um bloco por banco: nome e ícone uma vez no cabeçalho; a cor da marca é só uma faixa fina na lateral;
   // conta e cartão em seções compactas separadas por uma linha.

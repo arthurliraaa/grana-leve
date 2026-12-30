@@ -524,7 +524,8 @@
         <!-- Contas fixas (água, luz, internet, assinaturas…): gastos do mês, parte de Ganhos e gastos -->
       <div id="tab-fixas" class="subpanel" role="tabpanel" aria-labelledby="segbtn-fixas" hidden>
         <p class="tab-intro">Luz, internet, aluguel, assinaturas: no dia de cada uma, o gasto entra sozinho.</p>
-        <div class="card">
+        <button type="button" class="btn btn-primary form-toggle" data-toggle-form="billFormCard" data-label="Nova conta fixa" aria-expanded="false" aria-controls="billFormCard"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova conta fixa</span></button>
+        <div class="card collapsible-form" id="billFormCard">
           <div class="card-head"><h3>Nova conta fixa</h3></div>
           <form id="billForm" class="new-item-form bill-form">
             <div class="field"><label for="billCat">Categoria</label><select id="billCat"></select></div>
@@ -562,6 +563,8 @@
             <h3>Bancos e cartões</h3>
             <button class="btn btn-ghost btn-sm" type="button" id="transferBtn" hidden><svg class="ico"><use href="#i-swap"/></svg>Transferir entre contas</button>
           </div>
+          <button type="button" class="btn btn-primary form-toggle" data-toggle-form="bankFormBox" data-label="Novo banco ou cartão" aria-expanded="false" aria-controls="bankFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo banco ou cartão</span></button>
+          <div class="collapsible-form" id="bankFormBox">
           <p class="card-sub">Cadastre cada banco uma vez: o saldo da conta e, se tiver, o cartão de crédito do mesmo banco. Cartão sem conta, como o de uma loja? Marque só “Cartão de crédito”.</p>
           <form id="accountForm" class="new-item-form bank-form">
             <div class="field f-half"><label for="accName">Nome do banco</label><input id="accName" type="text" maxlength="40" placeholder="Ex: Nubank, Itaú, Caixa" required></div>
@@ -578,12 +581,15 @@
             <div class="f-full brand-panel" id="bankLookPanel" hidden><div id="accPickerWrap"></div></div>
             <div class="f-submit"><button class="btn btn-primary" type="submit">Adicionar</button></div>
           </form>
+          </div>
           <div id="bankList" class="stack-lg bank-list"></div>
         </div>
 
 
         <div class="card" id="secVouchers">
           <div class="card-head"><h3>Vale-alimentação / refeição</h3></div>
+          <button type="button" class="btn btn-primary form-toggle" data-toggle-form="voucherFormBox" data-label="Novo vale" aria-expanded="false" aria-controls="voucherFormBox"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo vale</span></button>
+          <div class="collapsible-form" id="voucherFormBox">
           <p class="card-sub">Cadastre seu vale para saber quanto ainda tem de saldo. Gastos pagos com o vale entram aqui sozinhos e já vão para a categoria Alimentação.</p>
           <form id="voucherForm" class="new-item-form">
             <div class="field"><label for="vName">Nome</label><input id="vName" type="text" maxlength="30" placeholder="Ex: VR, Alelo" required></div>
@@ -593,6 +599,7 @@
             <div class="field"><label class="check" style="margin-top:22px"><input type="checkbox" id="vCarry" checked> Saldo acumula de um mês para o outro</label></div>
             <div class="f-submit"><button class="btn btn-primary" type="submit">Adicionar vale</button></div>
           </form>
+          </div>
           <div id="voucherList" class="stack-lg" style="margin-top:14px"></div>
         </div>
         <div id="cardsPdf" class="card-pdf-end"></div>
