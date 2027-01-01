@@ -82,7 +82,7 @@ Toda página da web é feita de três coisas:
 | Linguagem | Papel | Analogia | No projeto |
 | --- | --- | --- | --- |
 | **HTML** | O conteúdo e a estrutura: títulos, botões, campos | O esqueleto e as paredes de uma casa | `index.html` |
-| **CSS** | A aparência: cores, tamanhos, posição, modo escuro | A pintura e a decoração | `css/style.css` |
+| **CSS** | A aparência: cores, tamanhos, posição, modo escuro | A pintura e a decoração | pasta `css/` (começa em `style.css`) |
 | **JavaScript** | O comportamento: o que acontece quando você clica | A eletricidade e os encanamentos | `js/` |
 
 O navegador lê o HTML, monta uma árvore chamada **DOM** (Document Object Model: cada elemento da página vira um "objeto"
@@ -547,7 +547,7 @@ Os caminhos abaixo são relativos à pasta do projeto.
 ### Mapa mental das pastas
 
 ```
-index.html          as telas (HTML)                       css/style.css   a aparência
+index.html          as telas (HTML)                       css/            a aparência
 js/app.js           a porta de entrada
 js/domain/          REGRAS (funções puras, sem tela)      tests/unit/     testes das regras
 js/data/            ONDE OS DADOS FICAM (nuvem/navegador)  tests/e2e/      testes no Chrome de verdade
@@ -620,7 +620,7 @@ com o Console aberto. Depois **desfaça** com `git restore`.
 
 ### Etapa 5. Planejamento e compromissos (3 h)
 
-**Leia:** `js/domain/budgets.js` e `js/ui/planning-tab.js` (Planejar gastos e Metas) → `goals.js` e `investments.js` → `receivables.js` com `commitments-tab.js`
+**Leia:** `js/domain/budgets.js` e `js/ui/planning-tab.js` (Orçamento e Metas) → `goals.js` e `investments.js` → `receivables.js` com `commitments-tab.js`
 (Me devem / Eu devo) → `bills.js` (contas fixas) → `advice.js` com `advice-tab.js` (os Conselhos, regras sobre os seus gastos) → `simulate.js` com `simulator.js`.
 
 **Para entender:** cada área tem o par "regras em `domain/`" + "tela em `ui/`". Procure sempre o par.
@@ -694,7 +694,7 @@ Use esta tabela quando quiser achar "onde está o código de X".
 | Gráficos e detalhes do mês | `transactions.js` | `dash-charts.js`, `dash-details.js`, `charts.js` |
 | Contas, cartões, faturas | `accounts.js`, `cards.js`, `brands.js`, `vouchers.js` | `accounts-tab.js`, `cards-tab.js`, `brand-picker.js` |
 | Contas fixas | `bills.js` | `bills.js` |
-| Planejar gastos | `budgets.js` | `planning-tab.js` |
+| Orçamento | `budgets.js` | `planning-tab.js` |
 | Metas e investimentos | `goals.js`, `investments.js` | `planning-tab.js` |
 | Me devem / Eu devo, cobranças | `receivables.js` | `commitments-tab.js`, `share-charge.js`, `shared-sync.js` |
 | Conselhos | `advice.js` | `advice-tab.js` |

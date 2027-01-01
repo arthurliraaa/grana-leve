@@ -1,4 +1,4 @@
-// Ordem da lista de Ganhos e gastos: mais recentes, ordem de cadastro ou maior valor (lembrada).
+// Ordem da lista do Extrato: mais recentes, ordem de cadastro ou maior valor (lembrada).
 import * as L from './lib.js';
 
 L.run(async ({page}) => {

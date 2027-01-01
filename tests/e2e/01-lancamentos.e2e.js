@@ -46,7 +46,7 @@ L.run(async ({page}) => {
   await page.click('#txList [data-edit-tx]'); await L.sleep(150);
   await page.click('#mType button[data-type="income"]'); await L.sleep(80);
   L.ok(await page.$eval('#mPayField', el => el.hidden), 'forma de pagamento some para ganho');
-  L.ok(await page.$eval('#mCategory', el => el.value) === 'salario', 'categorias de ganho aparecem');
+  L.ok(await page.$eval('#mCategory', el => el.value === '' && [...el.options].some(o => o.value === 'salario')), 'categorias de ganho aparecem, sem nenhuma marcada');
   await L.submitModal(page);
   d = await L.db(page);
   L.ok(d.transactions[0].type === 'income' && d.transactions[0].paymentMethod === null, 'virou ganho sem forma de pagamento');
@@ -61,7 +61,7 @@ L.run(async ({page}) => {
   L.ok(/Já existe/.test(await L.modalError(page)), 'nome repetido é recusado');
   await L.closeModal(page);
   await L.tab(page, 'limites');
-  L.ok(/Pets/.test(await L.text(page, '#budgetList')), 'categoria nova aparece em Planejar gastos');
+  L.ok(/Pets/.test(await L.text(page, '#budgetList')), 'categoria nova aparece no Orçamento');
 
   L.section('Personalizar categoria criada: nome, emoji e cor');
   await L.tab(page, 'lancamentos');
@@ -129,6 +129,7 @@ L.run(async ({page}) => {
   await L.tab(page, 'lancamentos');
   const id1 = await page.$eval('#txList [data-edit-tx]', el => el.getAttribute('data-edit-tx'));
   L.ok(parts.some(t => t.id === id1), 'primeiro item do mês é a parcela');
+  await L.openNotes(page);
   await page.click('#txList [data-edit-tx]'); await L.sleep(150);
   L.ok(!(await page.$eval('#mAmount', el => el.disabled)) && await page.$eval('#mDate', el => el.disabled) && await page.$('#modalRoot [data-m-group]') !== null, 'valor da parcela editável, data travada e “Editar a compra inteira” disponível');
   L.ok(/Parcela 1 de 3/.test(await L.text(page, '#modalRoot')), 'aviso mostra a parcela');
@@ -157,11 +158,11 @@ L.run(async ({page}) => {
       const a = g.getBoundingClientRect(), b = p.getBoundingClientRect();
       return {off: Math.abs((a.left + a.width / 2) - (b.left + b.width / 2)), ta: getComputedStyle(p).textAlign};
     }, grid);
-    if (!c && tb === 'dividas'){ L.ok(/parcelada\(s\) no cartão/.test(await L.text(page, '#installDebtWrap')), 'Dívidas avisa que as parceladas ficam nos cartões (sem repetir a lista)'); continue; }
+    if (!c && tb === 'dividas'){ L.ok(/compras? parceladas? no cartão/.test(await L.text(page, '#installDebtWrap')), 'Dívidas avisa que as parceladas ficam nos cartões (sem repetir a lista)'); continue; }
     L.ok(c && c.off < 2 && c.ta === 'center', 'mensagem vazia de ' + tb + ' centralizada');
   }
   await L.tab(page, 'aprenda');
-  L.ok(await page.$eval('.disclaimer', el => getComputedStyle(el).textAlign) === 'center', 'aviso de conteúdo educativo centralizado');
+  L.ok(await page.$eval('#tab-aprenda .disclaimer', el => /Não é recomendação de investimento/.test(el.textContent) && el.getBoundingClientRect().height > 0 && parseFloat(getComputedStyle(el).fontSize) >= 13), 'aviso de conteúdo educativo à vista e legível');
   L.ok(await page.$eval('.tab-intro', el => getComputedStyle(el).textAlign) === 'justify', 'textos de introdução justificados');
   L.ok(await page.$eval('.tip-card p', el => getComputedStyle(el).textAlign) === 'justify', 'dicas justificadas (abrem ao tocar)');
 

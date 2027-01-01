@@ -61,7 +61,7 @@ export function renderLanding(){
 /* ---------- O Grana no cantinho de toda tela ---------- */
 // Dicas por tela (as de quem já tem conta). Cada uma abre a explicação do assunto ao toque.
 var TIPS_BY_TAB = {
-  dashboard: [{text: 'Toque nos cartões do resumo para ver os detalhes do mês.', topic: 'relatorios'}, {text: 'Calcule o seu salário líquido em “Previstas”: tem 13º e férias.', topic: 'salario'}],
+  dashboard: [{text: 'Quer ver para onde foi o dinheiro do mês? Está tudo em Relatórios.', topic: 'relatorios'}, {text: 'Calcule o seu salário líquido em “Previstas”: tem 13º e férias.', topic: 'salario'}],
   lancamentos: [{text: 'Dá para importar o extrato do banco: o OFX ou o CSV são os mais exatos.', topic: 'importar'}, {text: 'Escreva “gastei 30 no mercado” e o app entende.', topic: 'lancar'}, {text: 'Antes de uma compra grande, experimente a guia Simular.', topic: 'simular'}],
   cartoes: [{text: 'Com o fechamento e o vencimento, o app separa cada compra na fatura certa.', topic: 'cartoes'}, {text: 'Cadastre mais de um banco: o saldo de cada conta aparece aqui.', topic: 'contas'}],
   limites: [{text: 'Defina limites por categoria e o app avisa quando chegar perto.', topic: 'planejar'}],
@@ -84,22 +84,48 @@ function ensureCorner(){
   cornerEl = document.createElement('div');
   cornerEl.id = 'granaCorner'; cornerEl.className = 'gr-corner'; cornerEl.hidden = true;
   cornerEl.innerHTML = '<div class="gr-corner-bubble" id="granaCornerBubble" role="status" hidden></div>' +
-    '<div class="gr-corner-box"><button type="button" class="gr-corner-hide" data-gr-hide aria-label="Esconder o botão de dúvidas" title="Esconder">×</button>' +
+    '<div class="gr-corner-box"><button type="button" class="gr-corner-hide" data-gr-hide aria-label="Esconder o botão de dúvidas" title="Esconder">' + icon('x') + '</button>' +
     '<button type="button" class="gr-corner-btn" data-gr-corner aria-label="Tirar uma dúvida">' + mascotSvg('idle') + '</button></div>';
   document.body.appendChild(cornerEl);
+  window.addEventListener('scroll', dodgeSoon, {passive: true});
+  window.addEventListener('resize', dodgeSoon);
   return cornerEl;
+}
+// O Grana flutua por cima da tela: se parou em cima de algo que se toca (botão, link, campo), sobe um pouco até achar um espaço livre.
+// Sem espaço por perto, sai de lado até a tela andar de novo.
+var dodgeT = 0, LIFTS = [0, 64, 128, 192, 256];
+function dodgeSoon(){ clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 140); }
+function dodge(){
+  if (!cornerEl || cornerEl.hidden || modalOpenNow()) return;
+  // Mede pelo lugar de origem (layout), sem o deslocamento que já estiver aplicado.
+  var box = cornerEl.querySelector('.gr-corner-box'), w = box.offsetWidth, h = box.offsetHeight;
+  var x1 = cornerEl.offsetLeft + cornerEl.offsetWidth - w, y1 = cornerEl.offsetTop + cornerEl.offsetHeight - h;
+  function free(lift){
+    return ![[.5, .5], [0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.5, 1], [0, .5], [1, .5]].some(function(p){
+      return document.elementsFromPoint(x1 + w * p[0], y1 - lift + h * p[1]).some(function(el){ return !cornerEl.contains(el) && !!el.closest('a, button, input, select, textarea, summary, label, [role=button], [data-id]'); });
+    });
+  }
+  var lift = LIFTS.filter(free)[0], away = lift === undefined;
+  cornerEl.style.setProperty('--lift-up', (away ? 0 : -lift) + 'px');
+  cornerEl.classList.toggle('is-away', away);
+  if (away) cornerEl.setAttribute('inert', ''); else cornerEl.removeAttribute('inert');
 }
 function bubble(text, topic, ms){
   var b = document.getElementById('granaCornerBubble'); if (!b || !cornerEl || cornerEl.hidden) return;
-  b.innerHTML = '<span>' + escapeHtml(text) + '</span><button type="button" class="gr-corner-x" data-gr-bubble-close aria-label="Fechar a dica">×</button>';
+  b.innerHTML = '<span>' + escapeHtml(text) + '</span><button type="button" class="gr-corner-x" data-gr-bubble-close aria-label="Fechar a dica">' + icon('x') + '</button>';
   b.setAttribute('data-topic', topic || ''); b.hidden = false; b.classList.remove('gr-pop'); void b.offsetWidth; b.classList.add('gr-pop');
   setMood(cornerEl.querySelector('.gr-svg'), 'happy', 1500);
   clearTimeout(hideT);
   hideT = setTimeout(function(){ b.hidden = true; }, ms || 7500);
 }
+function stageInView(){
+  var el = document.getElementById('lpStage'), r = el && el.getBoundingClientRect();
+  return !!r && r.width > 0 && r.bottom > 80 && r.top < window.innerHeight - 80;
+}
 function scheduleTip(first){
   clearTimeout(tipT);
   tipT = setTimeout(function(){
+    if (!State.session && stageInView()){ scheduleTip(true); return; }   // não cobre o celular animado da página inicial
     if (cornerEl && !cornerEl.hidden && !document.hidden && !modalOpenNow()){
       var list = tipsNow(), tip;
       if (!greetedCorner && State.session && firstName()){ greetedCorner = true; tip = {text: 'Oi, ' + firstName() + '! Ficou com dúvida? Pergunte aqui.', topic: ''}; }
@@ -116,7 +142,7 @@ export function syncCorner(){
   if (!State.session && landingBig && landingBig._inView) show = false;   // na página inicial, o Grana grande já está à vista
   if (!show){ if (cornerEl){ cornerEl.hidden = true; var b0 = document.getElementById('granaCornerBubble'); if (b0) b0.hidden = true; } clearTimeout(tipT); return; }
   var first = !cornerEl || cornerEl.hidden;
-  ensureCorner().hidden = false;
+  ensureCorner().hidden = false; dodgeSoon();
   if (first){ cornerEl.classList.remove('gr-enter'); void cornerEl.offsetWidth; cornerEl.classList.add('gr-enter'); scheduleTip(true); }
 }
 export function openGrana(topic){
@@ -139,7 +165,7 @@ export function renderNewsCard(){
   el.hidden = !rel;
   if (!rel){ el.innerHTML = ''; return; }
   el.innerHTML = '<button type="button" class="news-line" data-news-open>' + icon('bolt') + '<span>Novidades: ' + escapeHtml(rel.title) + '</span></button>' +
-    '<button type="button" class="news-x" data-news-close aria-label="Fechar as novidades" title="Fechar">×</button>';
+    '<button type="button" class="news-x" data-news-close aria-label="Fechar as novidades" title="Fechar">' + icon('x') + '</button>';
 }
 
 /* ---------- eventos (delegados no documento) ---------- */

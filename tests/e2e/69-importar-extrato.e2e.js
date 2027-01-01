@@ -51,7 +51,7 @@ L.run(async ({page}) => {
 
   L.section('Extrato de conta (OFX)');
   await open();
-  L.ok(/Importar extrato/.test(await L.modalTitle(page)), 'Ganhos e gastos tem “Importar extrato”');
+  L.ok(/Importar extrato/.test(await L.modalTitle(page)), 'Extrato tem “Importar extrato”');
   await upload(junkPath);
   L.ok(/Não reconheci as colunas/.test(await L.text(page, '#isErr')) && await page.$eval('#isReview', e => e.disabled), 'arquivo que não é extrato dá um aviso e não deixa continuar');
   await upload(ofxPath);

@@ -66,7 +66,7 @@ L.run(async ({page}) => {
   L.ok(maria && maria.installments === 3 && maria.installmentAmount === 200 && maria.totalAmount === 600, 'salvo com 3 parcelas de 200');
   L.ok(await page.$eval('#recvInstall', el => el.value) === '1' && await page.$eval('#recvModeField', el => el.hidden), 'formulário volta ao normal depois de salvar');
   let cardTxt = await L.text(page, '#recvGrid');
-  L.ok(/Parcela 1 de 3 · R\$\s?200,00 · vence/.test(cardTxt) && cardTxt.includes(L.br(first)), 'card mostra parcela 1 de 3 e o vencimento');
+  L.ok(/Parcela 1 de 3 · R\$\s?200,00 · vence/.test(cardTxt) && cardTxt.includes(L.br(first).slice(0, 5)), 'card mostra parcela 1 de 3 e o vencimento');
   L.ok(/· 3x/.test(cardTxt), 'etiqueta mostra 3x');
 
   L.section('Registrar recebimento: valor da parcela ou outro valor');
@@ -83,7 +83,7 @@ L.run(async ({page}) => {
   L.ok(maria.receivedAmount === 200, 'registrou 200');
   L.ok(d.transactions.some(t => t.type === 'income' && t.amount === 200 && /Maria/.test(t.description)), 'lançou o ganho');
   cardTxt = await L.text(page, '#recvGrid');
-  L.ok(/Parcela 2 de 3/.test(cardTxt) && cardTxt.includes(L.br(L.plusMonths(first, 1))), 'passou para a parcela 2 com vencimento no mês seguinte');
+  L.ok(/Parcela 2 de 3/.test(cardTxt) && cardTxt.includes(L.br(L.plusMonths(first, 1)).slice(0, 5)), 'passou para a parcela 2 com vencimento no mês seguinte');
   await page.click('[data-recv-get="' + maria.id + '"]'); await L.sleep(150);
   await page.click('input[name=mode][value=outro]'); await L.sleep(80);
   L.ok(!(await page.$eval('#rcvOtherField', el => el.hidden)), '“Outro valor” mostra o campo');
@@ -154,5 +154,5 @@ L.run(async ({page}) => {
   await L.setVal(page, '#recvInstall', '2');
   L.ok(await L.noHorizontalScroll(page), 'A receber cabe na tela com as opções de parcela');
   await L.tab(page, 'lancamentos');
-  L.ok(await L.noHorizontalScroll(page), 'Ganhos e gastos cabe na tela');
+  L.ok(await L.noHorizontalScroll(page), 'Extrato cabe na tela');
 });

@@ -4,7 +4,7 @@
  */
 import {moreMenu} from './commitments-tab.js';
 import {todayKey, formatDateBr, monthLabelOf, shiftMonthKey} from '../domain/dates.js';
-import {money, fmtMoney} from '../domain/money.js';
+import {money, fmtMoney, sumMoney} from '../domain/money.js';
 import {findById} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
@@ -12,8 +12,11 @@ import {invoiceKeyFor, invoiceDates, invoiceLabel} from '../domain/cards.js';
 import {pickerHtml, readPicker, wirePicker} from './brand-picker.js';
 
 import {Store} from '../data/store.js';
-import {qs, escapeHtml, optionsHtml, labelOf, icon, resolveVar, saveFile, toast} from './dom.js';
+import {lookOf, contrastRatio} from '../domain/brands.js';
+import {qs, qsa, escapeHtml, optionsHtml, labelOf, icon, inkOn, resolveVar, saveFile, toast} from './dom.js';
 import {openModal} from './modal.js';
+import {calm, countMoney} from './motion.js';
+import {valuesHidden} from './privacy.js';
 import {pdfWriter, pdfReady} from './pdf.js';
 import {invoicePdfButtonsHtml} from './reports.js';
 import {wireTooltips} from './charts.js';
@@ -144,6 +147,41 @@ export async function cardReport(cardId){
   });
 }
 
+/* ---------- A arte do cartão ---------- */
+// Fundo na cor do banco e tinta por cima com contraste AA para qualquer cor: nas cores do meio do caminho, em que nem o branco
+// nem o preto alcançam 4,5, o fundo escurece (ou clareia) só o necessário.
+export function cardPaint(c){
+  var bg = lookOf(c).color || '#0a5044', ink = inkOn(bg), to = ink === '#ffffff' ? 0 : 255;
+  for (var i = 0; i < 20 && contrastRatio(bg, ink) < 4.8; i++) bg = '#' + [1, 3, 5].map(function(n){
+    var v = parseInt(bg.slice(n, n + 2), 16);
+    return ('0' + Math.round(v + (to - v) * .06).toString(16)).slice(-2);
+  }).join('');
+  return {bg: bg, ink: ink};
+}
+// Fatura anterior à atual que já fechou e ainda não foi paga: {key, left, status} ou null.
+export function unpaidBefore(c){
+  var key = shiftMonthKey(invoiceKeyFor(todayKey(), c), -1), status = invoiceStatus(c, key);
+  var left = status === 'paga' ? 0 : Cards.invoiceLeft(State.transactions, c, key);
+  return left > 0.004 ? {key: key, left: left, status: status} : null;
+}
+function monthName(key, c){ return invoiceLabel(key, c).split(' ')[0]; }
+// O desenho do cartão: nome, fatura atual, vencimento e quanto do limite está usado. O estilo está em css/accounts.css (.card-art)
+// e serve em qualquer tela. opts: {tag: 'div' (padrão), 'button' ou 'a', attrs: 'data-x="1" aria-pressed="true"', cls: 'classe extra',
+// from: % de onde a barra parte (padrão 0)}.
+export function cardArtHtml(c, opts){
+  var o = opts || {}, tag = o.tag || 'div', paint = cardPaint(c), key = invoiceKeyFor(todayKey(), c), status = invoiceStatus(c, key);
+  var value = fmtMoney(status === 'paga' ? Cards.invoiceTotal(State.transactions, c, key) : Cards.invoiceLeft(State.transactions, c, key));
+  var limit = Number(c.limit) || 0, pct = limit > 0 ? Math.round(100 * Math.min(1, Math.max(0, cardUsed(c) / limit))) : 0;
+  var month = monthName(key, c), before = unpaidBefore(c), due = formatDateBr(invoiceDates(key, c).due).slice(0, 5);
+  return '<' + tag + (tag === 'button' ? ' type="button"' : '') + ' class="card-art' + (o.cls ? ' ' + o.cls : '') + '" style="--card:' + paint.bg + ';--ink:' + paint.ink + '"' + (o.attrs ? ' ' + o.attrs : '') + '>' +
+    '<span class="ca-top"><b class="ca-name">' + escapeHtml(c.name) + '</b><span class="ca-mini tabular" aria-hidden="true">' + value + '</span>' +
+      '<svg class="ca-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5a5 5 0 0 1 0 5M10 7a9 9 0 0 1 0 10M14 4.5a13 13 0 0 1 0 15"/></svg></span>' +
+    '<span class="ca-main"><span class="ca-lbl">Fatura de ' + month + (status === 'paga' ? ', paga' : status === 'fechada' ? ', fechada' : '') + '</span><strong class="tabular">' + value + '</strong></span>' +
+    '<span class="ca-foot tabular"><span>' + (before ? 'Falta pagar ' + monthName(before.key, c) : (status === 'vencida' ? 'Venceu ' : 'Vence ') + due) + '</span>' +
+      '<span>' + (limit > 0 ? pct + '% do limite' : 'Sem limite informado') + '</span></span>' +
+    (limit > 0 ? '<span class="ca-bar" aria-hidden="true"><i style="--from:' + (o.from || 0) + '%;width:' + pct + '%"></i></span>' : '') + '</' + tag + '>';
+}
+
 /* ---------- Cartões e faturas ---------- */
 
 export var INVOICE_PILL = {aberta:'good', fechada:'warning', vencida:'critical', paga:'good'};
@@ -160,40 +198,50 @@ function mineLineHtml(card, key, status, left){
 // Quadro “Mês que vem”: faturas que já vencem lá, contas fixas previstas (observação) e como o mês ficaria.
 function nextMonthHtml(next, cash, after, afterMine){
   function neg(v){ return '<strong class="tabular ' + (v < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(v) + '</strong>'; }
+  function line(label, value, note, cls){ return '<div class="ws-next-line' + (cls ? ' ' + cls : '') + '"><span>' + label + (note ? '<small class="tx-meta">' + note + '</small>' : '') + '</span><span class="ws-next-val">' + value + '</span></div>'; }
+  function plain(v){ return '<strong class="tabular">' + fmtMoney(v) + '</strong>'; }
   var hasMine = next.mine < next.total - 0.004 || Math.abs(after - afterMine) >= 0.005;
   var out = money(next.total + next.fixedTotal), outMine = money(next.total - next.owed + next.fixedTotal);
-  var lines = '<span class="ws-next-title">Mês que vem · ' + monthLabelOf(next.key) + '</span>' +
-    (next.total > 0 ? '<span class="ws-next-line">Faturas dos cartões: <strong class="tabular">' + fmtMoney(next.total) + '</strong>' + (next.mine < next.total - 0.004 ? ', dos quais <strong class="tabular">' + fmtMoney(next.mine) + '</strong> são seus' : '') + '</span>' : '') +
-    (next.fixedTotal > 0 ? '<span class="ws-next-line">Contas fixas previstas: <strong class="tabular">' + fmtMoney(next.fixedTotal) + '</strong> <small class="tx-meta">(' + next.fixed.slice(0, 4).map(function(o){ return escapeHtml(o.name) + ' ' + fmtMoney(o.amount); }).join(', ') + (next.fixed.length > 4 ? ' e mais ' + (next.fixed.length - 4) : '') + '; ainda não lançadas)</small></span>' : '') +
-    (next.incomeTotal > 0 ? '<span class="ws-next-line">Ganhos previstos: <strong class="tabular">' + fmtMoney(next.incomeTotal) + '</strong></span>' : '');
+  function both(a, b){ return neg(a) + (hasMine ? '<small class="tx-meta">ou ' + neg(b) + ' se te devolverem</small>' : ''); }
+  var lines = (next.total > 0 ? line('Faturas dos cartões: ', plain(next.total) + (next.mine < next.total - 0.004 ? '<small class="tx-meta">dos quais ' + plain(next.mine) + ' são seus</small>' : '')) : '') +
+    (next.fixedTotal > 0 ? line('Contas fixas previstas: ', plain(next.fixedTotal), next.fixed.slice(0, 4).map(function(o){ return escapeHtml(o.name) + ' ' + fmtMoney(o.amount); }).join(', ') + (next.fixed.length > 4 ? ' e mais ' + (next.fixed.length - 4) : '') + '; ainda não lançadas') : '') +
+    (next.incomeTotal > 0 ? line('Ganhos previstos: ', plain(next.incomeTotal)) : '');
   if (cash !== null){
-    lines += '<span class="ws-next-line ws-next-total">Como ficaria, pagando faturas e contas fixas (' + fmtMoney(out) + ') com o que sobra hoje: ' + neg(money(after - out)) +
-      (hasMine ? ' (ou ' + neg(money(afterMine - outMine)) + ' se te devolverem)' : '') + '</span>';
-    if (next.incomeTotal > 0) lines += '<span class="ws-next-line">E com os ganhos previstos: ' + neg(money(after - out + next.incomeTotal)) + (hasMine ? ' (ou ' + neg(money(afterMine - outMine + next.incomeTotal)) + ')' : '') + '</span>';
+    lines += line('Como ficaria, pagando faturas e contas fixas', both(money(after - out), money(afterMine - outMine)), fmtMoney(out) + ' a menos do que sobra hoje', 'ws-next-total');
+    if (next.incomeTotal > 0) lines += line('E com os ganhos previstos', both(money(after - out + next.incomeTotal), money(afterMine - outMine + next.incomeTotal)));
   }
-  return '<div class="ws-next">' + lines + '</div>';
+  return '<details class="ws-next card"><summary><span class="ws-next-title">Mês que vem <span class="tx-meta">' + monthLabelOf(next.key) + '</span></span>' +
+    '<span class="ws-next-sum">' + (cash !== null ? '<span class="tx-meta">ficaria com</span> ' + neg(money(after - out + next.incomeTotal)) : '<span class="tx-meta">a pagar</span> ' + plain(out)) + '</span>' + icon('chevron-right') + '</summary>' + lines + '</details>';
 }
 export function renderWalletSummary(){
   var el = document.getElementById('walletSummary');
   var pdfEnd = document.getElementById('cardsPdf');
   pdfEnd.innerHTML = State.cards.length ? invoicePdfButtonsHtml() : '';
   if (!State.accounts.length && !State.cards.length){ el.innerHTML = ''; return; }
+  var open = !!el.querySelector('.ws-next[open]');
   var mp = monthPayments(), next = nextMonthInvoices();
   var cash = State.accounts.length ? totalAccountsBalance() : null;
-  function box(label, value, sub, cls){ return '<div class="ws-box"><span class="tile-lbl">' + label + '</span><strong class="tabular ' + (cls || '') + '">' + fmtMoney(value) + '</strong>' + (sub ? '<span class="tile-sub">' + sub + '</span>' : '') + '</div>'; }
-  // Três caixas que se leem como uma conta: o que há nas contas − o que falta nas faturas do mês = o que sobra.
+  function box(label, value, sub, cls, id){ return '<div class="ws-box"><span class="tile-lbl">' + label + '</span><strong class="tabular ' + (cls || '') + '"' + (id ? ' data-count="' + id + '"' : '') + '>' + fmtMoney(value) + '</strong>' + (sub ? '<span class="tile-sub">' + sub + '</span>' : '') + '</div>'; }
+  // Três partes que se leem como uma conta: o que há nas contas − o que falta nas faturas do mês = o que sobra.
   var rest = mp.invoices, after = cash === null ? 0 : money(cash - rest), afterMine = cash === null ? 0 : money(cash - rest + mp.invoicesOwed), showCards = State.cards.length > 0;
-  el.innerHTML = '<div class="ws-eq">' +
-    (cash !== null ? box('Nas contas', cash, State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta'), cash < 0 ? 'neg-text' : '') : '') +
-    (showCards ? (cash !== null ? '<span class="ws-op" aria-hidden="true">−</span>' : '') + box('Faturas a pagar', rest, rest > 0 ? 'Desse total, seu: ' + fmtMoney(mp.invoicesMine) : 'nenhuma fatura a pagar neste mês') : '') +
-    (cash !== null && showCards ? '<span class="ws-op" aria-hidden="true">=</span>' + (Math.abs(after - afterMine) < 0.005 ? box('Sobra depois de pagar', after, '', after < 0 ? 'neg-text' : '') :
+  var withLimit = State.cards.filter(function(c){ return Number(c.limit) > 0; });
+  var limit = sumMoney(withLimit, function(c){ return c.limit; }), free = sumMoney(withLimit, freeLimit);
+  el.innerHTML = '<div class="ws-hero"><div class="ws-eq">' +
+    (cash !== null ? box('Nas contas', cash, State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta'), cash < 0 ? 'neg-text' : '', 'cash') : '') +
+    (showCards ? (cash !== null ? '<span class="ws-op" aria-hidden="true">−</span>' : '') + box('Faturas a pagar', rest, rest > 0 ? 'Desse total, seu: ' + fmtMoney(mp.invoicesMine) : 'nenhuma fatura a pagar neste mês', '', 'rest') : '') +
+    (cash !== null && showCards ? '<span class="ws-op" aria-hidden="true">=</span>' + (Math.abs(after - afterMine) < 0.005 ? box('Sobra depois de pagar', after, '', after < 0 ? 'neg-text' : '', 'after') :
       '<div class="ws-box"><span class="tile-lbl">Sobra depois de pagar <button type="button" class="info-i" data-explain="devolver" aria-label="O que significam os dois valores?">i</button></span><span class="tile-sub">' +
       two('Se ninguém devolver', after, after < 0 ? 'neg-text' : 'pos-text', true) + two('Se te devolverem', afterMine, afterMine < 0 ? 'neg-text' : 'pos-text', true) + '</span></div>') : '') +
     '</div>' +
+    (withLimit.length ? '<p class="ws-limit">Limite livre nos cartões: <strong class="tabular">' + fmtMoney(free) + '</strong> de <span class="tabular">' + fmtMoney(limit) + '</span></p>' : '') + '</div>' +
     (showCards && (next.total > 0 || next.fixedTotal > 0) ? nextMonthHtml(next, cash, after, afterMine) : '') +
     (showCards ? '<details class="ws-how"><summary><span class="info-i" aria-hidden="true">i</span> Como ler esses valores</summary><p class="ws-note">“Faturas a pagar” é o que ainda falta das faturas que vencem neste mês (o que você já pagou ou adiantou não entra), com tudo o que está nelas, inclusive a parte de outras pessoas. O que você paga abate primeiro a sua parte; “se te devolverem” soma a parte das outras pessoas que ainda não entrou numa conta.</p></details>' : '');
+  if (open && el.querySelector('.ws-next')) el.querySelector('.ws-next').open = true;
+  var vals = {cash: cash, rest: rest, after: after};
+  el.querySelectorAll('[data-count]').forEach(function(x){ var id = x.getAttribute('data-count'); countMoney(x, 'wallet-' + id, vals[id]); });
 }
-// Cartões aparecem dentro do bloco do banco (renderBanks, em accounts-tab.js).
+export function freeLimit(c){ return Math.max(0, money((Number(c.limit) || 0) - cardUsed(c))); }
+// Os cartões ficam abaixo dos bancos, na mesma lista (renderBanks, em accounts-tab.js).
 export function renderCards(){
   renderWalletSummary();
   renderBanks();
@@ -207,10 +255,76 @@ function dueNote(date, status){
   var d = daysUntil(date);
   return d < 0 ? 'venceu há ' + (-d) + (d === -1 ? ' dia' : ' dias') : d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : 'em ' + d + ' dias';
 }
-// Seção do cartão dentro do bloco do banco (o nome e o ícone ficam no cabeçalho do banco).
-// O que importa para pagar vem primeiro e grande: quanto falta da fatura e quando vence. O total,
-// o que já foi pago e o limite ficam menores; listas recolhidas; ações raras no menu ⋯.
-export function cardHtml(c){
+/* Mesa dos cartões: todos à vista (um embaixo do outro no computador, lado a lado no celular) e, ao lado, a fatura do escolhido.
+ * Trocar: tocar num cartão, setas do topo, setas do teclado ou, no celular, arrastar. As faturas de todos já vêm desenhadas
+ * (as dos outros ficam com hidden), então a troca é na hora e a pilha se move sem redesenhar a tela. */
+var picked = '';
+export function pickedCard(list){ return findById(list, picked) || list[0]; }
+export function cardDeskHtml(list, fromOf){
+  if (!list.length) return '';
+  var sel = pickedCard(list), many = list.length > 1, at = list.indexOf(sel);
+  return '<section class="card-desk" id="cardDesk" aria-label="Cartões de crédito">' +
+    '<div class="card-head"><h3>' + (many ? 'Cartões de crédito' : 'Cartão de crédito') + '</h3>' +
+      (many ? '<div class="deck-nav"><button type="button" class="icon-btn" data-card-step="-1" aria-label="Cartão anterior">' + icon('chevron-left') + '</button>' +
+        '<span class="tabular" id="deckPos" aria-live="polite">' + deckPos(at, list.length) + '</span>' +
+        '<button type="button" class="icon-btn" data-card-step="1" aria-label="Próximo cartão">' + icon('chevron-right') + '</button></div>' : '') + '</div>' +
+    '<div class="card-deck' + (many ? '' : ' is-single') + '"' + (many ? ' role="tablist" aria-label="Escolha o cartão"' : '') + '>' + list.map(function(c){
+      var on = c === sel;
+      return cardArtHtml(c, many ? {tag: 'button', from: fromOf(c), cls: on ? 'is-on' : '', attrs: 'role="tab" id="art-' + escapeHtml(c.id) + '" data-card-pick="' + escapeHtml(c.id) + '" aria-controls="cc-' + escapeHtml(c.id) + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '"'} : {from: fromOf(c), cls: 'is-on'});
+    }).join('') + '</div>' +
+    '<div class="card-panels">' + list.map(function(c){ return cardHtml(c, c !== sel, many, fromOf(c)); }).join('') + '</div></section>';
+}
+function deckPos(i, n){ return (i + 1) + ' de ' + n; }
+// Põe o cartão escolhido no meio da fila (celular); no computador a pilha não rola.
+export function centerDeck(smooth){
+  var deck = document.querySelector('.card-deck'), on = deck && deck.querySelector('.is-on');
+  if (!on || deck.scrollWidth <= deck.clientWidth + 1) return;
+  deck.scrollTo({left: on.offsetLeft - (deck.clientWidth - on.offsetWidth) / 2, behavior: smooth && !calm() ? 'smooth' : 'instant'});
+}
+// Escolhe o cartão. Com a tela já desenhada, só troca as classes: o movimento fica por conta do CSS.
+export function pickCard(id, opts){
+  var o = opts || {}, arts = qsa('#cardDesk [data-card-pick]'), was = arts.findIndex(function(a){ return a.classList.contains('is-on'); });
+  picked = id;
+  var now = arts.findIndex(function(a){ return a.getAttribute('data-card-pick') === id; });
+  if (now < 0 || now === was) return;
+  arts.forEach(function(a, i){ a.classList.toggle('is-on', i === now); a.setAttribute('aria-selected', String(i === now)); a.tabIndex = i === now ? 0 : -1; });
+  qsa('#cardDesk .credit-card').forEach(function(p){
+    var on = p.id === 'cc-' + id;
+    p.hidden = !on; p.classList.toggle('from-right', on && now > was); p.classList.toggle('from-left', on && now < was);
+  });
+  qs('#deckPos').textContent = deckPos(now, arts.length);
+  if (!o.still) centerDeck(true);
+  if (o.focus) arts[now].focus({preventScroll: true});
+}
+export function stepCard(dir, focus){
+  var arts = qsa('#cardDesk [data-card-pick]'), at = arts.findIndex(function(a){ return a.classList.contains('is-on'); });
+  if (arts.length) pickCard(arts[(at + dir + arts.length) % arts.length].getAttribute('data-card-pick'), {focus: focus});
+}
+// Fatura que o botão "Pagar fatura" do banco abre: a que já fechou e não foi paga; senão, a atual. Devolve a chave ou ''.
+export function payKeyOf(c){
+  var before = unpaidBefore(c), key = invoiceKeyFor(todayKey(), c);
+  if (before) return before.key;
+  return invoiceStatus(c, key) !== 'paga' && Cards.invoiceLeft(State.transactions, c, key) > 0.004 ? key : '';
+}
+// Sete faturas em volta da que está aberta na tela (cinco no celular): a altura é o total; a parte clara é de outras pessoas.
+function monthBarsHtml(c, key){
+  var off = State.invoiceOffsets[c.id] || 0, hide = valuesHidden();
+  var list = [-3, -2, -1, 0, 1, 2, 3].map(function(d){
+    var m = shiftMonthKey(key, d), total = Math.max(0, Cards.invoiceTotal(State.transactions, c, m));
+    return {d: d, key: m, total: total, others: Math.min(total, Math.max(0, sumMoney(invoiceItems(c, m), othersShare)))};
+  });
+  var max = Math.max.apply(null, list.map(function(x){ return x.total; }));
+  if (!(max > 0)) return '';
+  return '<div class="inv-months" role="group" aria-label="Escolha o mês da fatura">' + list.map(function(x){
+    var name = invoiceLabel(x.key, c);
+    return '<button type="button" data-inv-go="' + escapeHtml(c.id) + '" data-off="' + (off + x.d) + '" aria-pressed="' + (x.d === 0) + '" aria-label="Fatura de ' + name + (hide ? '' : ': ' + fmtMoney(x.total) + (x.others > 0 ? ', ' + fmtMoney(x.others) + ' de outras pessoas' : '')) + '">' +
+      '<span class="im-bar"><i style="height:' + Math.round(100 * x.total / max) + '%">' + (x.others > 0 ? '<u style="height:' + Math.round(100 * x.others / x.total) + '%"></u>' : '') + '</i></span>' +
+      '<b>' + name.slice(0, 3) + '</b><small class="tabular">' + (hide ? '•••' : Math.round(x.total).toLocaleString('pt-BR')) + '</small></button>';
+  }).join('') + '</div>';
+}
+// A fatura de um cartão. O que importa para pagar vem primeiro e grande: quanto falta e quando vence. O total, o que já foi
+// pago e o limite ficam menores; listas recolhidas; ações raras no menu ⋯.
+export function cardHtml(c, hidden, many, from){
   var key = shiftMonthKey(invoiceKeyFor(todayKey(), c), State.invoiceOffsets[c.id] || 0);
   var items = invoiceItems(c, key), carries = Cards.carryIns(c, key);
   var total = Cards.invoiceTotal(State.transactions, c, key);
@@ -225,8 +339,9 @@ export function cardHtml(c){
   var advs = Cards.invoiceAdvances(c, key), advanced = Cards.invoiceAdvanced(c, key);
   var left = status === 'paga' ? 0 : Cards.invoiceLeft(State.transactions, c, key);
   var situation = partial ? partialText(c, key, partial) : paidWith && paidWith.accountId ? 'Paga com ' + escapeHtml(accountName(paidWith.accountId)) : STATUS_TEXT[status];
-  return '<div class="bank-sec credit-card" aria-label="Cartão de crédito ' + escapeHtml(c.name) + '">' +
-    '<div class="sec-head"><span class="sec-title">' + icon('card') + 'Cartão de crédito<span class="tx-meta"> · fecha dia ' + c.closingDay + ' · vence dia ' + c.dueDay +
+  var before = State.invoiceOffsets[c.id] ? null : unpaidBefore(c);
+  return '<div class="card bank-sec credit-card" id="cc-' + escapeHtml(c.id) + '"' + (many ? ' role="tabpanel" aria-labelledby="art-' + escapeHtml(c.id) + '"' : ' role="group" aria-label="Cartão de crédito ' + escapeHtml(c.name) + '"') + (hidden ? ' hidden' : '') + '>' +
+    '<div class="sec-head"><span class="sec-title"><strong class="cc-name">' + escapeHtml(c.name) + '</strong><span class="tx-meta">Cartão de crédito · fecha dia ' + c.closingDay + ' · vence dia ' + c.dueDay +
       (payAcc ? ' · paga com ' + escapeHtml(payAcc) : '') + '</span></span>' +
       moreMenu(['<button type="button" data-inv-pdf="' + c.id + '" data-key="' + key + '">' + icon('book') + 'Fatura em PDF</button>',
         '<button type="button" data-card-report="' + c.id + '">' + icon('pie') + 'Relatório do cartão</button>',
@@ -239,20 +354,23 @@ export function cardHtml(c){
           '<span>Fatura de ' + invoiceLabel(key, c) + '</span>' +
           '<button type="button" data-inv-shift="' + c.id + '" data-dir="1" aria-label="Próxima fatura">' + icon('chevron-right') + '</button>' +
           '<span class="status-pill ' + (partial ? 'warning' : advanced > 0 && status !== 'paga' ? 'warning' : INVOICE_PILL[status]) + '">' + (partial ? 'paga em parte' : advanced > 0 && status !== 'paga' ? 'parte paga' : status) + '</span></div>' +
-        '<span class="kpi-lbl">' + (status === 'paga' ? 'Fatura paga' : 'Falta pagar') + '</span>' +
-        '<strong class="invoice-total tabular cc-left' + (status === 'vencida' ? ' neg-text' : '') + '">' + fmtMoney(status === 'paga' ? total : left) + '</strong>' +
+        (before ? '<button type="button" class="inv-before' + (before.status === 'vencida' ? ' is-late' : '') + '" data-inv-shift="' + c.id + '" data-dir="-1">' + icon('alert') + '<span>A fatura de ' + monthName(before.key, c) + (before.status === 'vencida' ? ' venceu' : ' já fechou') + ' e faltam <strong class="tabular">' + fmtMoney(before.left) + '</strong></span>' + icon('chevron-right') + '</button>' : '') +
+        monthBarsHtml(c, key) +
+        '<div class="cc-pay"><div class="cc-due"><span class="kpi-lbl">' + (status === 'paga' ? 'Fatura paga' : 'Falta pagar') + '</span>' +
+        '<strong class="invoice-total tabular cc-left' + (status === 'vencida' ? ' neg-text' : '') + '" data-left="' + escapeHtml(c.id) + '">' + fmtMoney(status === 'paga' ? total : left) + '</strong>' +
         '<span class="cc-facts tabular">' + (status !== 'paga' && advanced > 0 ? 'Total ' + fmtMoney(total) + ' · já pago ' + fmtMoney(advanced) + ' · ' : status !== 'paga' ? 'Total ' + fmtMoney(total) + ' · ' : '') +
           (status === 'aberta' ? 'fecha ' + formatDateBr(dates.closing) + ' · ' : '') + 'vence ' + formatDateBr(dates.due) +
           ' <span class="' + (status === 'vencida' ? 'neg-text' : '') + '">(' + dueNote(dates.due, status) + ')</span></span>' +
         mineLineHtml(c, key, status, left) +
-        '<span class="kpi-sub">' + situation + '</span>' +
+        '<span class="kpi-sub">' + situation + '</span></div>' +
         '<div class="cc-actions">' + (total > 0 ? '<button class="btn ' + (status === 'paga' ? 'btn-ghost' : 'btn-primary') + ' btn-sm" type="button" data-inv-paid="' + c.id + '" data-key="' + key + '">' +
           (status === 'paga' ? (partial ? 'Desfazer pagamento' : 'Desmarcar paga') : advanced > 0 ? 'Pagar o que falta' : 'Pagar fatura') + '</button>' : '') +
-        '<button class="btn btn-ghost btn-sm" type="button" data-inv-check="' + c.id + '" data-key="' + key + '" title="Compare com a fatura do banco e ache o que faltou anotar">Conferir fatura</button></div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-inv-check="' + c.id + '" data-key="' + key + '" title="Compare com a fatura do banco e ache o que faltou anotar">' + icon('done') + 'Conferir fatura</button></div></div>' +
       '</div>' +
-      '<div class="kpi avail cc-limit"><span class="kpi-lbl">Limite disponível</span><strong class="tabular">' + fmtMoney(Math.max(0, limit - used)) + '</strong>' +
-        '<div class="progress thin" role="img" aria-label="Limite usado: ' + Math.round(pct * 100) + '%"><span style="width:' + (pct*100) + '%; background:' + (pct >= 0.9 ? 'var(--critical)' : pct >= 0.7 ? 'var(--warning)' : 'var(--brand)') + '"></span></div>' +
-        '<span class="kpi-sub tabular">de ' + fmtMoney(limit) + ' · usado ' + Math.round(pct * 100) + '%</span></div>' +
+      '<div class="avail cc-limit">' + (limit > 0 ? '<span class="lim-line"><span><span class="lim-lbl">Limite disponível</span> <strong class="tabular">' + fmtMoney(Math.max(0, limit - used)) + '</strong></span>' +
+          '<span class="kpi-sub tabular">de ' + fmtMoney(limit) + ' · usado ' + Math.round(pct * 100) + '%</span></span>' +
+        '<div class="progress" role="img" aria-label="Limite usado: ' + Math.round(pct * 100) + '%"><span style="--from:' + (from || 0) + '%;width:' + (pct*100) + '%; background:' + (pct >= 0.9 ? 'var(--critical)' : pct >= 0.7 ? 'var(--warning)' : 'var(--brand)') + '"></span></div>' :
+        '<span class="lim-line"><span class="kpi-sub">Limite não informado' + (used > 0 ? ' · em uso: <strong class="tabular">' + fmtMoney(used) + '</strong>' : '') + '</span><button type="button" class="linklike" data-card-limit="' + escapeHtml(c.id) + '">Informar limite</button></span>') + '</div>' +
     '</div>' +
     '<div class="sec-foot">' +
       (carries.length ? '<div class="carry-list">' + carries.map(function(x){ return carryRowHtml(c, x); }).join('') + '</div>' : '') +
@@ -261,7 +379,7 @@ export function cardHtml(c){
             (status === 'paga' ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-invadv-undo="' + c.id + ':' + key + ':' + escapeHtml(x.id) + '">Desfazer</button>') + '</div>';
         }).join('') + '</details>' : '') +
       (items.length ? '<details class="budget-details" data-pop><summary>Compras desta fatura (' + items.length + ')</summary>' +
-        '<p class="tx-meta same-tx-note">São as mesmas compras de “Ganhos e gastos”, agrupadas pela fatura em que entraram: não somam de novo.</p>' +
+        '<p class="tx-meta same-tx-note">São as mesmas compras do “Extrato”, agrupadas pela fatura em que entraram: não somam de novo.</p>' +
         items.map(txRowHtml).join('') + '</details>' : carries.length ? '' : '<span class="tx-meta">Nenhuma compra nesta fatura.</span>') +
       (gs.length ? '<details class="budget-details" data-pop><summary>Compras parceladas (' + gs.length + ')</summary><div class="debt-grid" style="margin-top:8px">' + gs.map(function(g){ return installmentRowHtml(g, false); }).join('') + '</div></details>' : '') +
     '</div></div>';

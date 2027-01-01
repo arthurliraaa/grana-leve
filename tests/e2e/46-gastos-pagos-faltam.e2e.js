@@ -19,7 +19,7 @@ L.run(async ({page}) => {
     u.bills = [{id: 'b1', name: 'Internet', category: 'moradia', amount: 100, every: 1, dueDay: ${last}, startMonth: arg.cur, pay: 'acc:a1', amounts: [], paid: {}, createdAt: Date.now()}];`,
     {cur, today, prev15, later});
   await L.tab(page, 'dashboard');
-  const card2 = '#summaryCards .sum-card:nth-child(2)';
+  const card2 = '#sumCard2';
   L.ok(/Falta pagar R\$\s?340,00 neste mês/.test(await L.text(page, card2)), 'falta pagar: 200 da fatura (300 − 100 adiantados) + 100 da conta fixa + 40 agendado');
   await page.click('[data-sum-more="2"]'); await L.sleep(120);
   const rows = await page.$$eval('#sumD2 .bp-row', els => els.map(e => [...e.children].map(c => c.textContent.trim()).join(' | ')));

@@ -11,12 +11,14 @@ import {formatDateFull} from '../domain/dates.js';
 import {Store} from '../data/store.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {escapeHtml, icon} from './dom.js';
+import {toneIcon} from './icons.js';
 import {openModal} from './modal.js';
 import {upcomingReminders, pushIsOn} from './push.js';
 import {State} from './state.js';
 import {showTab} from './shell.js';
 
 var KIND_LABEL = {salary: 'Salário', invoice: 'Fatura', bill: 'Conta fixa', voucher: 'Vale', custom: 'Lembrete', statement: 'Extrato'};
+var KIND_ICON = {salary: 'work', invoice: 'card', bill: 'repeat', voucher: 'food', custom: 'bell', statement: 'list'};
 var history = [];
 
 // Novidades do app que a pessoa ainda não viu. Quem já viu o aviso de novidades (popup) não é avisado de novo; conta nova e vazia não tem o que “atualizar”.
@@ -53,8 +55,8 @@ async function loadHistory(){
 export async function refreshNoticeBadge(){ await loadHistory(); paintBadge(); }
 
 function item(url, kind, title, body, when){
-  return '<a class="notice-item" href="' + escapeHtml(url) + '" data-notice-go><span class="notice-kind">' + escapeHtml(KIND_LABEL[kind] || 'Aviso') + '</span>' +
-    '<strong>' + escapeHtml(title) + '</strong><span class="notice-body">' + escapeHtml(body) + '</span><small>' + escapeHtml(when) + '</small></a>';
+  return '<a class="notice-item" href="' + escapeHtml(url) + '" data-notice-go>' + toneIcon(KIND_ICON[kind] || 'bell') + '<span class="notice-main"><strong>' + escapeHtml(title) + '</strong><span class="notice-body">' + escapeHtml(body) + '</span>' +
+    '<small><span class="notice-kind">' + escapeHtml(KIND_LABEL[kind] || 'Aviso') + '</span> · ' + escapeHtml(when) + '</small></span></a>';
 }
 export async function openNotices(){
   var today = todayKey();

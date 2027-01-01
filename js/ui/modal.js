@@ -1,9 +1,10 @@
 // Popups (modal), confirmação de exclusão, pedido de valor e contador de caracteres.
-import {qsa, escapeHtml, touchLayout} from './dom.js';
+import {qsa, escapeHtml, icon, touchLayout} from './dom.js';
+import {calm} from './motion.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {money, fmtMoney} from '../domain/money.js';
 
-// opts: {title, body, submitLabel, cancelLabel, danger, wide, onOpen(root, close), onSubmit(form) -> valor | {error},
+// opts: {title, body, submitLabel, cancelLabel, danger, wide, cls (classe a mais na janela), onOpen(root, close), onSubmit(form) -> valor | {error},
 //        beforeClose() -> false para impedir que a pessoa feche (X, Cancelar, fundo ou Esc)}
 export function openModal(opts){
   return new Promise(function(resolve){
@@ -13,11 +14,11 @@ export function openModal(opts){
     var cancelLabel = opts.cancelLabel === undefined ? 'Cancelar' : opts.cancelLabel;
     root.innerHTML =
       '<div class="modal-backdrop" data-modal-close></div>' +
-      '<div class="modal' + (opts.wide ? ' modal-wide' : '') + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' +
+      '<div class="modal' + (opts.wide ? ' modal-wide' : '') + (opts.cls ? ' ' + opts.cls : '') + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' +
         '<div class="sheet-grip" aria-hidden="true"></div>' +
         '<div class="modal-head"><h3 id="modalTitle">' + escapeHtml(opts.title) + '</h3>' +
-        '<button type="button" class="modal-x" data-modal-close aria-label="Fechar">×</button></div>' +
-        '<form class="modal-body" novalidate>' + (opts.body || '') +
+        '<button type="button" class="modal-x" data-modal-close aria-label="Fechar">' + icon('x') + '</button></div>' +
+        '<form class="modal-body" novalidate><div class="modal-scroll">' + (opts.body || '') + '</div>' +   // só o conteúdo rola: erro e botões ficam à vista
           '<p class="form-error" data-modal-error role="alert"></p>' +
           '<div class="modal-actions">' +
             (cancelLabel ? '<button type="button" class="btn btn-ghost" data-modal-close>' + escapeHtml(cancelLabel) + '</button>' : '') +
@@ -34,6 +35,7 @@ export function openModal(opts){
     var done = false;
     function close(val){
       if (done) return; done = true;
+      leave(root);
       root.hidden = true; root.innerHTML = '';
       document.body.classList.remove('modal-open');
       behind.forEach(function(el){ el.removeAttribute('inert'); });
@@ -73,11 +75,25 @@ export function openModal(opts){
   });
 }
 
+// A janela sai de cena: uma cópia sem vida (sem ids, sem foco) desce e some, enquanto a de verdade já fechou.
+function leave(root){
+  var win = root.querySelector('.modal');
+  if (calm() || !win || win.style.transform) return;   // arrastada para baixo: já saiu da tela
+  var ghost = document.createElement('div'), body = win.querySelector('.modal-scroll'), top = body ? body.scrollTop : 0;
+  ghost.className = 'modal-ghost'; ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
+  ghost.appendChild(root.querySelector('.modal-backdrop').cloneNode(false));
+  ghost.appendChild(win.cloneNode(true));
+  qsa('[id], [name]', ghost).forEach(function(el){ el.removeAttribute('id'); el.removeAttribute('name'); });
+  document.body.appendChild(ghost);
+  if (top) ghost.querySelector('.modal-scroll').scrollTop = top;
+  setTimeout(function(){ ghost.remove(); }, 220);
+}
+
 // Arrastar a folha para baixo (pelo topo, ou pelo conteúdo quando ele já está no começo) fecha a janela; soltar antes
 // de 110 px (ou sem impulso) devolve a folha ao lugar. Se a janela impedir o fechamento, ela também volta.
 // scroller (opcional): o que rola dentro da folha (padrão: o corpo do popup). A folha de entrar/criar conta usa o fundo inteiro.
 export function enableSwipeClose(sheet, backdrop, requestClose, isDone, scrollerEl){
-  var scroller = scrollerEl || sheet.querySelector('form.modal-body'), startY = null, startT = 0, dy = 0, dragging = false;
+  var scroller = scrollerEl || sheet.querySelector('.modal-scroll'), startY = null, startT = 0, dy = 0, dragging = false;
   function reset(){
     sheet.style.transition = 'transform .2s ease'; sheet.style.transform = '';
     if (backdrop) backdrop.style.opacity = '';

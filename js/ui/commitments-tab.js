@@ -6,7 +6,7 @@ import {debtLeft, debtInstallments, debtPay} from '../domain/debts.js';
 import {purchaseDateOf} from '../domain/transactions.js';
 import {pixKeyProblem, whatsappNumber} from '../domain/contact.js';
 import * as Cards from '../domain/cards.js';
-import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthLabelOf, shiftMonthKey, monthBounds} from '../domain/dates.js';
+import {todayKey, parseDate, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthLabelOf, shiftMonthKey, monthBounds} from '../domain/dates.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById, uid} from '../domain/util.js';
 import {clampInstall} from '../domain/transactions.js';
@@ -21,7 +21,8 @@ import {getPrefs, setPref} from '../data/session.js';
 import {qs, qsa, escapeHtml, optionsHtml, labelOf, icon, toast, toastAction, autoFocus} from './dom.js';
 import {openModal, confirmAction} from './modal.js';
 import {DEBT_KINDS, RECV_KINDS} from './constants.js';
-import {paymentLabel, renderDashboard} from './home-tab.js';
+import {paymentLabel, renderDashboard, upcomingCommitments} from './home-tab.js';
+import {calm, countMoney, isFresh, markFresh, showDone} from './motion.js';
 import {renderAll} from './shell.js';
 import {State, URGENCY_RANK, accountName, catLabel, expandInstallments, installHint, installmentGroups, k, setUrgency, sortTransactions, urgencyOptions, urgencySelectHtml} from './state.js';
 import {saveTransactions} from './tx-edit.js';
@@ -43,21 +44,63 @@ export function moreMenu(items){
   return '<details class="card-menu"><summary class="btn btn-ghost btn-sm" title="Mais ações">' + icon('more') + '<span class="sr-only">Mais ações</span></summary>' +
     '<div class="more-pop">' + items.join('') + '</div></details>';
 }
-// Cabeçalho do grupo de uma pessoa: nome, resumo e quanto falta (label diz quem deve a quem).
-function personHead(name, meta, label, total, extra){
+// Cabeçalho do grupo de uma pessoa: inicial, nome, resumo e quanto falta (label diz quem deve a quem; key identifica o total que conta).
+function personHead(name, meta, label, total, key, extra){
   return '<div class="person-head"><span class="avatar" aria-hidden="true">' + escapeHtml((name[0] || '?').toUpperCase()) + '</span>' +
     '<div class="person-info"><h4>' + escapeHtml(name || 'Sem nome de quem cobra') + '</h4><span class="tx-meta">' + meta + '</span></div>' +
-    '<div class="person-total"><span class="tx-meta">' + label + '</span><strong class="tabular">' + fmtMoney(total) + '</strong></div>' + (extra || '') + '</div>';
+    '<div class="person-total"><span class="tx-meta">' + label + '</span> <strong class="tabular" data-person-sum="' + escapeHtml(key) + '">' + fmtMoney(total) + '</strong></div>' +
+    (extra ? '<div class="person-acts">' + extra + '</div>' : '') + '</div>';
+}
+function countPeople(grid, sums){
+  qsa('[data-person-sum]', grid).forEach(function(el){ var key = el.getAttribute('data-person-sum'); if (key in sums) countMoney(el, 'pessoa-' + key, sums[key]); });
+}
+function plural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
+// Quando vence, em palavras: “vence hoje (17/11)”, “vence em 11 dias (28/11)”, “atrasado desde 05/11”.
+function dueInfo(due){
+  if (!due) return {text: 'sem data combinada', cls: ''};
+  var today = todayKey(), days = Math.round((parseDate(due) - parseDate(today)) / 86400000);
+  var day = due.slice(0, 4) === today.slice(0, 4) ? formatDateBr(due) : formatDateFull(due);
+  if (days < 0) return {text: 'atrasado desde ' + day, cls: 'neg-text', late: true};
+  if (days < 2) return {text: (days ? 'vence amanhã' : 'vence hoje') + ' (' + day + ')', cls: 'soon-text'};
+  return {text: days <= 15 ? 'vence em ' + days + ' dias (' + day + ')' : 'vence em ' + day, cls: days <= 3 ? 'soon-text' : ''};
+}
+function upFirst(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
+
+// No alto: quanto você deve e quanto te devem (nos próprios botões de alternar) e o que vence primeiro de cada lado.
+function renderCommitTop(){
+  countMoney(document.getElementById('commitOwe'), 'commit-owe', sumMoney(State.debts, debtLeft));
+  countMoney(document.getElementById('commitOwed'), 'commit-owed', sumMoney(State.receivables, recvRemaining));
+  function byDate(a, b){ return a.date.localeCompare(b.date); }
+  var pay = upcomingCommitments().filter(function(c){ return c.date; }).sort(byDate)[0];
+  var get = State.receivables.filter(function(r){ return recvRemaining(r) > 0 && recvNextDue(r); })
+    .map(function(r){ return {title: r.person + (r.description ? ' · ' + r.description : ''), date: recvNextDue(r), amount: recvInstallInfo(r) ? recvNextAmount(r) : recvRemaining(r), go: 'receber'}; }).sort(byDate)[0];
+  function row(c, lbl){
+    var due = dueInfo(c.date);
+    return '<button type="button" class="cn-row" data-go="' + c.go + '"><span class="cn-what"><strong>' + escapeHtml(c.title) + '</strong><small>' + lbl + ', <span class="' + due.cls + '">' + due.text + '</span></small></span><span class="cn-amt tabular">' + fmtMoney(c.amount) + '</span></button>';
+  }
+  document.getElementById('commitNext').innerHTML = '<h3>Vence primeiro</h3>' + (pay ? row(pay, 'A pagar') : '') + (get ? row(get, 'A receber') : '') +
+    (pay || get ? '' : '<p class="tx-meta">Nada com data marcada.</p>');
+}
+// Registrou: o botão da linha vira um “feito” e, se nada mais falta, a linha se fecha antes de a lista ser redesenhada.
+async function rowDone(sel, gone){
+  var btn = qs(sel);
+  if (calm() || !btn || !btn.offsetParent) return;
+  await showDone(btn);
+  var row = gone && btn.closest('.debt-card');
+  if (!row || !row.animate) return;
+  row.style.overflow = 'hidden';
+  await row.animate([{height: row.offsetHeight + 'px', opacity: 1}, {height: 0, paddingTop: 0, paddingBottom: 0, opacity: 0}], {duration: 260, easing: 'ease-in', fill: 'forwards'}).finished.catch(function(){});
 }
 export function renderDebts(){
   renderPeopleList();
+  renderCommitTop();
   var gs = installmentGroups().filter(function(g){ return g.future.length; });
   // As compras parceladas no cartão ficam só em "Contas e cartões" (não aparecem duas vezes).
   document.getElementById('installDebtWrap').innerHTML = gs.length ?
-    '<div class="tip-box install-note">' + icon('card') + '<span><strong>' + gs.length + ' compra(s) parcelada(s) no cartão</strong> (faltam ' + fmtMoney(sumMoney(gs, function(g){ return g.remaining; })) + ') ficam em “Contas e cartões”, dentro de cada cartão. Elas entram sozinhas na fatura e não precisam ser cadastradas aqui. Se a compra foi no cartão de outra pessoa, cadastre aqui como dívida.</span>' +
+    '<div class="tip-box install-note">' + icon('card') + '<span><strong>' + plural(gs.length, 'compra parcelada', 'compras parceladas') + ' no cartão</strong> (faltam ' + fmtMoney(sumMoney(gs, function(g){ return g.remaining; })) + ') ficam em “Contas e cartões” e entram sozinhas na fatura. Cadastre aqui só o que foi comprado no cartão de outra pessoa.</span>' +
     '<button class="btn btn-ghost btn-sm" type="button" data-goto="cartoes">Ver nos cartões</button></div>' : '';
   var grid = document.getElementById('debtGrid');
-  if (!State.debts.length){ grid.innerHTML = gs.length ? '' : '<p class="empty-state">Nenhuma dívida cadastrada. Se você não tem dívidas, ótimo: pode pular esta seção.</p>'; return; }
+  if (!State.debts.length){ grid.innerHTML = '<p class="empty-state card">' + icon('check') + 'Nenhuma dívida cadastrada. Se você não tem dívidas, ótimo: pode pular esta parte.</p>'; return; }
   // Quitadas por último; entre as abertas, a mais urgente e depois a maior.
   var debts = byUrgency(State.debts, function(a, b){ return debtLeft(b) - debtLeft(a); });
   debts.sort(function(a, b){ return (debtLeft(a) <= 0) - (debtLeft(b) <= 0); });
@@ -68,18 +111,18 @@ export function renderDebts(){
     if (!groups[key]){ groups[key] = {name: name, list: []}; order.push(key); }
     groups[key].list.push(d);
   });
-  if (order.length === 1 && order[0] === ''){ grid.innerHTML = listWithDone(debts, function(d){ return debtLeft(d) <= 0; }, debtCardHtml, 'Dívidas pagas', 'debt:', grid); return; }
+  if (order.length === 1 && order[0] === ''){ grid.innerHTML = '<section class="person-group card" aria-label="Suas dívidas"><div class="debt-grid person-items">' + listWithDone(debts, function(d){ return debtLeft(d) <= 0; }, debtCardHtml, 'Dívidas pagas', 'debt:', grid) + '</div></section>'; return; }
   order.sort(function(a, b){ return (a === '') - (b === ''); });
+  var sums = {};
   grid.innerHTML = order.map(function(key){
-    var g = groups[key], open = g.list.filter(function(d){ return debtLeft(d) > 0; }), left = sumMoney(open, debtLeft);
-    var meta = g.list.length + (g.list.length === 1 ? ' dívida' : ' dívidas') + (open.length ? ' · ' + open.length + ' em aberto' : ' · tudo pago');
-    if (!key) return '<section class="person-group' + (open.length ? '' : ' all-done') + '" aria-label="Dívidas sem nome de quem cobra">' +
-      personHead('', meta + ' · toque em ⋯ e em Editar para dizer a quem você deve', 'Você deve', left) +
-      '<div class="debt-grid person-items">' + listWithDone(g.list, function(d){ return debtLeft(d) <= 0; }, debtCardHtml, 'Dívidas pagas', 'debt:' + key, grid) + '</div></section>';
-    return '<section class="person-group' + (open.length ? '' : ' all-done') + '" aria-label="Você deve a ' + escapeHtml(g.name) + '">' +
-      personHead(g.name, meta, open.length ? 'Você deve a ' + escapeHtml(g.name) : 'Tudo pago', open.length ? left : sumMoney(g.list, function(d){ return d.totalAmount; })) +
+    var g = groups[key], open = g.list.filter(function(d){ return debtLeft(d) > 0; }), left = sumMoney(open, debtLeft), who = escapeHtml(g.name);
+    var meta = (g.list.length > 1 || !open.length ? plural(g.list.length, 'dívida', 'dívidas') + ' · ' : '') + (open.length ? open.length + ' em aberto' : 'tudo pago');
+    sums['d:' + key] = open.length ? left : sumMoney(g.list, function(d){ return d.totalAmount; });
+    return '<section class="person-group card' + (open.length ? '' : ' all-done') + '" aria-label="' + (key ? 'Você deve a ' + who : 'Dívidas sem nome de quem cobra') + '">' +
+      personHead(g.name, key ? meta : meta + ' · em ⋯, Editar, diga a quem você deve', open.length ? 'Você deve' + (key ? '<span class="sr-only"> a ' + who + '</span>' : '') : 'Tudo pago', sums['d:' + key], 'd:' + key) +
       '<div class="debt-grid person-items">' + listWithDone(g.list, function(d){ return debtLeft(d) <= 0; }, debtCardHtml, 'Dívidas pagas', 'debt:' + key, grid) + '</div></section>';
   }).join('');
+  countPeople(grid, sums);
 }
 // Itens já pagos/recebidos ficam recolhidos num bloco “Pagas”/“Recebidos”; a pessoa abre se quiser (a escolha
 // vale até recarregar). Os em aberto vêm primeiro.
@@ -90,43 +133,49 @@ function listWithDone(list, isDone, cardFn, label, stateKey, grid){
     grid.addEventListener('toggle', function(e){ var d = e.target; if (d.matches && d.matches('[data-done-key]')) State.doneOpen[d.getAttribute('data-done-key')] = d.open; }, true);
   }
   var open = list.filter(function(x){ return !isDone(x); }), done = list.filter(isDone);
-  return open.map(cardFn).join('') + (done.length ? '<details class="done-items" data-done-key="' + escapeHtml(stateKey) + '"' + (State.doneOpen[stateKey] ? ' open' : '') + '><summary>' +
-    label + ' (' + done.length + ')</summary><div class="debt-grid">' + done.map(cardFn).join('') + '</div></details>' : '');
+  return open.map(function(x){ return cardFn(x, open.length === 1); }).join('') + (done.length ? '<details class="done-items" data-done-key="' + escapeHtml(stateKey) + '"' + (State.doneOpen[stateKey] ? ' open' : '') + '><summary>' +
+    icon('chevron-right') + label + ' (' + done.length + ')</summary><div class="debt-grid">' + done.map(function(x){ return cardFn(x, false); }).join('') + '</div></details>' : '');
 }
 // No celular cada compromisso é uma linha compacta (nome, o que vem e quanto falta) que abre o cartão completo ao tocar. No computador a linha
-// não aparece e o cartão fica inteiro, como sempre. O que a pessoa abriu fica aberto ao atualizar; o que pede atenção (aviso da outra pessoa,
-// parcelas para atualizar) já vem aberto. kind: 'd' (dívida) ou 'r' (a receber).
+// não aparece e os botões ficam à vista. O que a pessoa abriu fica aberto ao atualizar; o que pede atenção (aviso da outra pessoa, parcelas para
+// atualizar) e o único valor em aberto de alguém já vêm abertos. kind: 'd' (dívida) ou 'r' (a receber).
 function compactCard(kind, id, o){
   State.dcOpen = State.dcOpen || {};
-  var key = kind + id, open = State.dcOpen[key] === undefined ? !!o.attention : !!State.dcOpen[key];
-  return {cls: (open ? ' dc-open' : '') + (o.late ? ' dc-late' : ''), sum:
+  var key = kind + id, open = State.dcOpen[key] === undefined ? !!(o.attention || o.only) : !!State.dcOpen[key];
+  return {cls: (open ? ' dc-open' : '') + (o.late ? ' dc-late' : '') + (isFresh(id) ? ' is-fresh' : ''), sum:
     '<button type="button" class="dc-sum" data-dc-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '">' +
       '<span class="dc-main"><strong>' + escapeHtml(o.name) + '</strong><small' + (o.late ? ' class="neg-text"' : '') + '>' + escapeHtml(o.detail) + (o.attention ? ' · precisa de atenção' : '') + '</small></span>' +
       '<span class="dc-amt tabular">' + fmtMoney(o.amount) + '</span>' + icon('chevron-right') +
-      '<span class="dc-bar" aria-hidden="true"><span style="width:' + Math.round(o.pct * 100) + '%"></span></span></button>'};
+      (o.pct > 0 && o.pct < 1 ? '<span class="dc-bar" aria-hidden="true"><span style="width:' + Math.round(o.pct * 100) + '%"></span></span>' : '') + '</button>'};
 }
-function debtCardHtml(d){
+// O que já foi pago de um valor: a barra só aparece quando há algo pago e ainda falta.
+function paidBarHtml(paid, total, pct, done, label){
+  return done || !(Number(paid) > 0) ? '' : '<div class="paid-bar"><div class="progress"><span style="width:' + (pct * 100) + '%"></span></div><span class="debt-figs tabular">' + label + ' ' + fmtMoney(paid) + ' de ' + fmtMoney(total) + '</span></div>';
+}
+function debtCardHtml(d, only){
   var remaining = debtLeft(d);
   var pct = d.totalAmount > 0 ? Math.min(1, Number(d.paidAmount||0)/Number(d.totalAmount)) : 0;
   var done = remaining <= 0;
   var inst = debtInstallments(d), per = inst ? inst.per : 0, total = inst ? inst.total : 0, left = inst ? inst.left : 0;
   var dpend = d.shared && d.shared.sid ? pendingPaidEvents(sharedRowOf(d.shared.sid)) : [];
-  var cc = compactCard('d', d.id, {name: d.name, amount: remaining, pct: pct, attention: dpend.length > 0, late: false,
+  var cc = compactCard('d', d.id, {name: d.name, amount: remaining, pct: pct, attention: dpend.length > 0, only: only, late: false,
     detail: done ? 'Quitada' : per ? 'Parcela ' + fmtMoney(per) + ' · faltam cerca de ' + left + ' de ' + total : 'Falta pagar'});
   return '<div class="debt-card' + cc.cls + '">' + cc.sum +
-    '<div class="budget-top"><h4>'+escapeHtml(d.name)+'</h4><span class="card-tags"><span class="pill">' + escapeHtml(labelOf(DEBT_KINDS, d.kind) || 'Dívida') + '</span>' +
+    '<div class="budget-top"><h4>' + escapeHtml(d.name) + '</h4><span class="card-tags"><span class="pill">' + escapeHtml(labelOf(DEBT_KINDS, d.kind) || 'Dívida') + '</span>' +
       (done ? '' : urgencySelectHtml('debts', d, d.name)) + '</span></div>' +
-    (d.shared ? '<span class="tx-meta">Cobrança enviada por ' + escapeHtml(d.shared.from) + ' em ' + formatDateBr(d.shared.at) + '</span>' : '') +
-    (d.shared && d.shared.pix && !done ? '<span class="tx-meta pix-line">Chave Pix: <strong>' + escapeHtml(d.shared.pix) + '</strong> <button class="btn btn-ghost btn-sm" type="button" data-copy-pix="' + escapeHtml(d.shared.pix) + '">Copiar</button></span>' : '') +
-    sharedDebtHtml(d) +
-    '<div class="progress"><span style="width:'+(pct*100)+'%; background:var(--good)"></span></div>' +
-    '<div class="debt-figs"><span class="tabular">Pago: '+fmtMoney(d.paidAmount||0)+'</span><span class="tabular">Falta: '+fmtMoney(remaining)+'</span></div>' +
-    (per ? '<span class="tx-meta">Parcela mensal: '+fmtMoney(per)+(remaining > 0 ? ' · faltam cerca de ' + left + ' de ' + total + ' parcela(s)' : '')+'</span>' : '') +
-    paymentLogHtml(d.payments, 'debt', d.id, d.creditor) +
+    '<div class="dc-amount"><strong class="tabular">' + fmtMoney(done ? d.totalAmount : remaining) + '</strong></div>' +
     '<div class="card-actions">' +
-      (done ? '<span class="status-pill good">Quitada</span>' : '<button class="btn btn-primary btn-sm" type="button" data-debt-pay="'+d.id+'">Registrar pagamento</button>') +
+      (done ? '<span class="status-pill good">' + icon('check') + 'Quitada</span>' : '<button class="btn btn-primary btn-sm" type="button" data-debt-pay="' + d.id + '" title="Registrar pagamento">Paguei<span class="sr-only">: registrar pagamento de ' + escapeHtml(d.name) + '</span></button>') +
       moreMenu(['<button type="button" data-debt-edit="' + d.id + '">' + icon('edit') + 'Editar nome e a quem devo</button>',
         '<button type="button" class="danger" data-debt-del="' + d.id + '">' + icon('trash') + 'Excluir</button>']) +
+    '</div>' +
+    '<div class="dc-rest">' +
+      (per ? '<span class="tx-meta">' + fmtMoney(per) + ' por mês' + (remaining > 0 ? ' · faltam cerca de ' + left + ' de ' + total + ' parcelas' : '') + '</span>' : '') +
+      paidBarHtml(d.paidAmount, d.totalAmount, pct, done, 'Pago') +
+      (d.shared ? '<span class="tx-meta">Cobrança enviada por ' + escapeHtml(d.shared.from) + ' em ' + formatDateBr(d.shared.at) + '</span>' : '') +
+      (d.shared && d.shared.pix && !done ? '<span class="tx-meta pix-line">Chave Pix: <strong>' + escapeHtml(d.shared.pix) + '</strong> <button class="btn btn-ghost btn-sm" type="button" data-copy-pix="' + escapeHtml(d.shared.pix) + '">' + icon('copy') + 'Copiar</button></span>' : '') +
+      sharedDebtHtml(d) +
+      paymentLogHtml(d.payments, 'debt', d.id, d.creditor) +
     '</div></div>';
 }
 
@@ -194,6 +243,7 @@ export async function payDebt(id){
   var newPaid = debtPay(d, a.amount);
   await Store.update(k(), 'debts', id, {paidAmount: newPaid, payments: pays});
   d.paidAmount = newPaid; d.payments = pays;
+  await rowDone('#debtGrid [data-debt-pay="' + CSS.escape(d.id) + '"]', debtLeft(d) <= 0);
   renderAll();
   toast('Pagamento de ' + fmtMoney(a.amount) + ' registrado em “' + d.name + '”.');
   if (d.shared && d.shared.sid) await notifyDebtPayment(d, pays[pays.length - 1]);
@@ -204,7 +254,7 @@ export async function payDebt(id){
 export function paymentLogHtml(list, kind, ownerId, who){
   if (!list || !list.length) return '';
   var first = String(who || '').trim().split(' ')[0];
-  return '<details class="budget-details pay-log"><summary>' + (kind === 'debt' ? 'Pagamentos' : 'Recebimentos') + ' (' + list.length + ')</summary>' +
+  return '<details class="budget-details pay-log"><summary>' + (kind === 'debt' ? 'Pagamentos' : 'Recebimentos') + ' (' + list.length + ')' + icon('chevron-right') + '</summary>' +
     list.slice().reverse().map(function(p){
       var acc = p.accountId ? accountName(p.accountId) : 'sem conta';
       var by = kind === 'debt' ? (p.fromShared ? '' : 'você pagou' + (first ? ' a ' + first : '') + ' · ') :
@@ -224,7 +274,7 @@ export async function undoPayment(ref, silent){
   var p = owner && (owner.payments || []).filter(function(x){ return x.id === parts[2]; })[0];
   if (!p || p.undone) return;
   if (!silent && !(await confirmAction({title: 'Desfazer este ' + (kind === 'debt' ? 'pagamento' : 'recebimento') + '?', danger: false, confirmLabel: 'Desfazer',
-    message: fmtMoney(p.amount) + ' de ' + formatDateBr(p.date) + ' volta a ' + (kind === 'debt' ? 'faltar na dívida' : 'faltar receber') + (p.txId ? ', e o lançamento ligado a ele sai de “Ganhos e gastos”' : '') + '. O registro fica no histórico, marcado como desfeito. Depois, registre de novo com os dados certos.'}))) return;
+    message: fmtMoney(p.amount) + ' de ' + formatDateBr(p.date) + ' volta a ' + (kind === 'debt' ? 'faltar na dívida' : 'faltar receber') + (p.txId ? ', e o lançamento ligado a ele sai do “Extrato”' : '') + '. O registro fica no histórico, marcado como desfeito. Depois, registre de novo com os dados certos.'}))) return;
   if (p.txId && findById(State.transactions, p.txId)){
     await Store.remove(k(), 'transactions', p.txId);
     State.transactions = State.transactions.filter(function(t){ return t.id !== p.txId; });
@@ -374,8 +424,10 @@ export function recvLinkOf(id){ return recvLinkCandidates().filter(function(c){ 
 export function renderReceivables(){
   populateRecvCards();
   renderPeopleList();
-  var grid = document.getElementById('recvGrid');
-  if (!State.receivables.length){ grid.innerHTML = '<p class="empty-state">Ninguém te deve nada por aqui. Quando emprestar dinheiro ou alguém usar seu cartão, toque em “Novo valor a receber”.</p>'; return; }
+  renderCommitTop();
+  var grid = document.getElementById('recvGrid'), bulk = document.getElementById('recvBulk');
+  bulk.innerHTML = '';
+  if (!State.receivables.length){ grid.innerHTML = '<p class="empty-state card">' + icon('people') + 'Ninguém te deve nada por aqui. Quando emprestar dinheiro ou alguém usar seu cartão, toque em “Anotar quem me deve”.</p>'; return; }
   var items = State.receivables.slice().sort(function(a,b){
     var ad = recvRemaining(a) <= 0, bd = recvRemaining(b) <= 0;
     return (ad - bd) || (URGENCY_RANK[urgencyOf(a)] - URGENCY_RANK[urgencyOf(b)]) || String(recvNextDue(a)||'9999').localeCompare(String(recvNextDue(b)||'9999'));
@@ -388,17 +440,19 @@ export function renderReceivables(){
     groups[key].list.push(r);
   });
   var openAll = State.receivables.filter(function(r){ return !r.forgiven && recvRemaining(r) > 0.004; });
-  var bulk = openAll.length > 1 ? '<div class="recv-bulk"><button class="btn btn-primary btn-sm" type="button" data-recv-get-all="">Registrar todos os recebimentos (' + openAll.length + ')</button></div>' : '';
-  grid.innerHTML = bulk + order.map(function(key){
-    var g = groups[key], open = g.list.filter(function(r){ return recvRemaining(r) > 0; });
-    var left = sumMoney(open, recvRemaining);
+  if (openAll.length > 1) bulk.innerHTML = '<button class="btn btn-ghost btn-sm" type="button" data-recv-get-all="" title="Registrar todos os recebimentos de uma vez">Recebi de todos (' + openAll.length + ')</button>';
+  var sums = {};
+  grid.innerHTML = order.map(function(key){
+    var g = groups[key], open = g.list.filter(function(r){ return recvRemaining(r) > 0; }), who = escapeHtml(g.name);
     var late = open.filter(function(r){ var d = recvNextDue(r); return d && d < todayKey(); }).length;
-    var meta = g.list.length + ' registro(s)' + (open.length ? ' · ' + open.length + ' em aberto' : ' · tudo recebido') + (late ? ' · <strong class="neg-text">' + late + ' atrasado(s)</strong>' : '');
-    return '<section class="person-group' + (open.length ? '' : ' all-done') + '" aria-label="' + escapeHtml(g.name) + ' te deve">' +
-      personHead(g.name, meta, open.length ? escapeHtml(g.name) + ' te deve' : 'Tudo recebido', open.length ? left : sumMoney(g.list, function(r){ return r.totalAmount; }),
-        open.length > 1 ? '<button class="btn btn-primary btn-sm" type="button" data-recv-get-all="' + escapeHtml(key) + '">Registrar tudo</button><button class="btn btn-ghost btn-sm" type="button" data-recv-charge-all="' + escapeHtml(key) + '">' + icon('chat') + 'Cobrar tudo</button>' : '') +
+    var meta = (g.list.length > 1 || !open.length ? plural(g.list.length, 'registro', 'registros') + ' · ' : '') + (open.length ? open.length + ' em aberto' : 'tudo recebido') + (late ? ' · <strong class="neg-text">' + plural(late, 'atrasado', 'atrasados') + '</strong>' : '');
+    sums['r:' + key] = open.length ? sumMoney(open, recvRemaining) : sumMoney(g.list, function(r){ return r.totalAmount; });
+    return '<section class="person-group card' + (open.length ? '' : ' all-done') + '" aria-label="' + who + ' te deve">' +
+      personHead(g.name, meta, open.length ? '<span class="sr-only">' + who + ' </span>te deve' : 'Tudo recebido', sums['r:' + key], 'r:' + key,
+        open.length > 1 ? '<button class="btn btn-ghost btn-sm" type="button" data-recv-charge-all="' + escapeHtml(key) + '">' + icon('chat') + 'Cobrar tudo</button><button class="btn btn-ghost btn-sm" type="button" data-recv-get-all="' + escapeHtml(key) + '">' + icon('check') + 'Recebi tudo</button>' : '') +
       '<div class="debt-grid person-items">' + listWithDone(g.list, function(r){ return r.forgiven || recvRemaining(r) <= 0; }, recvCardHtml, 'Recebidos', 'recv:' + key, grid) + '</div></section>';
   }).join('');
+  countPeople(grid, sums);
   if (State.receivables.some(function(r){ return !r.forgiven && recvBehind(r); })) setTimeout(autoSyncReceivables, 0);
 }
 
@@ -459,44 +513,45 @@ export async function syncReceivable(id){
   toast(a.paid ? 'Atualizado: ' + h.passed + ' parcela(s) marcadas como devolvidas.' : 'Atualizado: as parcelas que já passaram continuam em aberto.');
 }
 
-export function recvCardHtml(r){
+export function recvCardHtml(r, only){
   var remaining = recvRemaining(r);
   var pct = r.totalAmount > 0 ? Math.min(1, Number(r.receivedAmount||0)/Number(r.totalAmount)) : 0;
   var done = remaining <= 0;
   var info = recvInstallInfo(r);
   var due = recvNextDue(r);
-  var late = !done && due && due < todayKey();
-  var lateHtml = late ? ' · <strong style="color:var(--critical)">atrasado</strong>' : '';
+  var when = dueInfo(due), late = !done && !!when.late, kind = labelOf(RECV_KINDS, r.kind), name = r.description || kind + (info ? ' · ' + info.n + 'x' : ''), behind = !done && recvBehind(r);
   var rpend = r.sharedId ? pendingPaidEvents(sharedRowOf(r.sharedId)) : [];
-  var cc = compactCard('r', r.id, {name: r.description || labelOf(RECV_KINDS, r.kind), amount: remaining, pct: pct, late: late, attention: !done && (rpend.length > 0 || !!recvBehind(r)),
-    detail: r.forgiven ? 'Não vai devolver' : done ? 'Recebido' : (info ? 'Parcela ' + info.next + ' de ' + info.n + (due ? ' · vence ' + formatDateBr(due) : '') : due ? 'Combinado para ' + formatDateBr(due) : 'Sem data') + (late ? ' · atrasado' : '')});
+  var parcel = info ? 'Parcela ' + info.next + ' de ' + info.n : '';
+  var cc = compactCard('r', r.id, {name: name, amount: done ? r.totalAmount : remaining, pct: pct, late: late, only: only, attention: !done && (rpend.length > 0 || !!behind),
+    detail: r.forgiven ? 'Não vai devolver' : done ? 'Recebido' : parcel ? parcel + (due ? ' · ' + when.text : '') : upFirst(when.text)});
   return '<div class="debt-card' + cc.cls + '">' + cc.sum +
-    '<div class="budget-top"><h4>'+escapeHtml(r.description || labelOf(RECV_KINDS, r.kind))+'</h4><span class="card-tags"><span class="pill brand">' + escapeHtml(labelOf(RECV_KINDS, r.kind)) + (info ? ' · ' + info.n + 'x' : '') + '</span>' +
+    '<div class="budget-top"><h4>' + escapeHtml(name) + '</h4><span class="card-tags">' + (r.description ? '<span class="pill">' + escapeHtml(kind) + (info ? ' · ' + info.n + 'x' : '') + '</span>' : '') +
       (done ? '' : urgencySelectHtml('receivables', r, r.person)) + '</span></div>' +
-    (recvCardLine(r) && !done ? '<span class="tx-meta">' + recvCardLine(r) + '</span>' : '') +
-    (recvBehind(r) && !done ? '<div class="sync-alert" role="note"><span><strong>' + recvBehind(r).passed + ' de ' + recvBehind(r).count + ' parcela(s)</strong> dessa compra já passaram pelas faturas (' +
-      fmtMoney(recvBehind(r).passedAmount) + '), mas o recebido está em ' + fmtMoney(r.receivedAmount || 0) + '.</span>' +
-      '<button class="btn btn-primary btn-sm" type="button" data-recv-sync="' + r.id + '">Atualizar pelas faturas</button></div>' : '') +
-    (r.priorSettled ? '<p class="prior-note">Compra de ' + fmtMoney(r.totalAmount) + (info ? ' em ' + info.n + 'x' : '') + ': ' +
-      (r.priorSettled.count === 1 ? 'a 1ª parcela' : 'as ' + r.priorSettled.count + ' primeiras parcelas') + ' (' + fmtMoney(r.priorSettled.amount) + ') já tinham vencido antes do cadastro e ' +
-      (r.priorSettled.paid ? (r.priorSettled.count === 1 ? 'já foi acertada.' : 'já foram acertadas.') : (r.priorSettled.count === 1 ? 'ainda está em aberto.' : 'ainda estão em aberto.')) + '</p>' : '') +
-    sharedRecvHtml(r) +
-    '<div class="progress"><span style="width:'+(pct*100)+'%; background:var(--good)"></span></div>' +
-    '<div class="debt-figs"><span class="tabular">Total: '+fmtMoney(r.totalAmount||0)+'</span><span class="tabular">Recebido: '+fmtMoney(r.receivedAmount||0)+'</span><span class="tabular">Falta: '+fmtMoney(remaining)+'</span></div>' +
-    (info ? '<span class="tx-meta">' + (done ? info.n + ' parcelas de ' + fmtMoney(info.per) + ', todas recebidas' :
-        'Parcela ' + info.next + ' de ' + info.n + ' · ' + fmtMoney(recvNextAmount(r)) + (due ? ' · vence ' + formatDateFull(due) : '') + lateHtml) + '</span>' :
-      (r.dueDate ? '<span class="tx-meta">Combinado para ' + formatDateFull(r.dueDate) + lateHtml + '</span>' : '')) +
-    paymentLogHtml(r.payments, 'recv', r.id, r.person) +
+    '<div class="dc-amount"><strong class="tabular">' + fmtMoney(done ? r.totalAmount : remaining) + '</strong></div>' +
     '<div class="card-actions recv-actions">' +
       (r.forgiven ? '<span class="status-pill warning">Não vai devolver (' + fmtMoney(r.forgivenAmount || 0) + ')</span>' :
-        done ? '<span class="status-pill good">Recebido</span>' :
-        '<button class="btn btn-primary btn-sm" type="button" data-recv-get="'+r.id+'">Registrar recebimento</button>' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-recv-charge="'+r.id+'">' + icon('chat') + 'Cobrar</button>' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-recv-share="'+r.id+'" title="Link ou arquivo para a pessoa adicionar a cobrança no Grana Leve dela">' + icon('swap') + 'Compartilhar</button>') +
-      moreMenu(['<button type="button" data-recv-edit="' + r.id + '">' + icon('edit') + 'Editar nome e descrição</button>']
-        .concat(!r.linked && !r.forgiven && r.kind !== 'emprestimo' && !done ? ['<button type="button" data-recv-link="'+r.id+'" title="Para “A receber” anotados antes: escolha o gasto que você pagou pela pessoa">' + icon('card') + 'Ligar à compra</button>'] : [])
-        .concat(!r.forgiven && !done ? ['<button type="button" data-recv-forgive="'+r.id+'">' + icon('flag') + 'Não vai devolver</button>'] : [])
-        .concat(['<button type="button" class="danger" data-recv-del="'+r.id+'">' + icon('trash') + 'Excluir</button>'])) +
+        done ? '<span class="status-pill good">' + icon('check') + 'Recebido</span>' :
+        '<button class="btn btn-ghost btn-sm" type="button" data-recv-charge="' + r.id + '">' + icon('chat') + 'Cobrar</button>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-recv-get="' + r.id + '" title="Registrar recebimento">Recebi<span class="sr-only">: registrar recebimento de ' + escapeHtml(r.person) + '</span></button>') +
+      moreMenu((done || r.forgiven ? [] : ['<button type="button" data-recv-share="' + r.id + '" title="Link ou arquivo para a pessoa adicionar a cobrança no Grana Leve dela">' + icon('share') + 'Compartilhar cobrança</button>'])
+        .concat(['<button type="button" data-recv-edit="' + r.id + '">' + icon('edit') + 'Editar nome e descrição</button>'])
+        .concat(!r.linked && !r.forgiven && r.kind !== 'emprestimo' && !done ? ['<button type="button" data-recv-link="' + r.id + '" title="Para “A receber” anotados antes: escolha o gasto que você pagou pela pessoa">' + icon('card') + 'Ligar à compra</button>'] : [])
+        .concat(!r.forgiven && !done ? ['<button type="button" data-recv-forgive="' + r.id + '">' + icon('flag') + 'Não vai devolver</button>'] : [])
+        .concat(['<button type="button" class="danger" data-recv-del="' + r.id + '">' + icon('trash') + 'Excluir</button>'])) +
+    '</div>' +
+    '<div class="dc-rest">' +
+      (done ? (info ? '<span class="tx-meta">' + info.n + ' parcelas de ' + fmtMoney(info.per) + ', todas recebidas</span>' : '') :
+        '<span class="tx-meta dc-when">' + (info ? parcel + ' · ' + fmtMoney(recvNextAmount(r)) + (due ? ' · ' : '') : '') + (info && !due ? '' : '<span class="' + when.cls + '">' + (info ? when.text : upFirst(when.text)) + '</span>') + '</span>' +
+        (recvCardLine(r) ? '<span class="tx-meta">' + recvCardLine(r) + '</span>' : '')) +
+      (behind ? '<div class="sync-alert" role="note"><span><strong>' + behind.passed + ' de ' + plural(behind.count, 'parcela', 'parcelas') + '</strong> dessa compra já passaram pelas faturas (' +
+        fmtMoney(behind.passedAmount) + '), mas o recebido está em ' + fmtMoney(r.receivedAmount || 0) + '.</span>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-recv-sync="' + r.id + '">Atualizar pelas faturas</button></div>' : '') +
+      (r.priorSettled ? '<p class="prior-note">Compra de ' + fmtMoney(r.totalAmount) + (info ? ' em ' + info.n + 'x' : '') + ': ' +
+        (r.priorSettled.count === 1 ? 'a 1ª parcela' : 'as ' + r.priorSettled.count + ' primeiras parcelas') + ' (' + fmtMoney(r.priorSettled.amount) + ') já tinham vencido antes do cadastro e ' +
+        (r.priorSettled.paid ? (r.priorSettled.count === 1 ? 'já foi acertada.' : 'já foram acertadas.') : (r.priorSettled.count === 1 ? 'ainda está em aberto.' : 'ainda estão em aberto.')) + '</p>' : '') +
+      sharedRecvHtml(r) +
+      paidBarHtml(r.receivedAmount, r.totalAmount, pct, done, 'Recebido') +
+      paymentLogHtml(r.payments, 'recv', r.id, r.person) +
     '</div></div>';
 }
 
@@ -600,6 +655,7 @@ export async function receiveReceivable(id){
   });
   if (!a || !a.amount) return;
   await recordReceipt(r, {amount: a.amount, date: todayKey(), accountId: a.accountId, asIncome: a.asIncome});
+  await rowDone('#recvGrid [data-recv-get="' + CSS.escape(r.id) + '"]', recvRemaining(r) <= 0);
   renderAll();
   toast('Recebimento de ' + fmtMoney(a.amount) + ' registrado' + (a.asIncome ? ' como ganho.' : ' como devolução.'));
   notifyReceipt(r, a.amount, false);
@@ -628,6 +684,7 @@ export async function receiveAll(key){
     await recordReceipt(r, {amount: amount, date: todayKey(), accountId: a.accountId, asIncome: !recvDefaultRefund(r)});
     done.push({id: r.id, payId: r.payments[before].id, amount: amount, r: r});
   }
+  await Promise.all(done.map(function(d){ return rowDone('#recvGrid [data-recv-get="' + CSS.escape(d.id) + '"]', recvRemaining(d.r) <= 0); }));
   renderAll();
   toastAction(fmtMoney(sumMoney(done, function(d){ return d.amount; })) + ' registrados em ' + done.length + (done.length === 1 ? ' recebimento.' : ' recebimentos.'), 'Desfazer', async function(){
     for (var j = 0; j < done.length; j++) await undoPayment('recv:' + done[j].id + ':' + done[j].payId, true);
@@ -891,7 +948,7 @@ export function wireCommitments(){
     if (paid > total){ toast('O valor já pago não pode ser maior que o total.'); return; }
     var debt = {name:name, kind: document.getElementById('debtKind').value, creditor: document.getElementById('debtCreditor').value.trim(), totalAmount:total, paidAmount:paid, monthlyPayment:installment, urgency: document.getElementById('debtUrgency').value, createdAt:Date.now()};
     var saved = await Store.add(k(), 'debts', debt);
-    State.debts.push(saved);
+    State.debts.push(saved); markFresh(saved.id);
     e.target.reset();
     renderDebts(); renderDashboard();
     toast('Dívida “' + name + '” adicionada.');
@@ -930,7 +987,7 @@ export function wireCommitments(){
       if (items.length > 1){ r.installments = items.length; r.installmentAmount = items[items.length - 1].amount; }
     }
     var saved = await Store.add(k(), 'receivables', r);
-    State.receivables.push(saved);
+    State.receivables.push(saved); markFresh(saved.id);
     if (link){
       var fo = {forOther: {person: person, receivableId: saved.id}};
       await Store.updateMany(k(), 'transactions', link.items.map(function(t){ return {id: t.id, partial: fo}; }));

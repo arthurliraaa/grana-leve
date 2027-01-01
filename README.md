@@ -23,7 +23,7 @@
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/telas/inicio.png" alt="Tela Início"><br><b>Início</b><br><sub>quanto sobra no mês</sub></td>
-    <td align="center" width="25%"><img src="docs/telas/lancamentos.png" alt="Tela Ganhos e gastos"><br><b>Ganhos e gastos</b><br><sub>tudo o que entrou e saiu</sub></td>
+    <td align="center" width="25%"><img src="docs/telas/lancamentos.png" alt="Tela Extrato"><br><b>Extrato</b><br><sub>tudo o que entrou e saiu</sub></td>
     <td align="center" width="25%"><img src="docs/telas/cartoes.png" alt="Tela Cartões"><br><b>Cartões</b><br><sub>faturas a pagar</sub></td>
     <td align="center" width="25%"><img src="docs/telas/metas.png" alt="Tela Metas"><br><b>Metas</b><br><sub>quanto falta</sub></td>
   </tr>
@@ -57,12 +57,12 @@ pessoas sobre hábitos financeiros. Funciona no celular e no computador e instal
 - **Lançamento por mensagem**: “gastei 30 no mercado e 20 no uber”, “recebi 1.500 de salário
   ontem”. Um leitor baseado em regras (não é IA) monta os itens; nada é salvo sem a pessoa conferir
   e tocar em “Salvar”.
-- **Início**: a situação do mês numa frase e três cartões (Quanto tenho, Gastos do mês, Próximos
-  pagamentos). Em “Ver todos os detalhes do mês”: gráficos por categoria (rosca, pizza ou blocos,
-  com “Tudo” ou “Somente meus gastos”), ganhos × gastos com navegação por mês (inclusive futuro,
-  com previsão), faturas e crédito × débito do mês, comparação com o mês anterior e parcelas em
-  andamento.
-- **Ganhos e gastos**: lista, calendário e visão do ano, busca e filtros, exportação em CSV,
+- **Início**: quanto tenho, quanto está livre para gastar, os gastos do mês dia a dia, os cartões, para
+  onde foi o dinheiro, os próximos pagamentos (com botão de pagar), as últimas movimentações e as metas.
+- **Relatórios**: os números do mês, ganhos e gastos mês a mês (inclusive futuro, com previsão), gastos
+  por categoria (rosca, pizza ou blocos, com “Tudo” ou “Somente meus gastos”), faturas, crédito ×
+  débito, comparação com o mês anterior e parcelas em andamento.
+- **Extrato**: lista, calendário e visão do ano, busca e filtros, exportação em CSV,
   compras parceladas (até 24x), contas fixas (luz, aluguel, assinaturas) e previsões de entrada.
   Devoluções de uma mesma pessoa ficam numa caixa que abre e fecha.
 - **Salário líquido**: ao colocar um salário fixo (Previstas, simulador ou ganho), uma calculadora estima o
@@ -89,14 +89,14 @@ pessoas sobre hábitos financeiros. Funciona no celular e no computador e instal
 - **Meu salário**: o líquido calculado vira uma previsão que se repete todo mês (uma por emprego), no dia escolhido (por exemplo, o 5º dia
   útil ou todo dia 15). Quando a data chega, o app pergunta “já caiu?” para confirmar os valores do mês, com
   sobreaviso, extras e descontos como a parte usada do plano de saúde, e guarda a evolução e os reajustes.
-- **Simular** (guia em Ganhos e gastos): “se eu comprar, financiar ou assumir isso, como ficam as minhas
+- **Simular** (guia no Extrato): “se eu comprar, financiar ou assumir isso, como ficam as minhas
   contas?”. Compra à vista, no cartão (com fechamento e vencimento), com o dinheiro de uma meta, ganho,
   empréstimo e gasto fixo; mostra o saldo mês a mês (considera o salário de costume) e permite “Registrar
   de verdade”. Usar dinheiro de uma meta para outra coisa mostra um aviso de cuidado.
 - **Contas e cartões**: saldo por conta, transferências, cartão com limite, fechamento e
   vencimento, fatura montada sozinha, pagamento parcial ou adiantado, relatório por cartão (em PDF)
   e vale-alimentação. O resumo se lê como uma conta: *nas contas − faturas a pagar = sobra*.
-- **Planejar gastos**: quanto gastar por categoria em cada mês (meses passados ficam travados), aviso
+- **Orçamento**: quanto gastar por categoria em cada mês (meses passados ficam travados), aviso
   em popup ao chegar numa porcentagem escolhida do limite (padrão 90%) e gráfico da evolução do mês.
 - **Conselhos**: ideias gentis feitas pelos seus próprios gastos (o que passou do limite, está acima do
   costume, quanto dá para guardar). Regras simples no aparelho, sem IA e sem enviar dados; não é
@@ -130,8 +130,8 @@ conta pode ser apagada pelo próprio app.
   `Store` esconde a diferença.
 - **Dinheiro em centavos**, com arredondamento centralizado em `js/domain/money.js`.
 - **Service worker** “rede primeiro”: com internet pega sempre a versão nova; sem internet o app
-  abre com a última cópia. Escrever sem internet ainda não é possível com conta na nuvem (a tela
-  avisa que nada foi salvo).
+  abre com a última cópia. Com conta na nuvem, o que for anotado sem internet entra numa fila no
+  aparelho e é enviado quando a conexão volta (`js/data/outbox.js`).
 
 ## 💻 Como rodar
 
@@ -166,14 +166,15 @@ de fumaça contra o `dist/` e a auditoria das dependências (`.github/workflows/
 
 ```
 index.html            telas (apresentação, login, app) e ícones SVG
-css/style.css         estilos e tema claro/escuro
+css/                  estilos: style.css só importa; base.css (antigo, em camada), frame.css (cores,
+                      menu e peças comuns) e um arquivo por parte do app
 js/app.js             ponto de entrada (js/ui/app.js liga tudo)
 js/domain/            regras puras: dinheiro, datas, lançamentos, parcelas, cartões e faturas,
                       contas, planejamento, metas, investimentos, a receber, parser…
 js/data/              Store (local/nuvem), Supabase, sessão e preferências, backup e migrações
-js/ui/                uma área por arquivo (Início, Ganhos e gastos, Cartões, Planejar, chat,
+js/ui/                uma área por arquivo (Início, Extrato, Cartões, Planejar, chat,
                       perfil, tutorial, painel adm…); shell.js liga a navegação e os eventos.
-                      Início: home-tab.js + dash-data/dash-charts/dash-details; Conselhos: advice-tab.js;
+                      Início: home-tab.js + home-cards.js; Relatórios: dash-data/dash-charts/dash-details; Conselhos: advice-tab.js;
                       Simular: simulator.js; Salário: salary-calc.js (calculadora) e salary-plan.js (previsão);
                       Grana: mascot.js (cantinho), mascot-art.js (desenho), mascot-chat.js (conversa);
                       splash.js (carregamento) e busy.js (trava de toque repetido)
@@ -235,8 +236,8 @@ O que considero importante cuidar (checklist do responsável pelo projeto):
 6. **Contas de teste e divulgação**: usar contas de demonstração nas imagens e nunca dados reais.
 
 Limitações conhecidas: sem conta na nuvem os dados ficam só no navegador (quem usa o aparelho pode
-vê-los); escrever sem internet ainda não é suportado com conta; Open Finance e WhatsApp estão só
-com a interface pronta.
+vê-los); Siri e Telegram precisam ser ativados no servidor (`docs/conexoes.md`); Open Finance e
+WhatsApp estão só com a interface pronta.
 
 Para **relatar uma vulnerabilidade**, veja [`SECURITY.md`](SECURITY.md).
 
@@ -251,7 +252,7 @@ Para **relatar uma vulnerabilidade**, veja [`SECURITY.md`](SECURITY.md).
 
 ## 🗺️ Próximos passos
 
-- Fila de gravação sem internet (hoje a tela só avisa que nada foi salvo).
+- Ativar no servidor as anotações pela Siri e pelo Telegram: passo a passo em `docs/conexoes.md`.
 - Open Finance (via agregador) e WhatsApp (API da Meta): a interface já está na aba Conexões;
   falta o servidor.
 - Domínio próprio e e-mail com domínio próprio.

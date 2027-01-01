@@ -7,9 +7,9 @@ import {formatDateBr, monthBounds, monthLabelOf, shiftMonthKey, todayKey, months
 import {monthClosing} from '../domain/closing.js';
 import {recvRemaining} from '../domain/receivables.js';
 import {setPref} from '../data/session.js';
-import {escapeHtml} from './dom.js';
+import {escapeHtml, icon} from './dom.js';
 import {openModal} from './modal.js';
-import {State, catLabel} from './state.js';
+import {State, catBadge, catLabel} from './state.js';
 import {showTab} from './shell.js';
 import {renderTransactionsTab} from './tx-list.js';
 import {renderClosingCard} from './home-tab.js';
@@ -39,10 +39,10 @@ export async function openClosing(key){
   }
   var cmp = c.expenseDeltaPct === null ? '' : '<p class="cl-cmp">Você gastou <strong>' + moreLess(c.expenseDeltaPct) + '</strong> do que em ' + monthName(prev) + ' (' + fmtMoney(c.prev.expense) + ').</p>';
   var cats = c.top.length ? '<h4 class="cl-h">Para onde foi</h4><ul class="cl-list">' + c.top.map(function(x){
-    var d = Math.abs(x.delta) < 0.005 ? '' : '<small class="' + (x.delta > 0 ? 'cl-up' : 'cl-down') + '">' + (x.delta > 0 ? '▲ ' : '▼ ') + fmtMoney(Math.abs(x.delta)) + (x.delta > 0 ? ' a mais' : ' a menos') + '</small>';
-    return '<li><span>' + escapeHtml(catLabel(x.id, 'expense')) + (d ? '<br>' + d : '') + '</span><span class="tabular">' + fmtMoney(x.amount) + '</span></li>';
+    var d = Math.abs(x.delta) < 0.005 ? '' : '<small class="' + (x.delta > 0 ? 'cl-up' : 'cl-down') + '">' + icon(x.delta > 0 ? 'trend-up' : 'trend-down') + fmtMoney(Math.abs(x.delta)) + (x.delta > 0 ? ' a mais' : ' a menos') + '</small>';
+    return '<li>' + catBadge(x.id, 'expense') + '<span class="cl-name">' + escapeHtml(catLabel(x.id, 'expense')) + d + '</span><span class="tabular cl-val">' + fmtMoney(x.amount) + '</span></li>';
   }).join('') + '</ul>' : '';
-  var big = c.biggest ? '<h4 class="cl-h">Maior gasto</h4><p class="cl-big">' + escapeHtml(c.biggest.description || catLabel(c.biggest.category, 'expense')) + ' · ' + formatDateBr(c.biggest.date) + ' · ' + money(c.biggest.amount) + '</p>' : '';
+  var big = c.biggest ? '<h4 class="cl-h">Maior gasto</h4><ul class="cl-list"><li class="cl-big">' + catBadge(c.biggest.category, 'expense') + '<span class="cl-name">' + escapeHtml(c.biggest.description || catLabel(c.biggest.category, 'expense')) + '<small>' + formatDateBr(c.biggest.date) + '</small></span>' + money(c.biggest.amount) + '</li></ul>' : '';
   var others = (c.others > 0.004 ? '<p class="cl-line">Pago por você para outras pessoas: ' + money(c.others) + ' (fora das contas acima).</p>' : '') +
     (owing.length ? '<p class="cl-line">Ainda te devem ' + money(owed) + ' ao todo (' + owing.length + (owing.length === 1 ? ' pessoa' : ' pessoas') + ' ou compromissos).</p>' : '');
   var go = await openModal({

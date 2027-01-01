@@ -1,4 +1,4 @@
-// Planejar gastos por mês, meses passados travados e nova categoria pelo Planejar gastos.
+// Orçamento por mês, meses passados travados e nova categoria pelo Orçamento.
 import * as L from './lib.js';
 import {writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -24,7 +24,8 @@ L.run(async ({page}) => {
   L.ok(await dis('alimentacao') && await dis('lazer'), 'mês anterior está travado');
   L.ok(/Mês encerrado/.test(await L.text(page, '#budgetNote')), 'aviso de mês encerrado');
   L.ok(await page.$eval('#budgetNewCat', el => el.hidden), 'sem “Nova categoria” no mês travado');
-  L.ok(/Gasto\s*R\$\s?450,00\s*Restam\s*R\$\s?50,00/.test(await L.text(page, '#budgetList')) && /90%/.test(await L.text(page, '#budgetList')), 'gasto do mês anterior comparado com o planejado dele (450 de 500, restam 50, 90%)');
+  const foodRow = await page.$eval('[data-budget-cat="alimentacao"]', el => el.closest('.budget-row').textContent.replace(/\s+/g, ' '));
+  L.ok(/restam R\$ ?50,00/.test(foodRow) && /R\$ ?450,00 de/.test(foodRow) && /90%/.test(foodRow), 'gasto do mês anterior comparado com o planejado dele (450 de 500, restam 50, 90%)');
 
   L.section('Mudar o mês atual não altera o anterior');
   await page.click('#budgetNext'); await L.sleep(100);
@@ -67,11 +68,11 @@ L.run(async ({page}) => {
   L.ok(/Alimentação/.test(await L.text(page, '#modalRoot')) && /91%/.test(await L.text(page, '#modalRoot')), 'popup de aviso a 91% (perto do limite) com o limite de 700');
   await L.closeModal(page);
 
-  L.section('Nova categoria pelo Planejar gastos');
+  L.section('Nova categoria pelo Orçamento');
   await L.tab(page, 'limites');
   await page.click('#budgetNewCat'); await L.sleep(150);
   L.ok(/Nova categoria de gasto/.test(await L.modalTitle(page)), 'abre o popup de nova categoria');
-  L.ok(/Planejar gastos/.test(await L.text(page, '#modalRoot')), 'explica que vale nas duas abas');
+  L.ok(/Orçamento/.test(await L.text(page, '#modalRoot')), 'explica que vale nas duas abas');
   await page.type('#newCatName', 'Academia');
   await L.submitModal(page);
   d = await L.db(page);
@@ -80,7 +81,7 @@ L.run(async ({page}) => {
   L.ok(await page.$('[data-budget-cat="' + (acad && acad.id) + '"]') !== null, 'aparece na lista do planejamento');
   L.ok(await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-budget-cat')), 'foco vai para o valor da categoria nova');
   await L.tab(page, 'lancamentos');
-  L.ok(await page.$eval('#txCategory', (el, id) => [...el.options].some(o => o.value === id), acad.id), 'aparece no formulário de Ganhos e gastos');
+  L.ok(await page.$eval('#txCategory', (el, id) => [...el.options].some(o => o.value === id), acad.id), 'aparece no formulário do Extrato');
   await L.tab(page, 'limites');
   await page.click('#budgetManageCats'); await L.sleep(150);
   L.ok(await L.modalTitle(page) === 'Personalizar categorias', '“Personalizar categorias” também abre pelo planejamento');
@@ -109,5 +110,5 @@ L.run(async ({page}) => {
   L.section('Celular');
   await page.setViewport({width: 375, height: 800});
   await L.tab(page, 'limites');
-  L.ok(await L.noHorizontalScroll(page), 'Planejar gastos cabe na tela');
+  L.ok(await L.noHorizontalScroll(page), 'Orçamento cabe na tela');
 });

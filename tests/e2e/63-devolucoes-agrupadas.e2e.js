@@ -1,4 +1,4 @@
-// Ganhos e gastos: devoluções de uma mesma pessoa ficam numa caixa que abre e fecha (sem "spam" de linhas iguais).
+// Extrato: devoluções de uma mesma pessoa ficam numa caixa que abre e fecha (sem "spam" de linhas iguais).
 import * as L from './lib.js';
 
 L.run(async ({page}) => {

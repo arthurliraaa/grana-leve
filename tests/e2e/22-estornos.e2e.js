@@ -10,12 +10,13 @@ L.run(async ({page}) => {
   let d = await L.db(page);
   const acc = d.accounts[0], card = d.cards[0];
   const tile = async label => L.moneyOf(await page.evaluate(l => [...document.querySelectorAll('#statTiles .tile')].find(x => x.querySelector('.tile-lbl').textContent === l).querySelector('.tile-val').textContent, label));
-  // Abre a edição do lançamento, indo ao mês dele na lista de Ganhos e gastos.
+  // Abre a edição do lançamento, indo ao mês dele na lista do Extrato.
   const openEdit = async id => {
     await L.tab(page, 'lancamentos');
     const sel = '#txList [data-edit-tx="' + id + '"]';
     while (!(await page.$(sel)) && await page.$eval('#nextMonth', el => !el.disabled)){ await page.click('#nextMonth'); await L.sleep(60); }
     for (let i = 0; i < 24 && !(await page.$(sel)); i++){ await page.click('#prevMonth'); await L.sleep(60); }
+    await L.openNotes(page);
     await page.click(sel); await L.sleep(200);
   };
 

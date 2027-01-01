@@ -1,5 +1,5 @@
 /*
- * Planejar gastos e metas.
+ * Orçamento e metas.
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
 import {toDateKey, todayKey, parseDate, formatDateBr, formatDateFull, validDateStr, monthBounds, monthLabelOf} from '../domain/dates.js';
@@ -8,6 +8,7 @@ import {goalUseImpact} from '../domain/simulate.js';
 import * as Inv from '../domain/investments.js';
 import {cachedIndexes, fetchIndexes} from '../data/rates.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
+import {daysUntil} from '../domain/daily.js';
 import {findById, uid} from '../domain/util.js';
 import {isPersonal, myShare} from '../domain/transactions.js';
 
@@ -20,31 +21,31 @@ import {qs, qsa, escapeHtml, optionsHtml, icon, toast, autoFocus} from './dom.js
 import {askAmount, openModal} from './modal.js';
 import {moreMenu} from './commitments-tab.js';
 import {renderDashboard, txRowHtml, compactMoney} from './home-tab.js';
+import {calm, celebrate, countMoney, isFresh, markFresh, ringHtml} from './motion.js';
 import {State, budgetLimit, budgetLocked, catBadge, catLabel, expenseCats, k, setBudget, txForMonth, urgencyOptions, urgencySelectHtml} from './state.js';
 import {manageCategories, showBudgetPopup} from './tx-edit.js';
 import {renderAdvice} from './advice-tab.js';
 import {createCategory, populateCategorySelect} from './tx-list.js';
 
-/* ---------- Planejar gastos (aba "limites") ---------- */
+/* ---------- Orçamento (aba "limites") ---------- */
 export var statusLabel = {good:'sob controle', warning:'quase no limite', critical:'estourou'};
 
-// Aviso de primeira vez na aba: como funcionam os alertas do planejamento (some quando a pessoa fecha).
-// Em que porcentagem do limite o app avisa: botões rápidos e um campo para outro valor. Vale para todos os meses.
-function alertSettingHtml(){
+// Em que porcentagem do limite o app avisa: botões rápidos e um campo para outro valor. Vale para todos os meses. Fica recolhido.
+function alertSettingHtml(open){
   var cur = alertPercent(getPrefs().budgetAlertPct), quick = [70, 80, 90, 95];
-  return '<div class="budget-alert-set"><span class="bas-lbl">Avisar quando uma categoria chegar a</span>' +
-    '<span class="bas-chips" role="group" aria-label="Porcentagem do aviso">' + quick.map(function(p){
+  return '<details class="card plan-fold budget-alert-set"' + (open ? ' open' : '') + '><summary>' + icon('bell') + '<span>Avisar quando uma categoria chegar a <strong>' + cur + '%</strong> do limite</span>' + icon('chevron-right') + '</summary>' +
+    '<div class="bas-body"><span class="bas-chips" role="group" aria-label="Porcentagem do aviso">' + quick.map(function(p){
       return '<button type="button" class="chip' + (cur === p ? ' on' : '') + '" data-alert-pct="' + p + '" aria-pressed="' + (cur === p) + '">' + p + '%</button>'; }).join('') + '</span>' +
-    '<label class="bas-other">ou outro: <span class="money-input sm"><input type="number" min="50" max="99" step="1" inputmode="numeric" id="alertPctInput" value="' + (quick.indexOf(cur) < 0 ? cur : '') + '" placeholder="' + cur + '" aria-label="Outra porcentagem"><span>%</span></span></label>' +
-    '<span class="field-hint">do limite do mês. Quando chegar, aparece um aviso na tela; passando do limite, avisa de novo.</span></div>';
+    '<label class="bas-other">ou outro: <span class="money-input sm"><input type="number" min="50" max="99" step="1" inputmode="numeric" id="alertPctInput" value="' + (quick.indexOf(cur) < 0 ? cur : '') + '" placeholder="' + cur + '" aria-label="Outra porcentagem"><span>%</span></span></label></div>' +
+    '<p class="field-hint">Vale para todos os meses. Ao chegar nessa parte do limite, aparece um aviso na tela; passando do limite, avisa de novo.</p></details>';
 }
 // Aviso de primeira vez na aba: como funcionam os alertas do planejamento (some quando a pessoa fecha).
 function budgetIntroHtml(){
   if (getPrefs().budgetIntroSeen) return '';
-  return '<div class="budget-intro" role="note">' + icon('gauge') + '<div><strong>Como o planejamento avisa você</strong>' +
-    '<p>Defina quanto quer gastar em cada categoria. Quando uma categoria chegar à porcentagem que você escolher (começa em <strong>90%</strong>) do limite, ou passar dele, aparece um aviso na tela. ' +
-    'Aqui embaixo você acompanha a evolução do mês: se o gasto está acima ou abaixo do ritmo ideal.</p>' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-budget-intro-ok>Entendi</button></div></div>';
+  return '<div class="budget-intro" role="note">' + icon('bell') + '<div><strong>Como o planejamento avisa você</strong>' +
+    '<p>Defina quanto quer gastar em cada categoria. Quando ela chegar a <strong>90%</strong> do limite (dá para mudar no fim da tela), ou passar dele, aparece um aviso. ' +
+    'O gráfico mostra se o gasto está acima ou abaixo do ritmo ideal.</p></div>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-budget-intro-ok>Entendi</button></div>';
 }
 // Gráfico da evolução do gasto no mês: acumulado dia a dia × ritmo ideal do limite, com a projeção do fim do mês.
 function budgetChartHtml(mb, monthTx, cats){
@@ -56,42 +57,63 @@ function budgetChartHtml(mb, monthTx, cats){
   var limit = sumMoney(picked, function(c){ return budgetLimit(mb.key, c.id); });
   var items = monthTx.filter(function(t){ return !t.reversal && ids.indexOf(t.category) >= 0 && myShare(t) > 0; }).map(function(t){ return {date: t.date, amount: myShare(t)}; });
   var b = monthBurn(items, mb.key, todayKey(), limit);
-  var W = 600, H = 210, L = 58, R = 14, T = 12, B = 28, pw = W - L - R, ph = H - T - B;
+  // O desenho acompanha a largura da tela, para as letras não encolherem no celular.
+  var W = matchMedia('(max-width: 619px)').matches ? 340 : 600, H = W === 340 ? 200 : 232, L = 60, R = 12, T = 22, B = 28, pw = W - L - R, ph = H - T - B;
   var top = Math.max(limit, b.spent, b.upto && b.upto < b.days ? b.projected : 0) * 1.08 || 1;
   function x(d){ return (L + pw * (d - 1) / Math.max(1, b.days - 1)).toFixed(1); }
   function y(v){ return (T + ph - ph * Math.min(v, top) / top).toFixed(1); }
   var over = b.spent > limit;
-  var cum = b.cum.map(function(v, i){ return x(i + 1) + ',' + y(v); }).join(' ');
+  var pts = b.cum.map(function(v, i){ return x(i + 1) + ',' + y(v); });
   var idealLine = '<line class="bch-ideal" x1="' + x(1) + '" y1="' + y(b.ideal[0] || 0) + '" x2="' + x(b.days) + '" y2="' + y(limit) + '"></line>';
   var proj = b.upto && b.upto < b.days && b.spent > 0 ? '<line class="bch-proj" x1="' + x(b.upto) + '" y1="' + y(b.spent) + '" x2="' + x(b.days) + '" y2="' + y(b.projected) + '"></line>' : '';
   var ticks = [1, Math.round(b.days / 3), Math.round(2 * b.days / 3), b.days].filter(function(d, i, a){ return a.indexOf(d) === i; });
   var svg = '<svg class="bch-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Evolução do gasto no mês comparada ao limite">' +
+    [0, .5].map(function(f){ return '<line class="bch-grid" x1="' + L + '" y1="' + y(limit * f) + '" x2="' + (W - R) + '" y2="' + y(limit * f) + '"></line><text class="bch-lbl money-tick" x="' + (L - 8) + '" y="' + (Number(y(limit * f)) + 4) + '" text-anchor="end">' + (f ? compactMoney(limit * f) : '0') + '</text>'; }).join('') +
     '<line class="bch-limit" x1="' + L + '" y1="' + y(limit) + '" x2="' + (W - R) + '" y2="' + y(limit) + '"></line>' +
-    '<text class="bch-lbl" x="' + (L - 6) + '" y="' + (Number(y(limit)) + 4) + '" text-anchor="end">R$ ' + compactMoney(limit) + '</text>' +
-    '<text class="bch-lbl" x="' + (L - 6) + '" y="' + (T + ph + 4) + '" text-anchor="end">0</text>' +
-    idealLine + proj + (b.cum.length > 1 ? '<polyline class="bch-line ' + (over ? 'over' : '') + '" points="' + cum + '"></polyline>' : '') +
-    (b.cum.length ? '<circle class="bch-dot ' + (over ? 'over' : '') + '" cx="' + x(b.upto) + '" cy="' + y(b.spent) + '" r="4"></circle>' : '') +
-    ticks.map(function(d){ return '<text class="bch-lbl" x="' + x(d) + '" y="' + (H - 8) + '" text-anchor="middle">dia ' + d + '</text>'; }).join('') + '</svg>';
+    '<text class="bch-lbl bch-cap" x="' + (L + 4) + '" y="' + (Number(y(limit)) - 7) + '">Limite R$\u00a0' + compactMoney(limit) + '</text>' +
+    (pts.length > 1 ? '<polygon class="bch-area ' + (over ? 'over' : '') + '" points="' + x(1) + ',' + y(0) + ' ' + pts.join(' ') + ' ' + x(b.upto) + ',' + y(0) + '"></polygon>' : '') +
+    idealLine + proj + (pts.length > 1 ? '<polyline class="bch-line ' + (over ? 'over' : '') + '" pathLength="1" points="' + pts.join(' ') + '"></polyline>' : '') +
+    (pts.length ? '<circle class="bch-dot ' + (over ? 'over' : '') + '" cx="' + x(b.upto) + '" cy="' + y(b.spent) + '" r="5"></circle>' : '') +
+    ticks.map(function(d, i){ return '<text class="bch-lbl" x="' + x(d) + '" y="' + (H - 8) + '" text-anchor="' + (i === ticks.length - 1 ? 'end' : i ? 'middle' : 'start') + '">dia ' + d + '</text>'; }).join('') + '</svg>';
   var cur = b.upto > 0 && b.upto < b.days, pctNow = limit > 0 ? Math.round(100 * b.spent / limit) : 0;
   var msg = !b.upto ? 'O mês ainda não começou.' :
     (b.ahead > 0.004 ? '<strong class="neg-text">' + fmtMoney(b.ahead) + ' acima</strong> do ritmo ideal' : '<strong class="pos-text">' + fmtMoney(Math.abs(b.ahead)) + ' abaixo</strong> do ritmo ideal') +
     ' (' + pctNow + '% do planejado usado' + (cur ? ' no dia ' + b.upto + ' de ' + b.days : '') + ').' +
     (cur && b.spent > 0 ? ' Mantendo esse ritmo, o mês termina em <strong class="tabular ' + (b.projected > limit ? 'neg-text' : '') + '">' + fmtMoney(b.projected) + '</strong> (' + Math.round(100 * b.projected / limit) + '% do planejado).' : '') +
     (b.scheduled > 0 ? ' Ainda há ' + fmtMoney(b.scheduled) + ' agendados para os próximos dias.' : '');
-  return '<div class="budget-chart card-lite"><div class="bch-head"><h4>Evolução do mês</h4>' +
-    '</div><div class="bch-chips" role="group" aria-label="Categoria do gráfico"><button type="button" class="chip' + (sel === 'all' ? ' on' : '') + '" data-chart-cat="all" aria-pressed="' + (sel === 'all') + '">Todas</button>' +
+  return '<section class="budget-chart card c7"><div class="card-head"><h3>Evolução do mês</h3></div>' +
+    '<div class="bch-chips" role="group" aria-label="Categoria do gráfico"><button type="button" class="chip' + (sel === 'all' ? ' on' : '') + '" data-chart-cat="all" aria-pressed="' + (sel === 'all') + '">Todas</button>' +
     withLimit.map(function(c){ return '<button type="button" class="chip' + (sel === c.id ? ' on' : '') + '" data-chart-cat="' + escapeHtml(c.id) + '" aria-pressed="' + (sel === c.id) + '">' + escapeHtml(c.label) + '</button>'; }).join('') + '</div>' +
-    svg + '<div class="bch-legend"><span><i class="lg-line"></i>Gasto acumulado</span><span><i class="lg-ideal"></i>Ritmo ideal</span><span><i class="lg-limit"></i>Limite</span>' + (proj ? '<span><i class="lg-proj"></i>Projeção</span>' : '') + '</div>' +
-    '<p class="bch-msg">' + msg + '</p></div>';
+    svg + '<div class="bch-legend"><span><i class="lg-line"></i>Gasto até aqui</span><span><i class="lg-ideal"></i>Ritmo ideal</span>' + (proj ? '<span><i class="lg-proj"></i>Projeção</span>' : '') + '</div>' +
+    '<p class="bch-msg">' + msg + '</p></section>';
 }
 
+// O ritmo em uma frase: quanto dá para gastar por dia (e por semana) até o fim do mês sem passar do planejado.
+function rhythmHtml(mb, left){
+  var today = todayKey(), cur = today.slice(0, 7), last = toDateKey(new Date(mb.date.getFullYear(), mb.date.getMonth() + 1, 0));
+  if (mb.key < cur) return left < 0 ? 'O mês fechou acima do planejado.' : 'O mês fechou dentro do planejado.';
+  if (left < 0) return 'Para voltar ao planejado, segure os gastos ou aumente algum limite.';
+  var days = mb.key > cur ? Number(last.slice(8)) : today === last ? 1 : daysUntil(today, last) + 1;
+  // Para baixo, no real: sugerir a mais faria passar do limite no fim.
+  var day = Math.floor(left / days), week = Math.floor(left / days * 7);
+  if (day < 1) return 'O planejado do mês já foi quase todo usado.';
+  return 'Dá para gastar <strong>' + fmtMoney(day) + ' por dia</strong>' + (days > 7 ? ', ou ' + fmtMoney(week) + ' por semana,' : '') + ' até ' + formatDateBr(last) + '.';
+}
+
+var drawnMonth = '';
 export function renderBudgets(){
   var mb = monthBounds(State.budgetMonthOffset);
   var locked = budgetLocked(mb.key);
+  var panel = document.getElementById('tab-limites'), foldOpen = !!qs('.budget-alert-set[open]', panel);
+  var editing = document.activeElement && document.activeElement.getAttribute('data-budget-cat');
+  // Redesenhou o mesmo mês com a tela aberta (mudou um limite): as barras não enchem de novo do zero.
+  panel.classList.toggle('settled', drawnMonth === mb.key && !panel.hidden);
+  drawnMonth = mb.key;
   document.getElementById('budgetMonthLabel').textContent = mb.label;
   document.getElementById('budgetNext').disabled = State.budgetMonthOffset >= 1;
+  document.getElementById('tab-limites').classList.toggle('is-locked', locked);
   document.getElementById('budgetNote').innerHTML = locked ?
-    icon('lock') + ' Mês encerrado: o planejamento fica como estava e não pode ser alterado.' :
+    icon('lock') + 'Mês encerrado: o planejamento fica como estava e não pode ser alterado.' :
     (State.budgetMonthOffset > 0 ? 'Planejando o próximo mês. Ele começa com os valores do mês atual.' : 'Os valores valem a partir deste mês. Os meses anteriores continuam como estavam.');
   document.getElementById('budgetNote').classList.toggle('locked', locked);
   document.getElementById('budgetNewCat').hidden = locked;
@@ -123,22 +145,30 @@ export function renderBudgets(){
   var spentAll = sumMoney(cats, function(c){ return spentM[c.id] || 0; });
   var overs = cats.filter(function(c){ var l = budgetLimit(mb.key, c.id); return l > 0 && (spentM[c.id] || 0) > l; }).length;
   var sumPct = planned > 0 ? spentPlanned / planned : 0, sumStatus = planned > 0 ? statusForPct(sumPct) : 'good';
-  var summary = '<div class="budget-summary">' +
-    '<div class="bs-fig"><span class="bs-lbl">Planejado</span><strong class="tabular">' + (planned > 0 ? fmtMoney(planned) : '—') + '</strong></div>' +
-    '<div class="bs-fig"><span class="bs-lbl">Gasto no mês</span><strong class="tabular">' + fmtMoney(spentAll) + '</strong></div>' +
-    '<div class="bs-fig"><span class="bs-lbl">' + (planned > 0 && spentPlanned > planned ? 'Passou' : 'Ainda pode gastar') + '</span><strong class="tabular ' + (planned > 0 && spentPlanned > planned ? 'neg-text' : 'pos-text') + '">' + (planned > 0 ? fmtMoney(Math.abs(planned - spentPlanned)) : '—') + '</strong></div>' +
-    (planned > 0 ? '<div class="bs-bar" role="img" aria-label="' + Math.round(sumPct * 100) + '% do planejado usado"><span class="' + sumStatus + '" style="width:' + Math.min(100, sumPct * 100) + '%"></span></div>' +
-      '<p class="bs-note">' + Math.round(sumPct * 100) + '% do planejado usado' + (overs ? ' · ' + overs + (overs === 1 ? ' categoria passou' : ' categorias passaram') + ' do limite' : '') + '.</p>' :
-      '<p class="bs-note">Digite quanto quer gastar em cada categoria para acompanhar o mês.</p>') +
-    '</div>';
+  var left = money(planned - spentPlanned), monthName = mb.label.split(' ')[0], pctAll = Math.round(sumPct * 100);
   // Atalho: usar a média dos últimos 3 meses nas categorias que ainda não têm limite.
   var fill = locked ? [] : cats.filter(function(c){ return !(budgetLimit(mb.key, c.id) > 0) && spent3[c.id] > 0; })
     .map(function(c){ return {id: c.id, amount: Math.ceil(spent3[c.id] / 3 / 10) * 10}; }).filter(function(x){ return x.amount > 0; });
-  if (fill.length) summary = summary.replace(/<\/div>$/, '<button type="button" class="btn btn-ghost btn-sm bs-fill" data-budget-fill>Usar a média dos últimos 3 meses' +
-    (fill.length > 1 ? ' (' + fill.length + ' categorias)' : '') + '</button></div>');
-  list.innerHTML = summary + alertSettingHtml() + budgetIntroHtml() + budgetChartHtml(mb, monthTx, cats) + shown.map(budgetRowHtml).join('') +
-    (hidden.length ? '<details class="budget-more"><summary>' + (spent3Any ? 'Sem gastos nos últimos 3 meses' : 'Outras categorias') + ' (' + hidden.length + '): ' + escapeHtml(hidden.map(function(c){ return c.label; }).join(', ')) + '</summary><div class="budget-cards">' +
+  var fillBtnHtml = fill.length ? '<button type="button" class="btn ' + (planned > 0 ? 'btn-ghost' : 'btn-primary') + ' btn-sm bs-fill" data-budget-fill>Usar a média dos últimos 3 meses' +
+    (fill.length > 1 ? ' (' + fill.length + ' categorias)' : '') + '</button>' : '';
+  var ringColor = {good: 'var(--brand)', warning: 'var(--warning)', critical: 'var(--critical)'}[sumStatus];
+  var summary = planned > 0 ?
+    '<section class="card budget-summary c5"><div class="card-head"><h3>Orçamento de ' + monthName + '</h3></div>' +
+      '<div class="bs-body">' + ringHtml(pctAll, '<span class="ring-txt"><b>' + pctAll + '%</b><small>usado</small></span>', {size: 168, stroke: 15, color: ringColor, label: pctAll + '% do planejado usado'}) +
+        '<div class="bs-main"><strong class="big-num' + (left < 0 ? ' neg-text' : '') + '" id="budgetLeft">' + fmtMoney(Math.abs(left)) + '</strong>' +
+          '<span>' + (left < 0 ? 'acima do planejado' : locked ? 'sobraram do planejado' : 'ainda pode gastar') + ', de ' + fmtMoney(planned) + '</span></div></div>' +
+      '<p class="bs-rhythm">' + rhythmHtml(mb, left) + '</p>' +
+      '<p class="bs-note"><span>Gasto no mês <b class="tabular">' + fmtMoney(spentAll) + '</b></span>' + (overs ? '<span class="neg-text">' + overs + (overs === 1 ? ' categoria passou' : ' categorias passaram') + ' do limite</span>' : '') + '</p>' +
+      fillBtnHtml + '</section>' :
+    '<section class="card budget-summary is-empty"><div class="bs-main"><h3>Orçamento de ' + monthName + '</h3><strong class="big-num">' + fmtMoney(spentAll) + '</strong><span>gastos no mês, ' + (locked ? 'sem nenhum limite definido' : 'ainda sem nenhum limite') + '</span></div>' +
+      (locked ? '' : '<div class="bs-start"><p>Digite abaixo quanto quer gastar em cada categoria para acompanhar o mês.</p>' + fillBtnHtml + '</div>') + '</section>';
+  document.getElementById('budgetTop').innerHTML = summary + budgetChartHtml(mb, monthTx, cats);
+  document.getElementById('budgetAlertBox').innerHTML = alertSettingHtml(foldOpen);
+  if (planned > 0) countMoney(document.getElementById('budgetLeft'), 'budget-left', Math.abs(left));
+  list.innerHTML = budgetIntroHtml() + shown.map(budgetRowHtml).join('') +
+    (hidden.length ? '<details class="budget-more"><summary>' + icon('chevron-right') + '<span>' + (spent3Any ? 'Sem gastos nos últimos 3 meses' : 'Outras categorias') + ' (' + hidden.length + '): ' + escapeHtml(hidden.map(function(c){ return c.label; }).join(', ')) + '</span></summary><div class="budget-cards">' +
       hidden.map(budgetRowHtml).join('') + '</div></details>' : '');
+  if (editing){ var again = qs('[data-budget-cat="' + CSS.escape(editing) + '"]', list); if (again && !again.disabled) again.focus({preventScroll: true}); }
   function budgetRowHtml(c){
     var catTx = monthTx.filter(function(t){ return t.category === c.id; }).sort(function(a, b){ return b.date.localeCompare(a.date); });
     var limit = budgetLimit(mb.key, c.id);
@@ -146,28 +176,21 @@ export function renderBudgets(){
     var pct = limit > 0 ? spent/limit : 0;
     var status = limit > 0 ? statusForPct(pct) : 'none';
     var avg3 = spent3[c.id] > 0 ? spent3[c.id] / 3 : 0;
-    var barClass = status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'good';
-    var diff = limit > 0 ? limit - spent : 0;
-    var stats = limit > 0 ?
-      '<div class="bc-stats"><div><span>Gasto</span><strong class="tabular">' + fmtMoney(spent) + '</strong></div>' +
-        '<div><span>' + (diff >= 0 ? 'Restam' : 'Passou') + '</span><strong class="tabular ' + (diff >= 0 ? 'pos-text' : 'neg-text') + '">' + fmtMoney(Math.abs(diff)) + '</strong></div>' +
-        '<div><span>Média 3 meses</span><strong class="tabular">' + (avg3 > 0 ? fmtMoney(avg3) : '—') + '</strong></div></div>' :
-      '<div class="bc-stats"><div><span>Gasto no mês</span><strong class="tabular">' + fmtMoney(spent) + '</strong></div>' +
-        '<div><span>Média 3 meses</span><strong class="tabular">' + (avg3 > 0 ? fmtMoney(avg3) : '—') + '</strong></div>' +
-        (avg3 > 0 && !locked ? '<div><button type="button" class="linklike" data-budget-suggest="' + escapeHtml(c.id) + '" data-amount="' + Math.ceil(avg3 / 10) * 10 + '">Sugerir ' + fmtMoney(Math.ceil(avg3 / 10) * 10) + '</button></div>' : '') + '</div>';
-    return '<div class="budget-row bcard ' + status + '">' +
-      '<div class="budget-top">' +
-        '<span class="budget-cat">' + catBadge(c.id, 'expense') + escapeHtml(c.label) + (limit > 0 ? '<span class="status-pill ' + status + '">' + statusLabel[status] + '</span>' : '') + '</span>' +
-        '<span class="money-input sm"><span>R$</span><input class="tabular" type="text" data-money autocomplete="off" inputmode="decimal" data-budget-cat="'+escapeHtml(c.id)+'" value="'+(limit||'')+'" placeholder="'+(locked ? '—' : 'Sem limite')+'"'+(locked ? ' disabled' : '')+' aria-label="Quanto quero gastar com '+escapeHtml(c.label)+'"></span>' +
-      '</div>' +
-      (limit > 0 ? '<div class="bc-bar" role="img" aria-label="' + Math.round(pct * 100) + '% do limite usado"><span class="' + barClass + '" style="width:' + Math.min(100, pct * 100) + '%"></span><em>' + Math.round(pct * 100) + '%</em></div>' : '') +
-      stats +
-      (catTx.length ? '<details class="budget-details bc-details"><summary><span>Ver os ' + catTx.length + (catTx.length === 1 ? ' lançamento' : ' lançamentos') + '</span><span class="bc-sum tabular">' + fmtMoney(spent) + '</span></summary><div class="bc-list">' + catTx.map(txRowHtml).join('') + '</div></details>' :
-        '<p class="bc-empty">Nenhum lançamento neste mês.</p>') +
-      '</div>';
+    var diff = money(limit - spent), pctTxt = Math.round(pct * 100) + '%', avgTxt = avg3 > 0 ? 'média de ' + fmtMoney(avg3) + ' em 3 meses' : '';
+    var sug = Math.ceil(avg3 / 10) * 10;
+    return '<div class="budget-row ' + status + '">' + catBadge(c.id, 'expense') + '<div class="br-main">' +
+      '<div class="br-top"><span class="br-name">' + escapeHtml(c.label) + (status === 'warning' || status === 'critical' ? '<span class="status-pill ' + status + '">' + statusLabel[status] + '</span>' : '') + '</span>' +
+        (limit > 0 ? '<span class="br-left' + (diff < 0 ? ' neg-text' : '') + '">' + (diff < 0 ? 'passou ' : 'restam ') + '<strong class="tabular">' + fmtMoney(Math.abs(diff)) + '</strong></span>' :
+          avg3 > 0 && !locked ? '<button type="button" class="linklike" data-budget-suggest="' + escapeHtml(c.id) + '" data-amount="' + sug + '">Usar ' + fmtMoney(sug) + '</button>' : '') + '</div>' +
+      (limit > 0 ? '<div class="br-bar" role="img" aria-label="' + pctTxt + ' do limite usado, ' + statusLabel[status] + '"><span class="progress"><span class="' + status + '" style="width:' + Math.min(100, pct * 100) + '%"></span></span><em>' + pctTxt + '</em></div>' : '') +
+      '<div class="br-figs"><span><strong class="tabular">' + fmtMoney(spent) + '</strong> ' + (limit > 0 ? 'de' : locked ? 'gastos, limite:' : 'gastos, limite de') + '</span>' +
+        '<span class="money-input sm"><span>R$</span><input class="tabular" type="text" data-money autocomplete="off" inputmode="decimal" data-budget-cat="' + escapeHtml(c.id) + '" value="' + (limit || '') + '" placeholder="' + (locked ? 'nenhum' : 'sem limite') + '"' + (locked ? ' disabled' : '') + ' aria-label="Quanto quero gastar com ' + escapeHtml(c.label) + '"></span></div>' +
+      (catTx.length ? '<details class="bc-details"><summary><span>Ver ' + catTx.length + (catTx.length === 1 ? ' lançamento' : ' lançamentos') + icon('chevron-right') + '</span><small>' + avgTxt + '</small></summary><div class="bc-list">' + catTx.map(txRowHtml).join('') + '</div></details>' :
+        '<p class="bc-empty">Nenhum lançamento neste mês' + (avgTxt ? ', ' + avgTxt : '') + '.</p>') +
+      '</div></div>';
   }
 
-  qsa('[data-chart-cat]', list).forEach(function(b){
+  qsa('[data-chart-cat]', panel).forEach(function(b){
     b.addEventListener('click', function(){ State.budgetChartCat = b.getAttribute('data-chart-cat'); renderBudgets(); });
   });
   function setAlertPct(v){
@@ -179,16 +202,16 @@ export function renderBudgets(){
     toast('Vou avisar quando uma categoria chegar a ' + n + '% do limite.');
     showBudgetPopup(null);
   }
-  qsa('[data-alert-pct]', list).forEach(function(b){ b.addEventListener('click', function(){ setAlertPct(b.getAttribute('data-alert-pct')); }); });
-  var pctIn = qs('#alertPctInput', list);
+  qsa('[data-alert-pct]', panel).forEach(function(b){ b.addEventListener('click', function(){ setAlertPct(b.getAttribute('data-alert-pct')); }); });
+  var pctIn = qs('#alertPctInput', panel);
   if (pctIn) pctIn.addEventListener('change', function(){
     var n = Math.round(Number(pctIn.value));
     if (!(n >= 50 && n <= 99)){ toast('Escolha uma porcentagem entre 50% e 99%.'); pctIn.value = ''; return; }
     setAlertPct(n);
   });
-  var introOk = qs('[data-budget-intro-ok]', list);
+  var introOk = qs('[data-budget-intro-ok]', panel);
   if (introOk) introOk.addEventListener('click', function(){ setPref('budgetIntroSeen', true); renderBudgets(); });
-  var fillBtn = qs('[data-budget-fill]', list);
+  var fillBtn = qs('[data-budget-fill]', panel);
   if (fillBtn) fillBtn.addEventListener('click', async function(){
     var key = monthBounds(State.budgetMonthOffset).key;
     if (budgetLocked(key)) return;
@@ -196,7 +219,7 @@ export function renderBudgets(){
     renderBudgets();
     toast('Limites definidos pela média de 3 meses em ' + fill.length + (fill.length === 1 ? ' categoria' : ' categorias') + '. Ajuste se quiser.');
   });
-  qsa('[data-budget-suggest]', list).forEach(function(btn){
+  qsa('[data-budget-suggest]', panel).forEach(function(btn){
     btn.addEventListener('click', async function(){
       var cat = btn.getAttribute('data-budget-suggest'), key = monthBounds(State.budgetMonthOffset).key;
       if (budgetLocked(key)) return;
@@ -205,7 +228,7 @@ export function renderBudgets(){
       toast('Planejamento de ' + catLabel(cat, 'expense') + ' em ' + monthLabelOf(key) + ' atualizado.');
     });
   });
-  qsa('[data-budget-cat]', list).forEach(function(input){
+  qsa('[data-budget-cat]', panel).forEach(function(input){
     input.addEventListener('change', async function(){
       var cat = input.getAttribute('data-budget-cat');
       var key = monthBounds(State.budgetMonthOffset).key;
@@ -239,8 +262,28 @@ export function calendarUrl(title, dateIso, details){
     '&dates=' + d + '/' + next + '&details=' + encodeURIComponent(details);
 }
 
+// Meta que acabou de ser concluída: o cartão dela fica alguns segundos na lista em que estava, para a festa ter onde aparecer.
+var justDone = {id: '', filter: '', until: 0};
+function stillHere(g){ return justDone.id === g.id && justDone.filter === State.goalFilter && Date.now() < justDone.until && !g.deletedAt; }
+
+// No alto: quanto há guardado no conjunto, quanto falta e quanto guardar por mês para cumprir os prazos.
+function renderGoalTotals(){
+  var live = State.goals.filter(function(g){ return !g.deletedAt; }), today = todayKey();
+  var open = live.filter(function(g){ return Goals.hasTarget(g) && goalStatus(g) !== 'concluidas'; });
+  var missing = sumMoney(open, function(g){ return money(Number(g.targetAmount || 0) - Number(g.currentAmount || 0)); });
+  var need = sumMoney(open, function(g){ return Goals.goalForecast(g, today).needed || 0; });
+  var txt = !live.length ? 'Crie a primeira meta: uma viagem, a reserva de emergência, um curso.' :
+    !open.length ? (live.some(Goals.hasTarget) ? 'Todas as metas com valor alvo estão concluídas.' : 'Suas metas não têm valor alvo: é só ir juntando.') :
+    'Faltam <b class="tabular">' + fmtMoney(missing) + '</b> para completar ' + (open.length === 1 ? '“' + escapeHtml(open[0].name) + '”' : 'as ' + open.length + ' metas') + '.' +
+      (need > 0 ? ' Para cumprir ' + (open.length > 1 ? 'os prazos' : 'o prazo') + ', guarde <b class="tabular">' + fmtMoney(need) + ' por mês</b>' + (open.length > 1 ? ' no total' : '') + '.' : '');
+  document.getElementById('goalSaved').textContent = fmtMoney(0);
+  countMoney(document.getElementById('goalSaved'), 'goal-saved', sumMoney(live, function(g){ return Number(g.currentAmount || 0); }));
+  document.getElementById('goalMissing').innerHTML = txt;
+}
+
 export function renderGoals(){
   refreshGoalRates();
+  renderGoalTotals();
   var counts = {};
   GOAL_FILTERS.forEach(function(f){ counts[f.id] = 0; });
   State.goals.forEach(function(g){ counts[goalStatus(g)]++; });
@@ -249,13 +292,14 @@ export function renderGoals(){
   }).join('');
 
   var grid = document.getElementById('goalGrid');
-  var goals = byUrgency(State.goals.filter(function(g){ return goalStatus(g) === State.goalFilter; }), function(a, b){ return String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')); });
+  var goals = byUrgency(State.goals.filter(function(g){ return goalStatus(g) === State.goalFilter || stillHere(g); }), function(a, b){ return String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')); });
   if (!goals.length){
     var empty = {andamento:'Nenhuma meta em andamento. Toque em “Nova meta” para criar.', concluidas:'Nenhuma meta concluída ainda. Você chega lá!', naobatidas:'Nenhuma meta com prazo vencido.', excluidas:'Nenhuma meta excluída.'};
-    grid.innerHTML = '<p class="empty-state">' + empty[State.goalFilter] + '</p>';
+    grid.innerHTML = '<p class="empty-state card">' + icon(State.goalFilter === 'concluidas' ? 'flag' : 'target') + empty[State.goalFilter] + '</p>';
     return;
   }
   grid.innerHTML = goals.map(goalCardHtml).join('');
+  goals.forEach(function(g){ countMoney(qs('[data-goal-sum="' + CSS.escape(g.id) + '"]', grid), 'goal-' + g.id, Number(g.currentAmount || 0)); });
 }
 
 var MOVE_LABEL = {deposit: 'Guardado', yield: 'Rendimento', withdraw: 'Retirada'};
@@ -315,15 +359,14 @@ function goalHeadline(g){
   var f = Goals.goalForecast(g, todayKey()), s = f.summary;
   if (f.done) return '';
   if (f.openEnded){
-    var o = 'Sem valor alvo: <strong class="tabular">' + fmtMoney(s.current) + '</strong> juntados até agora.';
-    if (s.pace > 0) o += ' No seu ritmo, cerca de <strong class="tabular">' + fmtMoney(s.pace) + ' por mês</strong>.';
-    else o += ' Use “Guardar” sempre que separar um dinheiro.';
-    return '<p class="goal-headline">' + o + '</p>';
+    return '<p class="goal-headline">' + (s.pace > 0 ? 'No seu ritmo, você junta cerca de <strong class="tabular">' + fmtMoney(s.pace) + ' por mês</strong>.' :
+      'Use “Guardar” sempre que separar um dinheiro.') + '</p>';
   }
   var missing = Math.max(0, Number(g.targetAmount || 0) - Number(g.currentAmount || 0));
   var txt = 'Faltam <strong class="tabular">' + fmtMoney(missing) + '</strong>.', cls = '';
   if (s.pace > 0 && f.finishDate){
-    txt += ' No seu ritmo, fica pronta em <strong>' + shortMonth(f.finishDate) + '</strong>' + (f.needed !== undefined ? (f.onTrack ? ', antes do prazo.' : ', depois do prazo.') : '.');
+    txt += ' Guardando <strong class="tabular">' + fmtMoney(s.pace) + ' por mês</strong>, chega em <strong class="fc-when">' + monthLabelOf(f.finishDate.slice(0, 7)) + '</strong>' + (f.needed !== undefined ? (f.onTrack ? ', antes do prazo.' :
+      ', depois do prazo. Para chegar a tempo, guarde ' + fmtMoney(f.needed) + ' por mês.') : '.');
     cls = f.needed !== undefined && !f.onTrack ? 'fc-warn' : 'fc-good';
   } else if (f.needed !== undefined){
     txt += ' Guarde cerca de <strong class="tabular">' + fmtMoney(f.needed) + ' por mês</strong> para chegar no prazo.';
@@ -348,31 +391,30 @@ function goalCardHtml(g){
       '<button type="button" data-goal-withdraw="'+g.id+'">' + icon('swap') + 'Retirar dinheiro</button>');
     if (remindDate) menu.push('<button type="button" data-goal-calendar="'+g.id+'">' + icon('calendar') + 'Lembrete no Google Agenda</button>');
     menu.push('<button type="button" class="danger" data-goal-del="'+g.id+'">' + icon('trash') + 'Excluir</button>');
-    actions = (status === 'concluidas' ? '<span class="status-pill good">Meta concluída</span>' :
-        '<form class="deposit-form" data-goal-deposit="'+g.id+'"><span class="money-input sm"><span>R$</span><input type="text" data-money autocomplete="off" inputmode="decimal" name="amount" placeholder="Valor" aria-label="Valor para guardar"></span><button class="btn btn-primary btn-sm" type="submit">Guardar</button></form>') +
+    actions = (status === 'concluidas' ? '<span class="status-pill good">' + icon('check') + 'Meta concluída</span>' :
+        '<form class="deposit-form" data-goal-deposit="'+g.id+'"><span class="money-input sm"><span>R$</span><input type="text" data-money autocomplete="off" inputmode="decimal" name="amount" placeholder="0,00" aria-label="Valor para guardar em ' + escapeHtml(g.name) + '"></span><button class="btn btn-primary btn-sm" type="submit">Guardar</button></form>') +
       moreMenu(menu);
   }
-  var hasMoves = Array.isArray(g.moves) && g.moves.length;
-  return '<div class="goal-card">' +
-    '<div class="budget-top"><h4>'+escapeHtml(g.name)+'</h4><span class="card-tags">' + (status === 'naobatidas' ? '<span class="status-pill critical">prazo vencido</span>' : '') +
-      (status === 'excluidas' ? '' : urgencySelectHtml('goals', g, g.name)) + '</span></div>' +
-    (open ? '<div class="goal-figs"><span class="tabular">'+fmtMoney(g.currentAmount||0)+' guardados</span><span>sem valor alvo</span></div>' :
-      '<div class="progress"><span style="width:'+(pct*100)+'%; background:var(--brand)"></span></div>' +
-      '<div class="goal-figs"><span class="tabular">'+fmtMoney(g.currentAmount||0)+' de '+fmtMoney(g.targetAmount)+'</span><span>'+Math.round(pct*100)+'%</span></div>') +
+  var hasMoves = Array.isArray(g.moves) && g.moves.length, done = status === 'concluidas', pctTxt = Math.floor(pct * 100) + '%';
+  var inner = done ? icon('check') : open ? icon('piggy') : '<span class="ring-txt"><b>' + pctTxt + '</b></span>';
+  return '<div class="goal-card card' + (done ? ' is-done' : '') + (isFresh(g.id) ? ' is-fresh' : '') + '" data-goal-id="' + escapeHtml(g.id) + '">' +
+    '<div class="goal-top">' + ringHtml(open ? 0 : pct * 100, inner, {size: 96, stroke: 9, color: done ? 'var(--good)' : status === 'naobatidas' ? 'var(--warning)' : ''}) +
+      '<div class="goal-id"><h4>' + escapeHtml(g.name) + '</h4>' +
+        '<p class="goal-sum"><strong class="tabular" data-goal-sum="' + escapeHtml(g.id) + '">' + fmtMoney(g.currentAmount || 0) + '</strong> <span>' + (open ? 'guardados, sem valor alvo' : 'de ' + fmtMoney(g.targetAmount)) + '</span></p>' +
+        '<p class="goal-sub">' + (g.targetDate ? 'Prazo: ' + formatDateFull(g.targetDate) : 'Sem prazo') + (g.investment && g.investment.type !== 'nenhum' ? ' · ' + escapeHtml(Inv.investmentLabel(g.investment)) : '') + '</p></div>' +
+      '<span class="card-tags">' + (status === 'naobatidas' ? '<span class="status-pill critical">prazo vencido</span>' : '') +
+        (status === 'excluidas' ? '' : urgencySelectHtml('goals', g, g.name)) + '</span></div>' +
     (status === 'andamento' || status === 'naobatidas' ? goalHeadline(g) : '') +
     (g.note ? '<div class="note">'+escapeHtml(g.note)+'</div>' : '') +
-    (status === 'excluidas' ? '' : '<details class="goal-more"><summary>Detalhes da meta</summary>' +
+    (status === 'excluidas' ? '' : '<details class="goal-more"><summary>Detalhes da meta' + icon('chevron-right') + '</summary>' +
     (s.earned || g.yieldRate || g.investment ? '<div class="goal-yield">' + icon('trend-up') + '<span>' +
       (g.investment ? '<strong>' + escapeHtml(Inv.investmentLabel(g.investment)) + '</strong>' + (g.investment.type !== 'nenhum' ? ' · cerca de ' + pctText(Number(g.yieldRate) || 0) + '% ao ano' : '') +
         (g.investment.auto && g.rateDate ? ' · taxa do Banco Central de ' + formatDateFull(g.rateDate) : '') + '<br>' : '') +
       (s.earned ? 'Rendeu <strong class="tabular">' + fmtMoney(s.earned) + '</strong>' + (s.deposited > 0 ? ' (' + pctText(s.earned / s.deposited * 100) + '% sobre o que você guardou)' : '') : 'Ainda sem rendimento registrado') +
       (g.yieldRate && !g.investment ? ' · taxa de ' + pctText(Number(g.yieldRate)) + '% ao ano' : '') + '</span></div>' : '') +
-    '<div class="meta-line">' +
-      (g.targetDate ? '<span>Prazo: '+formatDateFull(g.targetDate)+'</span>' : '<span>Sem prazo</span>') +
-      (g.reminderDate ? '<span>Me avise em: '+formatDateFull(g.reminderDate)+'</span>' : '') +
-    '</div>' +
+    (g.reminderDate ? '<p class="tx-meta">Me avise em: ' + formatDateFull(g.reminderDate) + '</p>' : '') +
     (status === 'andamento' || status === 'naobatidas' ? goalForecastHtml(g) : '') +
-    (hasMoves ? '<details class="budget-details pay-log"><summary>Movimentações (' + s.moves.length + ')</summary>' + s.moves.slice().reverse().map(function(m){
+    (hasMoves ? '<details class="budget-details pay-log"><summary>Movimentações (' + s.moves.length + ')' + icon('chevron-right') + '</summary>' + s.moves.slice().reverse().map(function(m){
       return '<div class="list-row"><div class="tx-main"><div class="tx-desc tabular">' + (m.kind === 'withdraw' ? '− ' : '+ ') + fmtMoney(m.amount) + '</div>' +
         '<div class="tx-meta">' + (m.date ? formatDateBr(m.date) + ' · ' : '') + (m.legacy ? 'já guardado antes' : m.adjust ? 'ajuste na edição' : moveLabel(m)) + '</div></div></div>';
     }).join('') + '</details>' : '') +
@@ -519,8 +561,11 @@ export async function goalMove(id, kind, amount, extra){
   var newAmount = money(kind === 'withdraw' ? cur - amount : cur + amount);
   var moves = Goals.goalMoves(g).concat([Object.assign({id: uid(), date: todayKey(), amount: money(amount), kind: kind}, extra || {})]);
   await Store.update(k(), 'goals', g.id, {currentAmount: newAmount, moves: moves});
+  var completed = Goals.hasTarget(g) && cur < Number(g.targetAmount) && newAmount >= Number(g.targetAmount);
   g.currentAmount = newAmount; g.moves = moves;
+  if (completed && !calm()) justDone = {id: g.id, filter: State.goalFilter, until: Date.now() + 6000};
   renderGoals(); renderDashboard();
+  if (completed && !document.getElementById('tab-metas').hidden) celebrate(qs('#goalGrid [data-goal-id="' + CSS.escape(g.id) + '"] .ring'));
   return true;
 }
 // Aviso de cuidado ao usar o dinheiro guardado numa meta para outra coisa: quanto ela cai e quanto leva para repor.
@@ -570,7 +615,7 @@ async function askGoalMove(id, kind){
   if (await goalMove(id, kind, a.amount, a.purpose === 'outro' ? {purpose: 'outro'} : null)) toast(fmtMoney(a.amount) + ' retirados de “' + g.name + '”' + (a.purpose === 'outro' ? ', para outra coisa. Lembre de repor.' : '.'));
 }
 
-// Eventos de Planejar gastos e Metas.
+// Eventos do Orçamento e Metas.
 export function wirePlanning(){
   document.getElementById('budgetPrev').addEventListener('click', function(){ State.budgetMonthOffset--; renderBudgets(); });
   document.getElementById('budgetNext').addEventListener('click', function(){ if (State.budgetMonthOffset < 1){ State.budgetMonthOffset++; renderBudgets(); } });
@@ -608,7 +653,7 @@ export function wirePlanning(){
     var goal = {name:name, targetAmount:target, currentAmount:0, targetDate:date||null, reminderDate:reminder||null, note:note, urgency: document.getElementById('goalUrgency').value,
       yieldRate: inv.yieldRate, investment: inv.investment, rateDate: inv.rateDate || null, moves: [], deletedAt:null, createdAt:Date.now()};
     var saved = await Store.add(k(), 'goals', goal);
-    State.goals.push(saved);
+    State.goals.push(saved); markFresh(saved.id);
     e.target.reset();
     document.getElementById('goalTargetField').hidden = false; document.getElementById('goalDateField').hidden = false;
     qs('#goalInvType').dispatchEvent(new Event('change', {bubbles: true}));

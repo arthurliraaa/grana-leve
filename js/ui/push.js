@@ -11,12 +11,12 @@ import {uid} from '../domain/util.js';
 import {VAPID_PUBLIC_KEY} from '../config.js';
 import {Store} from '../data/store.js';
 import {getPrefs, setPref} from '../data/session.js';
-import {escapeHtml, toast, optionsHtml} from './dom.js';
+import {escapeHtml, icon, toast, optionsHtml} from './dom.js';
 import {openModal, confirmAction} from './modal.js';
 import {markSynced} from './synced-prefs.js';
 import {State} from './state.js';
 
-var KIND_LABEL = {salary: 'Salário: no dia em que deveria cair', invoice: 'Fatura do cartão: um dia antes de vencer', bill: 'Conta fixa: um dia antes de vencer', voucher: 'Vale-alimentação: no dia em que cai'};
+var KIND_LABEL = {salary: 'Salário', invoice: 'Fatura do cartão', bill: 'Conta fixa', voucher: 'Vale-alimentação'};
 
 function isIos(){ return /iphone|ipad|ipod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 function isInstalled(){ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
@@ -51,25 +51,27 @@ export function pushCardHtml(){
   var block = pushBlocker(), p = prefs(), r = rules(), perm = block || !('Notification' in window) ? '' : Notification.permission;
   var denied = perm === 'denied';
   var kinds = REMINDER_KINDS.map(function(k){
-    return '<div class="rem-row"><label class="check"><input type="checkbox" data-push-kind="' + k + '"' + (r.kinds[k] ? ' checked' : '') + '> ' + escapeHtml(KIND_LABEL[k]) + '</label>' +
-      '<label class="rem-lead"><span class="sr-only">Quando avisar: ' + escapeHtml(KIND_LABEL[k]) + '</span><select data-push-lead="' + k + '"' + (r.kinds[k] ? '' : ' disabled') + '>' + leadOptions(r.lead[k]) + '</select></label></div>';
+    return '<div class="set-row rem-row"><label class="set-txt" for="pfKind-' + k + '">' + escapeHtml(KIND_LABEL[k]) + '</label>' +
+      '<label class="rem-lead"><span class="sr-only">Quando avisar: ' + escapeHtml(KIND_LABEL[k]) + '</span><select class="select-sm" data-push-lead="' + k + '"' + (r.kinds[k] ? '' : ' disabled') + '>' + leadOptions(r.lead[k]) + '</select></label>' +
+      '<input type="checkbox" class="switch" id="pfKind-' + k + '" data-push-kind="' + k + '"' + (r.kinds[k] ? ' checked' : '') + '></div>';
   }).join('');
   var mine = r.custom.length ? '<ul class="rem-list">' + r.custom.map(function(c){
-    return '<li class="rem-item"><label class="check"><input type="checkbox" data-rem-toggle="' + escapeHtml(c.id) + '"' + (c.enabled ? ' checked' : '') + '><span><strong>' + escapeHtml(c.title || CUSTOM_DEFAULT_TITLE[c.type]) + '</strong><small>' + escapeHtml(customWhen(c)) + '</small></span></label>' +
-      '<span class="rem-actions"><button type="button" class="btn btn-ghost btn-sm" data-rem-edit="' + escapeHtml(c.id) + '">Editar</button><button type="button" class="btn btn-ghost btn-sm" data-rem-del="' + escapeHtml(c.id) + '">Excluir</button></span></li>';
+    var id = escapeHtml(c.id), name = escapeHtml(c.title || CUSTOM_DEFAULT_TITLE[c.type]);
+    return '<li class="set-row rem-item"><label class="set-txt" for="pfRem-' + id + '"><strong>' + name + '</strong><small>' + escapeHtml(customWhen(c)) + '</small></label>' +
+      '<span class="rem-actions"><button type="button" class="icon-btn" data-rem-edit="' + id + '" aria-label="Editar ' + name + '" title="Editar">' + icon('edit') + '</button>' +
+      '<button type="button" class="icon-btn" data-rem-del="' + id + '" aria-label="Excluir ' + name + '" title="Excluir">' + icon('trash') + '</button></span>' +
+      '<input type="checkbox" class="switch" id="pfRem-' + id + '" data-rem-toggle="' + id + '"' + (c.enabled ? ' checked' : '') + '></li>';
   }).join('') + '</ul>' : '<p class="field-hint">Você ainda não criou nenhum aviso. Dá para avisar, por exemplo, “lançar os gastos” todo dia 5 ou “importar o extrato” toda segunda-feira.</p>';
   return (block ? '<p class="card-sub">' + escapeHtml(block) + ' Mesmo assim, já dá para deixar os seus avisos programados: eles passam a valer quando os avisos forem ligados.</p>'
-    : '<p class="card-sub">Receba um aviso no celular quando o salário deveria cair, antes de vencer a fatura do cartão ou uma conta fixa, e nos dias que você programar. ' +
-      'Você escolhe o que avisar, com quantos dias de antecedência e a que horas. Os avisos não mostram valores. Você pode desligar quando quiser.</p>') +
+    : '<p class="card-sub">Receba no celular os avisos que você escolher. Eles não mostram valores e dá para desligar quando quiser.</p>') +
     (denied ? '<p class="form-error" role="note">Os avisos estão bloqueados no navegador. Libere nas configurações do site para ligar.</p>' : '') +
-    '<h4 class="rem-h">O que avisar</h4><div class="field-list rem-kinds">' + kinds + '</div>' +
-    '<div class="rem-row"><label for="pfRemHour">Horário dos avisos</label><select id="pfRemHour" data-push-hour>' + hourOptions(r.hour) + '</select></div>' +
-    '<h4 class="rem-h">Meus avisos</h4>' + mine +
-    '<div class="card-actions"><button type="button" class="btn btn-soft btn-sm" data-rem-add' + (r.custom.length >= MAX_CUSTOM ? ' disabled' : '') + '>+ Programar um aviso</button></div>' +
     (block ? '' : '<div class="card-actions">' + (p.on
       ? '<button type="button" class="btn btn-ghost" id="pfPushOff">Desligar os avisos</button>'
-      : '<button type="button" class="btn btn-primary" id="pfPushOn"' + (denied ? ' disabled' : '') + '>Ligar os avisos neste aparelho</button>') + '</div>' +
-    '<p class="tx-meta">Para isso o Grana Leve guarda o endereço de avisos deste aparelho e os próximos lembretes, só na sua conta. O texto de um aviso seu também vai para o servidor: não coloque valores nem dados sensíveis nele. Os seus avisos programados acompanham a sua conta entre aparelhos.</p>');
+      : '<button type="button" class="btn btn-primary" id="pfPushOn"' + (denied ? ' disabled' : '') + '>Ligar os avisos neste aparelho</button>') + '</div>') +
+    '<h4 class="rem-h">O que avisar</h4><div class="rem-kinds">' + kinds +
+    '<div class="set-row rem-row"><label class="set-txt" for="pfRemHour">Horário dos avisos</label><select class="select-sm" id="pfRemHour" data-push-hour>' + hourOptions(r.hour) + '</select></div></div>' +
+    '<div class="rem-top"><h4 class="rem-h">Meus avisos</h4><button type="button" class="btn btn-ghost btn-sm" data-rem-add' + (r.custom.length >= MAX_CUSTOM ? ' disabled' : '') + '>' + icon('plus') + 'Programar um aviso</button></div>' + mine +
+    (block ? '' : '<details class="set-more" id="pfPushInfo"><summary class="linklike">O que fica guardado</summary><p class="field-hint">O Grana Leve guarda o endereço de avisos deste aparelho e os próximos lembretes, só na sua conta. O texto de um aviso seu também vai para o servidor: não coloque valores nem dados sensíveis nele. Os seus avisos programados acompanham a sua conta entre aparelhos.</p></details>');
 }
 
 // O que o app avisaria nos próximos dias (para a central de avisos mostrar, mesmo sem os avisos ligados neste aparelho).

@@ -3,29 +3,31 @@
  * Os dados ficam em dash-data.js, os gráficos em dash-charts.js e os popups de detalhe em dash-details.js
  * (tudo reexportado aqui, para quem importa daqui continuar funcionando).
  */
-import {todayKey, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthBounds, monthLabelOf, shiftMonthKey} from '../domain/dates.js';
+import {todayKey, parseDate, monthKeyOf, formatDateBr, formatDateFull, validDateStr, monthBounds, monthLabelOf, shiftMonthKey} from '../domain/dates.js';
 import {monthClosing} from '../domain/closing.js';
+import {weekSummary} from '../domain/habits.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById, sum} from '../domain/util.js';
 import {isForOther, isRefund, isReversal, reversalsOf, myShare, purchaseDateOf} from '../domain/transactions.js';
 import * as Cards from '../domain/cards.js';
-import {statusForPct} from '../domain/budgets.js';
 import {recvDueByMonth, recvRemaining} from '../domain/receivables.js';
 import {Store} from '../data/store.js';
 import {getPrefs, setPref} from '../data/session.js';
-import {qs, escapeHtml, icon, optionsHtml, toast, autoFocus} from './dom.js';
+import {qs, qsa, escapeHtml, icon, optionsHtml, toast, autoFocus} from './dom.js';
 import {openModal, askAmount} from './modal.js';
-import {generateMonthlyReport, invoicePdfButtonsHtml} from './reports.js';
+import {generateMonthlyReport} from './reports.js';
 import {renderNewsCard} from './mascot.js';
 import {deltaBadge, renderBackupBanner, routeOf, setForecastOpen, showTab, withPart} from './shell.js';
-import {State, URGENCY_MARK, accountBalance, catBadge, catLabel, expenseCats, forecastOccurrences, k, sortTransactions, totalAccountsBalance, voucherOf} from './state.js';
+import {State, catBadge, catLabel, expenseCats, forecastOccurrences, k, sortTransactions, voucherOf} from './state.js';
 import {accountSelectHtml, fold, renderTransactionsTab} from './tx-list.js';
-import {DASH_MAX, DASH_MIN, monthPayments, dailyFigures, dashMonth, dashboardFigures, pendingIncomeList, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures, upcomingCommitments} from './dash-data.js';
+import {DASH_MAX, DASH_MIN, monthName, monthPayments, dashMonth, pendingIncomeList, installmentProgress, monthProjection, plannedTotal, projectCats, spendFigures} from './dash-data.js';
 import {openAllBanksDetail, openAllInvoicesDetail, openBankDetail, openCategoryDetail, openCompareDetail, openInvoiceDetail} from './dash-details.js';
 import {renderBarChart, renderCreditDebit, renderDonut, renderInvoiceSplit} from './dash-charts.js';
+import {renderSummary, wireHomeCards} from './home-cards.js';
 export * from './dash-data.js';
 export * from './dash-details.js';
 export * from './dash-charts.js';
+export * from './home-cards.js';
 
 /* ---------- Previsões de entrada ---------- */
 
@@ -115,14 +117,14 @@ export function renderStatTiles(){
     tile('Dívidas: falta pagar', f.debtRemaining, '', debtsOpen.length ? two(debtsOpen.length === 1 ? 'Dívida em “Eu devo”' : 'Dívidas em “Eu devo”', String(debtsOpen.length)) + two('Valor original', debtOrig) + two('Já pago', debtPaid) : 'nenhuma dívida em aberto') +
     tile('A receber neste mês', recvMonth, '', f.toReceive > 0 ? two('Total a receber', f.toReceive) + two(nPeople === 1 ? 'Pessoa' : 'Pessoas', String(nPeople)) : 'Ninguém te deve nada');
   document.getElementById('statTiles').innerHTML =
-    '<p class="tiles-group">Neste mês <span>realizado até hoje</span></p><div class="stat-tiles stat-tiles-auto">' + month + '</div>' +
-    '<p class="tiles-group">Agora</p><div class="stat-tiles stat-tiles-auto">' + now + '</div>';
+    '<section class="card figures"><p class="tiles-group">Neste mês <span>realizado até hoje</span></p><div class="stat-tiles">' + month + '</div></section>' +
+    '<section class="card figures"><p class="tiles-group">Agora <span>metas, dívidas e quem te deve</span></p><div class="stat-tiles is-3">' + now + '</div></section>';
 }
 function parcelRowHtml(p){
   var pct = p.total > 0 ? Math.round(100 * p.done / p.total) : 0;
   return '<a class="parcel-row" href="#/' + routeOf(p.go) + '" data-go="' + p.go + '">' +
     '<span class="parcel-top"><strong>' + escapeHtml(p.title) + '</strong><span class="tabular">' + (p.kind === 'receber' ? 'faltam receber ' : 'faltam ') + fmtMoney(p.leftAmount) + '</span></span>' +
-    '<span class="progress" role="img" aria-label="' + p.done + ' de ' + p.total + ' parcelas ' + (p.kind === 'receber' ? 'recebidas' : 'pagas') + '"><span style="width:' + pct + '%; background:' + (p.kind === 'receber' ? 'var(--brand)' : 'var(--good)') + '"></span></span>' +
+    '<span class="progress" role="img" aria-label="' + p.done + ' de ' + p.total + ' parcelas ' + (p.kind === 'receber' ? 'recebidas' : 'pagas') + '"><span style="width:' + pct + '%; background:' + (p.kind === 'receber' ? 'var(--accent)' : 'var(--brand)') + '"></span></span>' +
     '<span class="parcel-meta">' + escapeHtml(p.where) + ' · <strong>' + p.done + ' de ' + p.total + '</strong> ' + (p.kind === 'receber' ? 'recebidas' : 'pagas') + ' · faltam ' + p.left + ' de ' + fmtMoney(p.per) + '</span></a>';
 }
 // Filtros da janela de parcelas: quem (todas, só minhas, terceiros ou uma pessoa) e em que ponto
@@ -153,7 +155,7 @@ export function renderParcels(){
   card.hidden = !parcels.length;
   if (!parcels.length){ card.innerHTML = ''; return; }
   var pay = parcels.filter(function(p){ return p.kind === 'pagar'; });
-  card.innerHTML = '<div class="card-head"><h3><button type="button" class="linklike parcels-title" data-parcels-open>Parcelas em andamento</button></h3>' +
+  card.innerHTML = '<div class="card-head"><h3>Parcelas em andamento</h3>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-parcels-open>Ver todas e filtrar</button></div>' +
     (pay.length ? '<p class="card-sub">Falta pagar <strong class="tabular">' + fmtMoney(sumMoney(pay, function(p){ return p.leftAmount; })) + '</strong> em ' + sum(pay, function(p){ return p.left; }) + ' parcelas (' + pay.length + (pay.length === 1 ? ' compra ou dívida' : ' compras e dívidas') + ').</p>' : '') +
     '<div class="parcel-grid">' + parcels.slice(0, 3).map(parcelRowHtml).join('') + '</div>';
@@ -208,42 +210,6 @@ export function renderClosingCard(){
     '<div class="card-actions"><button type="button" class="btn btn-primary btn-sm" data-closing-open>Ver o resumo</button></div>';
 }
 
-// “Quanto posso gastar por dia”, logo abaixo da frase do mês. Sem contas cadastradas (ou sem nada nelas e nada a pagar), some.
-export function renderDailyCard(){
-  var el = document.getElementById('dailyCard');
-  if (!el) return;
-  var d = getPrefs().dailyOff ? null : dailyFigures(), wasOpen = !!(el.querySelector('details') || {}).open;
-  if (!d || (!d.available && !d.total)){ el.hidden = true; el.innerHTML = ''; return; }
-  el.hidden = false;
-  el.classList.toggle('short', !(d.free > 0));
-  function v(n){ return '<strong class="tabular">' + fmtMoney(n) + '</strong>'; }
-  var until = d.hasSalary ? 'até ' + formatDateBr(d.until) + ', quando cai o salário' : 'até o fim do mês';
-  var days = d.days + (d.days === 1 ? ' dia' : ' dias');
-  var head, sub;
-  if (d.free > 0){
-    head = 'Você pode gastar ' + v(d.perDay) + ' por dia';
-    sub = until + ' (' + days + ').';
-  } else if (d.freeBack > 0){
-    head = 'Só se te devolverem: ' + v(d.perDayBack) + ' por dia';
-    sub = until + ' (' + days + '). Sem a devolução, faltam ' + v(-d.free) + ' para pagar o que vence antes.';
-  } else {
-    head = d.free < 0 ? 'Faltam ' + v(-d.free) + ' para pagar o que vence antes' : 'O que há nas contas dá justo para o que vence antes';
-    sub = until + ' (' + days + ').' + (d.owed > 0.004 && d.free < 0 ? ' Contando a devolução, faltam ' + v(-d.freeBack) + '.' : '') +
-      (d.biggest && d.free < 0 ? ' O maior pagamento é ' + escapeHtml(d.biggest.name) + ': ' + v(d.biggest.amount) + ' (' + formatDateBr(d.biggest.date) + ').' : '');
-  }
-  function row(label, value, cls){ return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + label + '</span><span class="tabular">' + value + '</span></li>'; }
-  var shown = d.due.slice(0, 8), rest = d.due.slice(8);
-  el.innerHTML = '<button type="button" class="daily-x" data-daily-hide aria-label="Ocultar este quadro" title="Ocultar este quadro (dá para voltar em Perfil)">×</button><p class="daily-head">' + head + '</p><p class="daily-sub">' + sub.charAt(0).toUpperCase() + sub.slice(1) + '</p>' +
-    '<details class="daily-how"' + (wasOpen ? ' open' : '') + '><summary>Como chegamos nesse valor</summary><ul>' +
-      row('Nas contas hoje', fmtMoney(d.available)) +
-      shown.map(function(x){ return row('− ' + escapeHtml(x.name) + ' <small>' + (x.date < todayKey() ? 'atrasada, ' : '') + formatDateBr(x.date) + '</small>', fmtMoney(x.amount)); }).join('') +
-      (rest.length ? row('− mais ' + rest.length + (rest.length === 1 ? ' pagamento' : ' pagamentos'), fmtMoney(sumMoney(rest, function(x){ return x.amount; }))) : '') +
-      (d.due.length ? '' : row('Nada vence antes disso', fmtMoney(0))) +
-      row(d.free < 0 ? 'Falta' : 'Sobra', fmtMoney(Math.abs(d.free)), 'daily-total') +
-      (d.owed > 0.004 ? row('Parte de outras pessoas nesses pagamentos', fmtMoney(d.owed)) : '') +
-    '</ul><p class="daily-note">' + (d.free > 0 && d.owed > 0.004 ? 'Se te devolverem: ' + v(d.perDayBack) + ' por dia. ' : '') + 'Não conta dívidas sem data, vales' + (d.incoming > 0.004 ? ' nem os ' + fmtMoney(d.incoming) + ' que ainda devem entrar antes disso' : ' nem ganhos que ainda vão entrar') + '.' +
-      (d.hasSalary ? '' : ' <button type="button" class="linklike" data-salary-open="">Informe quando cai o seu salário</button>') + '</p></details>';
-}
 // “Ainda a entrar” (o que está por vir) e, à parte, o que já devia ter caído e não foi confirmado (não entra nas somas).
 function pendingIncomeHtml(){
   var list = pendingIncomeList();
@@ -260,25 +226,6 @@ function pendingIncomeHtml(){
       : '<button type="button" class="linklike" data-open-forecasts>Ver as previsões</button>.') + '</span>';
   });
   return out;
-}
-// No celular, em vez do parágrafo com 4 valores: três números grandes (nas contas, falta pagar, sobra) e uma linha com o que entrou e saiu.
-// O parágrafo continua no HTML (some só na tela estreita) e os avisos que vêm depois dele ficam à vista.
-function monthKpisHtml(){
-  var sp = spendFigures(), f = sp.f, t = f.t;
-  if (!t.incomeDone && !t.expenseDone && !sp.others && !f.expectedIncome && !f.billsPending && !t.expenseScheduled) return '';
-  function kpi(label, v, cls, hero){ return '<div class="mk' + (hero ? ' mk-hero' : '') + '"><span class="mk-lbl">' + label + '</span><strong class="mk-val tabular ' + (cls || '') + '">' + fmtMoney(v) + '</strong></div>'; }
-  var two2 = Math.abs(sp.saldoAll - sp.saldoMine) >= 0.005, cells = [];
-  // A sobra em destaque (é a resposta); embaixo, de onde ela vem.
-  if (sp.hasAcc){
-    cells.push(kpi('Sobra depois de pagar', sp.saldoAll, sp.saldoAll < 0 ? 'neg-text' : 'pos-text', true));
-    cells.push(kpi('Nas contas', sp.avail, sp.avail < 0 ? 'neg-text' : ''));
-    if (sp.left > 0.004) cells.push(kpi('Falta pagar', sp.left));
-  } else if (!t.incomeDone && !f.expectedIncome && !t.incomeScheduled) cells.push(kpi('Gastos do mês', sp.total, '', true));   // sem ganho nem conta: só o que saiu, sem saldo negativo
-  else cells.push(kpi('Saldo do mês', f.balanceDone, f.balanceDone < 0 ? 'neg-text' : 'pos-text', true));
-  var onlySpent = !sp.hasAcc && !t.incomeDone && !f.expectedIncome && !t.incomeScheduled;
-  return '<div class="mk-row">' + cells.join('') + '</div>' + (onlySpent ? '' :
-    '<p class="mk-sub">Entraram <strong class="tabular">' + fmtMoney(t.incomeDone) + '</strong> · saíram <strong class="tabular">' + fmtMoney(sp.total) + '</strong>' + (sp.others > 0.004 ? ' (' + fmtMoney(sp.mine) + ' seus)' : '') + '</p>') +
-    (sp.hasAcc && two2 ? '<p class="mk-sub">Se te devolverem, sobram <strong class="tabular ' + (sp.saldoMine < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(sp.saldoMine) + '</strong> <button type="button" class="info-i" data-explain="devolver" aria-label="O que é “se te devolverem”?">i</button></p>' : '');
 }
 // Linha do topo do Início: a situação do mês numa frase.
 export function monthStatusHtml(){
@@ -303,19 +250,6 @@ export function monthStatusHtml(){
   else if (sp.hasAcc && Math.abs(sp.endAll - sp.saldoAll) >= 0.005) out += ' Com o que ainda vai entrar (' + m(f.expectedIncome) + '), termina o mês com ' + sal(sp.endAll) + (two2 ? ', ou ' + sal(sp.endMine) + ' se te devolverem' : '') + '.';
   return out + pendingIncomeHtml();
 }
-export function sumCard(n, iconName, title, value, valueCls, sub, extra, details){
-  var open = !!State.sumOpen[n];
-  return '<article class="sum-card" aria-labelledby="sumT' + n + '">' +
-    '<div class="sum-head"><span class="sum-icon" aria-hidden="true">' + icon(iconName) + '</span><h3 id="sumT' + n + '">' + title + '</h3>' +
-      '<button type="button" class="sum-more" data-sum-more="' + n + '" aria-expanded="' + open + '" aria-controls="sumD' + n + '" aria-label="' + (open ? 'Esconder' : 'Ver') + ' detalhes de ' + title + '" title="Detalhes">' + icon('plus') + '</button></div>' +
-    '<p class="sum-value tabular ' + (valueCls || '') + '">' + value + '</p>' +
-    (sub ? '<p class="sum-sub">' + sub + '</p>' : '') + (extra || '') +
-    '<div class="sum-details" id="sumD' + n + '"' + (open ? '' : ' hidden') + '>' + details + '</div>' +
-    '</article>';
-}
-export function detailRow(label, value, cls){ return '<div class="sum-row"><span>' + label + '</span><strong class="tabular ' + (cls || '') + '">' + value + '</strong></div>'; }
-export function goLink(tab, text){ return '<a class="sum-link" href="#/' + routeOf(tab) + '" data-go="' + tab + '">' + text + ' →</a>'; }
-
 // Primeiros passos (conta nova): bancos e cartões, salário, primeiro lançamento e limite por categoria. Some quando todos
 // estão feitos ou quando a pessoa esconde. “Configuração guiada” abre o assistente (js/ui/setup.js).
 // O salário conta como feito se a pessoa informou ou disse que não tem salário fixo.
@@ -325,7 +259,7 @@ export function renderFirstSteps(){
     {done: State.accounts.length + State.cards.length > 0, title: 'Cadastre seus bancos e cartões', text: 'O saldo da conta e, nos cartões, o limite e os dias da fatura.', label: 'Cadastrar banco', attr: 'data-go="cartoes"'},
     {done: hasSalaryData() || !!getPrefs().noSalary, title: 'Informe o seu salário, se tiver', text: 'O líquido, o dia em que cai e o 13º. Sem salário fixo? Pule este passo.', label: 'Informar salário', attr: 'data-salary-open', skip: 'data-first-nosalary'},
     {done: State.transactions.length > 0, title: 'Lance o primeiro gasto ou ganho', text: 'Pelo botão +, ou escrevendo “gastei 30 no mercado”.', label: 'Lançar agora', attr: 'data-first-tx'},
-    {done: plannedTotal(monthBounds(0).key) > 0, title: 'Defina quanto quer gastar', text: 'Um limite por categoria, para o app avisar antes de passar.', label: 'Planejar gastos', attr: 'data-go="limites"'}
+    {done: plannedTotal(monthBounds(0).key) > 0, title: 'Defina quanto quer gastar', text: 'Um limite por categoria, para o app avisar antes de passar.', label: 'Orçamento', attr: 'data-go="limites"'}
   ];
   var done = steps.filter(function(x){ return x.done; }).length, next = steps.filter(function(x){ return !x.done; })[0];
   el.hidden = done === steps.length || !!getPrefs().firstStepsOff;
@@ -340,75 +274,27 @@ export function renderFirstSteps(){
           (x.skip ? '<button type="button" class="linklike" ' + x.skip + '>Não tenho</button>' : '') + '</span>') + '</li>';
     }).join('') + '</ol>';
 }
-export function renderSummary(){
-  renderFirstSteps();
-  var f = dashboardFigures(), t = f.t, cur = monthBounds(0).key, sp0 = spendFigures();
-  // 1. Quanto tenho
-  var hasAcc = State.accounts.length > 0;
-  var have = hasAcc ? totalAccountsBalance() : f.balanceDone;
-  // Sem conta e sem nenhum ganho lançado, “ganhos menos gastos” só daria um número negativo assustador: pede a conta em vez disso.
-  var noBase = !hasAcc && !t.incomeDone && !f.expectedIncome && !t.incomeScheduled;
-  var c1 = sumCard(1, 'wallet', 'Quanto tenho', noBase ? '—' : fmtMoney(have), !noBase && have < 0 ? 'neg-text' : '',
-    hasAcc ? 'Disponível hoje em ' + State.accounts.length + (State.accounts.length > 1 ? ' contas' : ' conta') : noBase ? 'Cadastre uma conta (ou anote o que você recebe) para ver quanto você tem' : 'Saldo do mês: ganhos menos gastos até hoje',
-    // Saldos das primeiras contas, para o cartão ter o mesmo corpo dos vizinhos.
-    hasAcc ? '<div class="sum-rows">' + State.accounts.slice(0, 3).map(function(a){ var b = accountBalance(a); return two(escapeHtml(a.name), b, b < 0 ? 'neg-text' : ''); }).join('') +
-      (State.accounts.length > 3 ? '<span class="tx-meta">+ ' + (State.accounts.length - 3) + ' ' + (State.accounts.length - 3 === 1 ? 'conta' : 'contas') + '</span>' : '') + '</div>' : '',
-    (hasAcc ? State.accounts.map(function(a){ var b = accountBalance(a); return detailRow(escapeHtml(a.name), fmtMoney(b), b < 0 ? 'neg-text' : ''); }).join('') : '') +
-    detailRow('Ganhos do mês', fmtMoney(t.incomeDone) + (f.expectedIncome > 0 ? ' <small>+ ' + fmtMoney(f.expectedIncome) + ' esperado</small>' : '')) +
-    (hasAcc ? detailRow('Ganhos − gastos do mês', fmtMoney(f.balanceDone), f.balanceDone < 0 ? 'neg-text' : '') + detailRow('Sobra depois de pagar o que falta', fmtMoney(sp0.saldoAll), sp0.saldoAll < 0 ? 'neg-text' : '') : '') +
-    (hasAcc && Math.abs(sp0.saldoMine - sp0.saldoAll) >= 0.005 ? detailRow('E se te devolverem', fmtMoney(sp0.saldoMine), sp0.saldoMine < 0 ? 'neg-text' : '') : '') +
-    (hasAcc ? (Math.abs(sp0.endAll - sp0.saldoAll) >= 0.005 ? detailRow('Previsto no fim do mês', fmtMoney(sp0.endAll), sp0.endAll < 0 ? 'neg-text' : '') : '') : (f.balanceEnd !== f.balanceDone ? detailRow('Previsto no fim do mês', fmtMoney(f.balanceEnd), f.balanceEnd < 0 ? 'neg-text' : '') : '')) +
-    (hasAcc && Math.abs(sp0.endAll - sp0.saldoAll) >= 0.005 && Math.abs(sp0.endMine - sp0.endAll) >= 0.005 ? detailRow('Previsto, se te devolverem', fmtMoney(sp0.endMine), sp0.endMine < 0 ? 'neg-text' : '') : '') +
-    detailRow('Guardado nas metas', fmtMoney(f.savedInGoals)) +
-    detailRow('Me devem', fmtMoney(f.toReceive)) +
-    goLink(hasAcc ? 'cartoes' : 'lancamentos', hasAcc ? 'Ver contas' : 'Ver ganhos e gastos'));
-  // 2. Gastos do mês
-  var planned = plannedTotal(cur), spent = t.expenseDone;
-  var pct = planned > 0 ? spent / planned : 0;
-  var status = statusForPct(pct);
-  var bar = planned > 0 ? '<div class="progress" role="img" aria-label="' + Math.round(pct * 100) + '% do planejado"><span style="width:' + Math.min(100, pct * 100) + '%; background:' +
-    (status === 'critical' ? 'var(--critical)' : status === 'warning' ? 'var(--warning)' : 'var(--good)') + '"></span></div>' : '';
-  // Em destaque o total gasto (inclusive o que é de outras pessoas); embaixo, o que é realmente meu e quanto
-  // ainda falta pagar. O + mostra, por banco, o que já foi pago, o que falta e a parte que é minha.
-  var sp = spendFigures(), mp = sp.mp;
-  var c2 = sumCard(2, 'pie', 'Gastos do mês', fmtMoney(sp.total), '',
-    (sp.total > 0 || planned > 0 ? '<span class="sum-line">Realmente seus: <strong class="tabular">' + fmtMoney(sp.mine) + '</strong>' + (sp.others > 0.004 ? ' · de outras pessoas ' + fmtMoney(sp.others) : '') +
-      (planned > 0 ? ' · ' + Math.round(pct * 100) + '% de ' + fmtMoney(planned) + ' planejado' + (spent > planned ? ' (passou ' + fmtMoney(spent - planned) + ')' : '') : '') + '</span>' : '') +
-    '<span class="sum-line">' + (mp.left > 0 ? 'Falta pagar <strong class="tabular">' + fmtMoney(mp.left) + '</strong> neste mês' + (sp.leftOthers > 0.004 || sp.others > 0.004 ? ', dos quais ' + fmtMoney(mp.leftMine) + ' são seus' : '') : mp.paid > 0 ? 'Tudo pago neste mês por enquanto' : 'Nenhum pagamento pendente') + '</span>',
-    bar,
-    (mp.rows.length ? '<p class="sum-caption">Por banco: o que já foi pago, o que falta e quanto do que falta é seu</p>' +
-      '<div class="bank-pay" role="table" aria-label="Pago, falta e parte sua, por banco"><div class="bp-row bp-head" role="row"><span role="columnheader">Banco</span><span role="columnheader">Pago</span><span role="columnheader">Falta</span><span role="columnheader">Seu</span></div>' +
-      mp.rows.map(function(r){
-        return '<a class="bp-row" role="row" href="#/' + routeOf(r.go) + '" data-go="' + r.go + '"><span role="cell">' + escapeHtml(r.name) + '</span>' +
-          '<span role="cell" class="tabular">' + fmtMoney(r.paid) + '</span><strong role="cell" class="tabular' + (r.left > 0 ? '' : ' pos-text') + '">' + fmtMoney(r.left) + '</strong>' +
-          '<span role="cell" class="tabular">' + fmtMoney(r.mine) + '</span></a>';
-      }).join('') +
-      '<div class="bp-row bp-total" role="row"><span role="cell">Total</span><span role="cell" class="tabular">' + fmtMoney(mp.paid) + '</span><strong role="cell" class="tabular">' + fmtMoney(mp.left) + '</strong><span role="cell" class="tabular">' + fmtMoney(mp.leftMine) + '</span></div></div>' +
-      '<p class="sum-caption sum-explain">“Seu” é a parte do que falta que é realmente sua: o que você paga ou adianta da fatura abate primeiro a sua parte. O resto é de outras pessoas.</p>' :
-      '<p class="sum-caption">Nenhum pagamento neste mês ainda.</p>') +
-    goLink('limites', 'Planejar gastos'));
-  // 3. Próximos pagamentos: faturas, contas fixas e dívidas (cada um leva para a sua área)
-  var list = upcomingCommitments(), next = list[0];
-  function when(c){ return c.date ? (c.late ? '<span class="neg-text">venceu ' + formatDateBr(c.date) + '</span>' : 'vence ' + formatDateBr(c.date)) + (c.note ? ' · ' + c.note : '') : c.note; }
-  var c3 = next ?
-    sumCard(3, 'clock', 'Próximos pagamentos', fmtMoney(next.amount), next.late ? 'neg-text' : '',
-      escapeHtml(next.title) + ' · ' + when(next) + (next.urgency === 'alta' ? ' · ' + URGENCY_MARK.alta + ' urgente' : ''),
-      list.length > 1 ? '<div class="sum-rows">' + list.slice(1, 4).map(function(c){ return two(escapeHtml(c.title), c.amount, c.late ? 'neg-text' : ''); }).join('') + (list.length > 4 ? '<span class="tx-meta">+ ' + (list.length - 4) + ' a pagar</span>' : '') + '</div>' : '',
-      '<p class="sum-caption">Próximos ' + Math.min(5, list.length) + ' de ' + list.length + '</p>' +
-      '<p class="sum-caption sum-explain">Faturas aparecem com o valor que falta pagar, inclusive a parte de outras pessoas (a nota “seu” diz quanto é realmente seu). Entram também as contas fixas que ainda vão cair e as dívidas.</p>' +
-      list.slice(0, 5).map(function(c){ return '<a class="sum-row sum-row-link" href="#/' + routeOf(c.go) + '" data-go="' + c.go + '"><span>' + URGENCY_MARK[c.urgency] + ' ' + escapeHtml(c.title) + ' <small>' + when(c) + '</small></span><strong class="tabular">' + fmtMoney(c.amount) + '</strong></a>'; }).join('')) :
-    sumCard(3, 'clock', 'Próximos pagamentos', 'Nada pendente', 'sum-value-text', 'Sem faturas, contas fixas nem dívidas para pagar. 🎉', '',
-      '<p class="sum-caption">Cadastre cartões em “Contas e cartões”, contas de todo mês em “Ganhos e gastos → Contas fixas” e dívidas em “Compromissos” para ver aqui o que vem pela frente.</p>' + goLink('fixas', 'Ver contas fixas'));
-  var pdfBar = document.getElementById('invPdfBar');
-  if (pdfBar){
-    pdfBar.hidden = !State.cards.length;
-    pdfBar.innerHTML = State.cards.length ? '<p class="ipb-title">Faturas dos cartões</p><p class="ipb-sub">Todas as faturas num só PDF, com a sua parte e a de outras pessoas separadas.</p>' + invoicePdfButtonsHtml() : '';
+// Resumo da semana numa frase, só no mês atual: quanto saiu, a comparação com a semana passada e o que mais pesou.
+function weekStatusHtml(){
+  var today = todayKey(), w = (State.dashOffset || 0) === 0 ? weekSummary(State.transactions, today) : null;
+  if (!w) return '';
+  function m(v){ return '<strong class="tabular">' + fmtMoney(v) + '</strong>'; }
+  var last = w.mode === 'last', out = (last ? 'Na semana passada você gastou ' : 'Nesta semana você gastou ') + m(w.total);
+  if (Math.abs(w.total - w.mine) >= 0.005) out += ' (' + m(w.mine) + (w.mine === 1 ? ' seu)' : ' seus)');
+  if (w.prev > 0){
+    var than = last ? 'na semana anterior' : 'até ' + WEEK_DAYS[parseDate(today).getDay()] + ' da semana passada';
+    out += Math.abs(w.gap) < 0.005 ? ', o mesmo que ' + than : ', ' + m(Math.abs(w.gap)) + (w.gap > 0 ? ' a mais' : ' a menos') + ' que ' + than;
   }
-  document.getElementById('monthStatus').innerHTML = monthStatusHtml();
-  var kp = document.getElementById('monthKpis'); if (kp) kp.innerHTML = monthKpisHtml();
-  renderClosingCard();
-  renderDailyCard();
-  document.getElementById('summaryCards').innerHTML = c1 + c2 + c3;
+  return '<span class="week-line">' + out + '.' + (w.top && w.top.value < w.total ? ' O que mais pesou: ' + escapeHtml(catLabel(w.top.category, 'expense')) + '.' : '') + '</span>';
+}
+var WEEK_DAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+// A frase do mês aparece só quando diz algo que os cartões não dizem: aviso, dinheiro que ainda vai entrar, por onde começar.
+function renderMonthStatus(){
+  var el = document.getElementById('monthStatus'), box = document.createElement('div');
+  el.innerHTML = monthStatusHtml() + weekStatusHtml();
+  box.innerHTML = el.innerHTML;
+  qsa('.ms-numbers', box).forEach(function(x){ x.remove(); });
+  el.hidden = !box.textContent.trim();
 }
 
 export var CALC_RULES = [
@@ -419,7 +305,7 @@ export var CALC_RULES = [
   ['Pagar a fatura', 'Não é um gasto novo (as compras já contaram). Se você escolher uma conta ao marcar a fatura como paga, o valor sai do saldo dessa conta. Pagando só uma parte, ela abate primeiro o que é seu; se o dinheiro era de outras pessoas, marque isso no pagamento.'],
   ['Falta pagar', 'Tudo o que ainda vai sair neste mês, no valor total das faturas (com a parte de outras pessoas): o que falta das faturas que vencem no mês (já sem o que foi adiantado ou pago), as contas fixas ainda não lançadas e os gastos agendados. Embaixo, quanto desse total é realmente seu.'],
   ['Saldo do mês', 'Com contas cadastradas: o disponível nas contas menos o que ainda falta pagar. O que já foi pago (como uma fatura quitada) já saiu do disponível e não é descontado de novo. São dois saldos: “com a fatura total” desconta tudo o que falta (inclusive a parte de outras pessoas) e “só com os meus gastos” desconta apenas a parte que é sua. Sem contas: ganhos menos gastos.'],
-  ['Gastos do mês', 'O número grande é tudo o que saiu no mês, inclusive o que é de outras pessoas e elas vão te devolver. Embaixo, quanto disso é realmente seu. “Falta pagar” soma o que ainda vai sair (faturas que vencem no mês, contas fixas ainda não lançadas e gastos agendados) e diz quanto é seu. No +, o mesmo por banco: pago, falta e a parte sua.'],
+  ['Gastos do mês', 'O número grande é tudo o que saiu no mês, inclusive o que é de outras pessoas e elas vão te devolver. Embaixo, quanto disso é realmente seu. “Falta pagar” soma o que ainda vai sair (faturas que vencem no mês, contas fixas ainda não lançadas e gastos agendados) e diz quanto é seu. Em “O que já paguei e o que falta, por banco”, o mesmo separado: pago, falta e a parte sua.'],
   ['Dívidas: falta pagar', 'Soma das dívidas em Compromissos → Eu devo: valor original menos o que já foi pago. Compras parceladas no cartão não entram aqui: ficam em “Parcelas no cartão”, porque já estão nas próximas faturas.'],
   ['A receber neste mês', 'O que vence neste mês (parcelas e combinados até o fim do mês, inclusive atrasados) em “Me devem”. Embaixo, o total que ainda falta receber.'],
   ['Parcelas', 'Cada parcela é um gasto no mês dela. Os centavos que sobram da divisão ficam na 1ª parcela. “Parcelas em andamento” mostra quantas já foram pagas e quantas faltam, com filtros.'],
@@ -449,7 +335,7 @@ export async function calcHelp(){
 
 export function renderComparison(){
   var cur = dashMonth(), prev = monthBounds((State.dashOffset || 0) - 1);
-  document.getElementById('comparisonMonthsLabel').textContent = cur.label + ' vs ' + prev.label;
+  document.getElementById('comparisonMonthsLabel').textContent = cur.label.split(' de ')[0] + ' comparado com ' + prev.label.split(' de ')[0];
   var curP = monthProjection(cur.key), prevP = monthProjection(prev.key);
   var curCats = projectCats(cur.key), prevCats = projectCats(prev.key), fc = curP.forecast ? ' <small>previsão</small>' : '';
   document.getElementById('comparisonSummary').innerHTML =
@@ -465,20 +351,21 @@ export function renderComparison(){
     return;
   }
   var top = Math.max(1, Math.max.apply(null, cats.map(function(c){ return Math.max(c.cur, c.prev); })));
-  list.innerHTML = '<div class="cmp-row cmp-head"><span>Categoria</span><span class="tabular">'+cur.label.slice(0,3)+'</span><span class="tabular">'+prev.label.slice(0,3)+'</span><span>Variação</span></div>' +
+  list.innerHTML = '<div class="cmp-row cmp-head"><span>Categoria</span><span>' + monthName(State.dashOffset || 0) + '</span><span>' + monthName((State.dashOffset || 0) - 1) + '</span><span>Diferença</span></div>' +
     cats.map(function(c){
-      return '<div class="cmp-row clickable" role="button" tabindex="0" data-open-detail="cmpcat:' + c.id + '"><span class="cmp-cat">' + catBadge(c.id, 'expense') + escapeHtml(c.label) +
+      return '<div class="cmp-row clickable" role="button" tabindex="0" data-open-detail="cmpcat:' + c.id + '">' + catBadge(c.id, 'expense') + '<span class="cmp-cat"><strong>' + escapeHtml(c.label) + '</strong>' +
         '<span class="cmp-bars" aria-hidden="true"><span class="cmp-bar cur" style="width:' + (100 * c.cur / top) + '%"></span><span class="cmp-bar prev" style="width:' + (100 * c.prev / top) + '%"></span></span></span>' +
-        '<span class="tabular">'+fmtMoney(c.cur)+'</span><span class="tabular">'+fmtMoney(c.prev)+'</span>' + deltaBadge(c.cur, c.prev, true) + '</div>';
+        '<span class="cmp-now tabular">' + fmtMoney(c.cur) + '</span><span class="cmp-before tabular"><small>' + prev.label.slice(0, 3) + ' </small>' + fmtMoney(c.prev) + '</span>' + deltaBadge(c.cur, c.prev, true) + '</div>';
     }).join('');
 }
 
 export function renderDashboard(){
   setDashSection(State.dashSec || 'numeros');
-  var cur = monthBounds(0);
-  document.getElementById('monthLabel').textContent = 'Resumo de ' + cur.label;
   renderBackupBanner();
+  renderFirstSteps();
   renderSummary();
+  renderMonthStatus();
+  renderClosingCard();
   renderStatTiles();
   renderForecasts();
   renderSalaryNotice();
@@ -506,8 +393,9 @@ export function setDashSection(sec, focus){
     b.classList.toggle('active', on);
     document.getElementById('dashSec-' + x).hidden = !on;
   });
+  document.getElementById('dashNav').hidden = sec === 'numeros';   // os números são sempre do mês atual
   if (focus) document.getElementById('dashSecBtn-' + sec).focus();
-  if (sec === 'graficos' && State.dashDetails) renderBarChart();
+  if (sec === 'graficos' && State.activeTab === 'relatorios') renderBarChart();
 }
 export function renderDashNav(){
   var m = dashMonth(), off = State.dashOffset || 0;
@@ -531,8 +419,8 @@ export function renderDashMonthViews(){
 export function renderRecentTx(){
   var list = document.getElementById('recentTxList');
   var today = todayKey();
-  var recent = State.transactions.filter(function(t){ return t.date <= today; }).slice(0,5);
-  if (!recent.length){ list.innerHTML = '<p class="empty-state">Nenhum lançamento ainda. Toque no botão “+” para começar.</p>'; return; }
+  var recent = State.transactions.filter(function(t){ return t.date <= today; }).slice(0, 6);
+  if (!recent.length){ list.innerHTML = '<div class="empty-state">' + icon('list') + '<p>Nenhum lançamento ainda. Anote o primeiro pelo botão “+”.</p></div>'; return; }
   list.innerHTML = recent.map(txRowHtml).join('');
 }
 
@@ -570,7 +458,7 @@ export function forOtherTag(t){
   return '<span class="tx-tag">Pago por ' + escapeHtml(t.forOther.person) + st + ' · fora dos seus gastos</span>';
 }
 // Compra no cartão: em qual fatura ela (ou a parcela) entrou e a situação dessa fatura. A mesma
-// compra aparece em Ganhos e gastos e dentro da fatura do cartão: são duas vistas, não somam duas vezes.
+// compra aparece no Extrato e dentro da fatura do cartão: são duas vistas, não somam duas vezes.
 export function invoiceTagHtml(t){
   if (t.type !== 'expense' || t.paymentMethod !== 'cartao') return '';
   var c = findById(State.cards, t.cardId);
@@ -597,7 +485,7 @@ export function txRowHtml(t){
   return '<div class="tx-row" data-id="'+escapeHtml(t.id)+'">' +
     catBadge(t.category, t.type) +
     '<div class="tx-main"><div class="tx-desc"><span class="tx-name">'+escapeHtml(t.description || cat)+'</span>' + (tags ? '<span class="tx-tags">' + tags + '</span>' : '') + '</div>' +
-    '<div class="tx-meta">'+escapeHtml(cat) + ' · ' + (t.installment ? 'compra em ' : '') + formatDateBr(purchaseDateOf(t)) + (pay ? ' · ' + escapeHtml(pay) : '') + '</div></div>' +
+    '<div class="tx-meta">'+escapeHtml(cat) + (t.installment ? ' · compra em ' + formatDateBr(purchaseDateOf(t)) : '<span class="tx-when"> · ' + formatDateBr(t.date) + '</span>') + (pay ? ' · ' + escapeHtml(pay) : '') + '</div></div>' +
     '<span class="tx-amount ' + (isExpense && t.amount > 0 ? 'expense' : 'income') + ' tabular">' + (isExpense && t.amount > 0 ? '-' : '+') + ' ' + fmtMoney(Math.abs(t.amount)) + '</span>' +
     '<button class="tx-del tx-edit" type="button" data-edit-tx="'+escapeHtml(t.id)+'" aria-label="Editar lançamento" title="Editar">' + icon('edit') + '</button>' +
     '<button class="tx-del" type="button" data-del-tx="'+escapeHtml(t.id)+'" aria-label="Excluir lançamento" title="Excluir">' + icon('trash') + '</button>' +
@@ -606,6 +494,7 @@ export function txRowHtml(t){
 
 // Eventos do Início: previsões, período do gráfico, relatório e "como calculamos".
 export function wireHome(){
+  wireHomeCards();
   document.getElementById('forecastToggle').addEventListener('click', function(){
     var open = document.getElementById('forecastPanel').hidden;
     setForecastOpen(open);

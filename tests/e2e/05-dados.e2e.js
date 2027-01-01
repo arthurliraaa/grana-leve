@@ -9,7 +9,7 @@ L.run(async ({browser, page}) => {
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('granaleve_backend', 'local'); });
   await page.reload({waitUntil: 'domcontentloaded'});
-  L.ok(/Seus dados ficam no seu aparelho/.test(await L.text(page, '.trust-list')), 'apresentação avisa que os dados ficam no aparelho');
+  L.ok(/Seus dados ficam no seu aparelho/.test(await page.$eval('.lp-trust', el => el.innerText)), 'apresentação avisa que os dados ficam no aparelho');
   await page.click('[data-action="go-signup"]');
   const notice = await L.text(page, '#signupForm .storage-notice[data-local-only]');
   L.ok(/só neste navegador/.test(notice) && /não sincronizam/.test(notice) && /não há recuperação de senha/.test(notice), 'cadastro explica: só neste navegador, sem sincronização, sem recuperar senha');
@@ -104,6 +104,7 @@ L.run(async ({browser, page}) => {
 
   L.section('Falha da nuvem não vira perfil vazio em silêncio');
   const p2 = await browser.newPage();
+  await L.fixClock(p2);
   await p2.evaluateOnNewDocument(() => { window.claude = {use: async () => { throw new Error('tempo esgotado'); }}; });
   await p2.goto(L.BASE, {waitUntil: 'domcontentloaded'});
   await p2.waitForSelector('#modalTitle');

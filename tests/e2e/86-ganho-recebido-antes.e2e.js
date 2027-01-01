@@ -47,7 +47,7 @@ L.run(async ({page}) => {
   L.ok(/já recebido antes: não soma no salário[^]*150,00/.test(res) && /Líquido do salário[^]*2\.751,40/.test(res), 'a confirmação mostra o auxílio descontado e o líquido de 2.751,40');
   const aviso = await L.text(page, '#modalRoot .sc-paid-notice');
   L.ok(/Você já disse que recebeu antes/.test(aviso) && /Auxílio home office[^]*150,00[^]*em 17\/11/.test(aviso) && /não entra de novo/.test(aviso), 'um aviso em destaque diz o que já foi recebido e que não entra de novo');
-  L.ok(await page.$eval('#modalRoot .modal-body', e => e.firstElementChild.classList.contains('sc-paid-notice')), 'no alto da janela, antes de tudo');
+  L.ok(await page.$eval('#modalRoot .modal-scroll', e => e.firstElementChild.classList.contains('sc-paid-notice')), 'no alto da janela, antes de tudo');
   L.ok(/Líquido a registrar: R\$\s?2\.751,40 · já sem R\$\s?150,00 recebidos antes/.test(await L.text(page, '#scHeadline')), 'o valor em destaque diz o que vai ser registrado, já sem o recebido');
   await L.submitModal(page); await L.sleep(900);
   d = await L.db(page);

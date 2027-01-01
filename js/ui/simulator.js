@@ -14,11 +14,12 @@ import {isPersonal} from '../domain/transactions.js';
 import {projectCash, firstRedMonth, splitInstallments, goalUseImpact, debtOutflow, debtOpenNow} from '../domain/simulate.js';
 import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {Store} from '../data/store.js';
-import {qs, qsa, escapeHtml, optionsHtml, toast} from './dom.js';
+import {qs, qsa, escapeHtml, icon, optionsHtml, toast} from './dom.js';
+import {wireTooltips} from './charts.js';
 import {State, k, catLabel, catOptions, expenseCats, incomeCats, txForMonth, expenseCategoryTotals, budgetLimit, cardUsed, expandInstallments, forecastOccurrences, totalAccountsBalance} from './state.js';
 import {billsDueIn, pendingBills} from './bills.js';
-import {dashboardFigures, monthPayments} from './home-tab.js';
-import {applyPayment, paymentOptions, fillSplitPair, splitHint} from './tx-list.js';
+import {compactMoney, dashboardFigures, monthPayments} from './home-tab.js';
+import {applyPayment, paymentOptions, fillSplitPair, installStepperHtml, splitHint} from './tx-list.js';
 import {offGoalWarningHtml, goalMove} from './planning-tab.js';
 import {renderAll, showTab} from './shell.js';
 import {saveTransactions} from './tx-edit.js';
@@ -97,21 +98,20 @@ function payChoices(forFixed){
 
 function formHtml(actions){
   var cats = catOptions(expenseCats()), pays = payChoices(false);
-  return '<div class="sim-kinds" role="group" aria-label="O que simular">' + KINDS.map(function(x, i){
+  return '<div class="sim-body"><div class="sim-left card"><h3 class="sim-title">Simular gasto ou ganho</h3><div class="sim-kinds" role="group" aria-label="O que simular">' + KINDS.map(function(x, i){
       return '<label class="chip-radio"><input type="radio" name="kind" value="' + x.id + '"' + (i ? '' : ' checked') + '><span>' + x.label + '</span></label>'; }).join('') + '</div>' +
-    '<div class="sim-body"><div class="sim-left">' +
     '<div class="sim-grid">' +
       '<div class="field f-full"><label for="simName">Descrição</label><input id="simName" name="name" type="text" maxlength="50" placeholder="Ex: geladeira, viagem, financiamento"></div>' +
       '<div class="field" data-for="compra"><label for="simAmount">Valor total</label><span class="money-input"><span>R$</span><input id="simAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
       '<div class="field" data-for="compra,fixo"><label for="simCat">Categoria</label><select id="simCat" name="cat">' + optionsHtml(cats, (cats[0] || {}).id) + '</select></div>' +
       '<div class="field" data-for="compra"><label for="simPay">Pagar com</label><select id="simPay" name="pay">' + optionsHtml(pays, (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[0] || pays[0] || {}).id) + '</select></div>' +
       '<div class="field" data-for="compra"><label for="simDate">Data da compra</label><input id="simDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + todayKey() + '"></div>' +
-      '<div class="field" data-for="compra" data-card><label for="simN">Em quantas parcelas</label><input id="simN" name="n" type="number" min="1" max="24" step="1" value="1"></div>' +
+      '<div class="field" data-for="compra" data-card><label for="simN">Em quantas parcelas</label>' + installStepperHtml('simN', 'n') + '</div>' +
       '<details class="more-options f-full" data-for="compra" id="simPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
         '<div class="field"><label for="simAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="simAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
         '<div class="field"><label for="simPay2">Segunda forma de pagamento</label><select id="simPay2" name="pay2">' + optionsHtml(pays.filter(function(p){ return p.id.indexOf('goal:') !== 0; }), (pays.filter(function(p){ return p.id.indexOf('card:') === 0; })[1] || pays[0] || {}).id) + '</select></div>' +
         '<div class="field"><label for="simAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="simAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="simPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
-        '<div class="field" data-card2><label for="simN2">Parcelas na segunda</label><input id="simN2" name="n2" type="number" min="1" max="24" step="1" value="1"></div>' +
+        '<div class="field" data-card2><label for="simN2">Parcelas na segunda</label>' + installStepperHtml('simN2', 'n2') + '</div>' +
       '</details>' +
       '<div class="field" data-for="ganho"><label for="simIncAmount">Valor do ganho</label><span class="money-input"><span>R$</span><input id="simIncAmount" name="incamount" type="text" data-money autocomplete="off" inputmode="decimal"></span><button type="button" class="linklike sal-link" data-salary-calc="simIncAmount">É salário? Calcular o líquido</button></div>' +
       '<div class="field" data-for="ganho"><label for="simIncFreq">Com que frequência</label><select id="simIncFreq" name="incfreq"><option value="once">Uma vez só (ex.: bônus, venda)</option><option value="monthly">Todo mês (ex.: aumento, novo trabalho)</option></select></div>' +
@@ -130,13 +130,13 @@ function formHtml(actions){
         '<label class="check"><input type="radio" name="purpose" value="meta" checked> Para o objetivo da meta (ex.: pagar a viagem)</label>' +
         '<label class="check"><input type="radio" name="purpose" value="outro"> Para outra coisa (fora do objetivo)</label></fieldset>' +
       '<fieldset class="radio-group"><legend>Ao registrar</legend>' +
-        '<label class="check"><input type="radio" name="gmode" value="lancar" checked> Lançar o gasto em Ganhos e gastos e tirar da meta</label>' +
+        '<label class="check"><input type="radio" name="gmode" value="lancar" checked> Lançar o gasto no Extrato e tirar da meta</label>' +
         '<label class="check"><input type="radio" name="gmode" value="so"> Só tirar da meta (sem lançar gasto)</label></fieldset>' +
     '</div>' +
     '<div class="sim-hz"><span>Olhar os próximos</span>' + HORIZONS.map(function(h){ return '<label class="chip-radio"><input type="radio" name="hz" value="' + h + '"' + (h === 6 ? ' checked' : '') + '><span>' + h + ' meses</span></label>'; }).join('') + '</div>' +
     '<label class="check sim-sal"><input type="checkbox" name="carry"> Somar o que sobra (ou falta) de um mês no seguinte</label>' +
     (salaryAverage() > 0 ? '<label class="check sim-sal"><input type="checkbox" name="usesal" checked> Considerar o meu salário nos próximos meses (cerca de ' + fmtMoney(salaryAverage()) + ' por mês, ' + (salarySource() === 'calc' ? 'o líquido que você calculou na calculadora do salário' : 'a média dos últimos meses') + ')</label>' : '') +
-    (actions || '') + '</div><div id="simResult" class="sim-result" aria-live="polite"></div></div>';
+    (actions || '') + '</div><div id="simResult" class="sim-result card" aria-live="polite"></div></div>';
 }
 
 // Lê o formulário e calcula tudo. Devolve também o texto de erro (quando falta algo) para o registro.
@@ -176,9 +176,8 @@ function compute(s){
   if (s.kind === 'compra'){
     if (s.isGoal){
       var g = findById(State.goals, s.pay.slice(5)), imp = goalUseImpact(g, s.amount, today);
-      s.goal = g;
+      s.goal = g; s.goalShort = imp.shortfall;
       notes.push('Sai do que você guardou em “' + escapeHtml(g.name) + '”: de ' + fmtMoney(imp.current) + ' fica ' + fmtMoney(imp.after) + (imp.hasTarget ? ' (' + imp.pctBefore + '% → ' + imp.pctAfter + '% do alvo)' : '') + '. As contas do banco não mudam.');
-      if (imp.shortfall > 0) warns.push('Isso é mais do que há guardado na meta (faltam ' + fmtMoney(imp.shortfall) + ').');
       if (s.purpose === 'outro') warns.push(offGoalWarningHtml(g, s.amount));
     } else {
       // Uma ou duas formas de pagamento: cada uma entra com a sua parte, no seu cartão/conta e nas suas parcelas.
@@ -255,7 +254,7 @@ function compute(s){
   s.rows.forEach(function(r, i){ r.parts = base[i].parts; r.incList = base[i].incList; });
   // Dois salários previstos somam nos ganhos: avisa para a pessoa conferir (o avulso costuma ser o salário antigo, de antes de usar “Meu salário”).
   var dups = duplicateSalaryForecasts(State.forecasts);
-  if (dups.length) warns.push('Há dois salários previstos nos ganhos: “' + escapeHtml(dups[0].description || 'Salário') + '” de ' + fmtMoney(dups[0].amount) + ' (avulso) além do salário de “Meu salário”. Se for o mesmo, apague o avulso em Ganhos e gastos → Previstas: hoje os dois somam nos ganhos dos meses seguintes.');
+  if (dups.length) warns.push('Há dois salários previstos nos ganhos: “' + escapeHtml(dups[0].description || 'Salário') + '” de ' + fmtMoney(dups[0].amount) + ' (avulso) além do salário de “Meu salário”. Se for o mesmo, apague o avulso em Previstas: hoje os dois somam nos ganhos dos meses seguintes.');
   if (s.usesal && base.some(function(b){ return b.sal > 0; })) notes.push('Considerei o seu salário de cerca de ' + fmtMoney(salaryAverage()) + ' por mês (' + (salarySource() === 'calc' ? 'o líquido que você calculou na calculadora do salário' : 'média dos últimos meses') + ') nos meses em que ele ainda não está lançado nem previsto. Desmarque a opção acima para ver sem ele.');
   s.cash = cash;
   return s;
@@ -275,17 +274,38 @@ function monthsHtml(s){
     return '<div class="sim-month"><div class="sm-head"><strong>' + escapeHtml(monthShort(r)) + '</strong><span>Sobra com a simulação <strong class="tabular">' + sobra(r.sim) + '</strong></span></div>' +
       '<div class="sm-grid"><span>Já assumido</span><b class="tabular">' + fmtMoney(r.out) + '</b><span>Simulação</span><b class="tabular ' + simCls(r) + '">' + simCell(r) + '</b>' +
       '<span>Ganhos</span><b class="tabular">' + fmtMoney(r.inc) + '</b><span>Sobra sem a simulação</span><b class="tabular">' + sobra(r.base) + '</b></div></div>'; }).join('') + '</div>';
-  return table + cards + detailHtml(s);
+  return chartHtml(s) + '<h4 class="st-day"><span>Mês a mês</span></h4>' + table + cards;
+}
+// Quanto sobra em cada mês, sem e com a simulação: duas linhas finas; a tabela logo abaixo traz os mesmos números.
+function chartHtml(s){
+  var box = document.getElementById('simResult'), W = Math.max(260, Math.min(720, (box ? box.clientWidth : 0) - 44 || 560)), H = 190, L = 46, R = 10, T = 12, B = 26, rows = s.rows, n = rows.length;
+  var vals = rows.reduce(function(a, r){ return a.concat(r.base, r.sim); }, [0]), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  var rough = (hi - lo || 1) / 3, pow = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map(function(m){ return m * pow; }).filter(function(v){ return v >= rough; })[0];
+  lo = Math.floor(lo / step) * step; hi = Math.max(Math.ceil(hi / step) * step, lo + step);
+  function x(i){ return L + (W - L - R) * (n > 1 ? i / (n - 1) : .5); }
+  function y(v){ return T + (H - T - B) * (hi - v) / (hi - lo); }
+  function line(k, cls){
+    return '<path class="' + cls + '" d="' + rows.map(function(r, i){ return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r[k]).toFixed(1); }).join('') + '"/>' +
+      rows.map(function(r, i){ return '<circle class="' + cls + '" cx="' + x(i).toFixed(1) + '" cy="' + y(r[k]).toFixed(1) + '" r="3.5"/>'; }).join('');
+  }
+  var grid = '';
+  for (var v = lo; v <= hi + step / 2; v += step) grid += '<line class="' + (Math.abs(v) < step / 2 ? 'zero' : 'grid') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="money-tick" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + compactMoney(v) + '</text>';
+  var every = Math.ceil(n * 44 / (W - L)), w = (W - L - R) / Math.max(1, n - 1);
+  return '<figure class="sim-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Quanto sobra em cada mês, sem e com a simulação. Os valores estão na tabela abaixo.">' + grid +
+    rows.map(function(r, i){ return i % every ? '' : '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle') + '">' + monthLabelOf(r.key).slice(0, 3) + '</text>'; }).join('') +
+    line('base', 'base') + line('sim', 'sim') +
+    rows.map(function(r, i){ return '<rect class="sim-hit" x="' + (x(i) - w / 2).toFixed(1) + '" y="0" width="' + w.toFixed(1) + '" height="' + H + '" data-tip="' + escapeHtml(monthShort(r) + '||Sem a simulação: ' + fmtMoney(r.base) + '||Com a simulação: ' + fmtMoney(r.sim)) + '"/>'; }).join('') +
+    '</svg><figcaption class="keys"><span><i class="base"></i>Sobra sem a simulação</span><span><i class="sim"></i>Sobra com a simulação</span></figcaption></figure>';
 }
 // De onde vem cada número do “Já assumido” e dos “Ganhos”, mês a mês.
-function detailHtml(s){
+function detailHtml(s, how){
   function list(r){ return r.incList && r.incList.length ? r.incList.map(function(x){ return escapeHtml(x.name) + ' ' + fmtMoney(x.amount); }).join(' + ') : '—'; }
   return '<details class="sim-detail"><summary>De onde vem cada número</summary><div class="sim-table-wrap"><table class="data-table sim-detail-table"><thead><tr><th>Mês</th><th>Faturas (sua parte)</th><th>Contas fixas</th><th>Dívidas</th><th>Ganhos previstos</th></tr></thead><tbody>' +
     s.rows.map(function(r){
       var p = r.parts || {};
       return '<tr><td>' + escapeHtml(monthShort(r)) + '</td><td class="tabular">' + fmtMoney(p.invoices || 0) + (p.now ? ' <small>(o que falta pagar)</small>' : '') + '</td><td class="tabular">' + fmtMoney(p.bills || 0) + '</td><td class="tabular">' + fmtMoney(p.debts || 0) + '</td><td>' + list(r) + '</td></tr>';
     }).join('') + '</tbody></table></div>' +
-    '<p class="tx-meta">Faturas: só a sua parte das que vencem no mês. Este mês (primeira linha) traz só o que ainda está em aberto: faturas a pagar, contas fixas pendentes (inclusive atrasadas), gastos agendados e a parcela da dívida que ainda não foi paga. Contas fixas no cartão contam no mês em que a fatura vence. Dívidas: a parcela mensal, até terminar de pagar. Ganhos: as previsões do mês e, se marcado, o salário de costume nos meses sem salário previsto.</p></details>';
+    '<p class="tx-meta">' + how + '</p><p class="tx-meta">Faturas: só a sua parte das que vencem no mês. Este mês (primeira linha) traz só o que ainda está em aberto: faturas a pagar, contas fixas pendentes (inclusive atrasadas), gastos agendados e a parcela da dívida que ainda não foi paga. Contas fixas no cartão contam no mês em que a fatura vence. Dívidas: a parcela mensal, até terminar de pagar. Ganhos: as previsões do mês e, se marcado, o salário de costume nos meses sem salário previsto.</p></details>';
 }
 // Cartão: limite do cartão antes e depois da compra, com barra (o que já usa + esta compra).
 function limitHtml(s){
@@ -295,32 +315,39 @@ function limitHtml(s){
     return '<div class="sim-limit ' + tone + '"><div class="sl-head"><strong>Limite do cartão · ' + escapeHtml(L.name) + '</strong>' +
       '<span>' + (L.over ? 'não cabe: faltam ' + fmtMoney(L.short) : 'depois da compra, sobram ' + fmtMoney(L.availAfter) + ' de ' + fmtMoney(L.limit)) + '</span></div>' +
       '<div class="sl-bar" role="img" aria-label="' + L.pct + '% do limite usado depois da compra"><span class="used" style="width:' + L.usedPct + '%"></span><span class="new" style="width:' + L.newPct + '%"></span></div>' +
-      '<div class="sl-grid"><span>Limite</span><b class="tabular">' + fmtMoney(L.limit) + '</b><span>Já usado</span><b class="tabular">' + fmtMoney(L.used) + '</b>' +
+      '<details class="sim-more"><summary>Ver o limite antes e depois</summary><div class="sl-grid"><span>Limite</span><b class="tabular">' + fmtMoney(L.limit) + '</b><span>Já usado</span><b class="tabular">' + fmtMoney(L.used) + '</b>' +
         '<span>Disponível agora</span><b class="tabular">' + fmtMoney(L.avail) + '</b><span>' + ((s.legs || []).length > 1 ? 'Esta parte da compra' : 'Esta compra') + (L.per !== undefined && L.n > 1 ? ' (' + L.n + 'x de ' + fmtMoney(L.per) + ')' : '') + '</span><b class="tabular">' + fmtMoney(L.amount) + '</b>' +
         '<span>Disponível depois</span><b class="tabular ' + (L.over ? 'neg-text' : '') + '">' + fmtMoney(L.availAfter) + '</b></div>' +
-      '<p class="tx-meta">A compra toda (todas as parcelas) ocupa o limite agora, e ele volta a ser liberado conforme você paga cada fatura.</p></div>';
+      '<p class="tx-meta">A compra toda (todas as parcelas) ocupa o limite agora, e ele volta a ser liberado conforme você paga cada fatura.</p></details></div>';
   }).join('');
 }
-function resultHtml(s){
-  if (s.error) return '<p class="tx-meta">' + escapeHtml(s.error.replace(/^Informe o valor da compra\.$/, 'Preencha o valor para ver como ficariam as contas.')) + '</p>';
+// A resposta em duas partes: uma frase curta e grande, e a explicação (em texto corrido, ela continua a frase).
+function verdictOf(s){
   var red = firstRedMonth(s.rows), first = s.rows[0], min = Math.min.apply(null, s.rows.map(function(r){ return r.sim; }));
-  var tight = !red && s.cash > 0 && first.sim < s.cash * 0.1;
-  var gain = s.rows.filter(function(r){ return r.added < 0; })[0];
-  var verdict = s.kind === 'ganho' && gain ? ['good', 'Com esse ganho, ' + gain.label.replace(' (este mês)', '') + ' ficaria com ' + fmtMoney(gain.sim) + ' (' + fmtMoney(-gain.added) + ' a mais)' + (s.freq === 'monthly' ? ', e o mesmo vale para os meses seguintes.' : '.')] :
-    s.isGoal ? (s.purpose === 'outro' ? ['warn', 'Usa dinheiro guardado na meta para outra coisa. As contas do banco não mudam, mas a meta encolhe.'] : ['good', 'O dinheiro vem da meta, para o objetivo dela. As contas do banco não mudam.']) :
-    (s.limitInfos || []).some(function(i){ return i.over; }) ? ['bad', 'Não cabe no limite do cartão: faltam ' + fmtMoney((s.limitInfos.filter(function(i){ return i.over; })[0]).short) + ' de limite disponível' + (s.limitInfos.length > 1 ? ' no ' + escapeHtml(s.limitInfos.filter(function(i){ return i.over; })[0].name) : '') + '.'] :
-    red ? ['bad', 'Deixa ' + red.label.replace(' (este mês)', '') + ' no vermelho (' + fmtMoney(red.sim) + ')' + (red.wasRed ? ', mês que já estava negativo sem a simulação.' : '.')] :
-    tight ? ['warn', 'Cabe, mas deixa as contas apertadas: neste mês sobrariam ' + fmtMoney(first.sim) + '.'] : ['good', 'Cabe nas contas: o menor valor que sobra num mês seria ' + fmtMoney(min) + '.'];
+  var gain = s.rows.filter(function(r){ return r.added < 0; })[0], over = (s.limitInfos || []).filter(function(i){ return i.over; })[0];
+  function name(r){ return r.label.replace(' (este mês)', ''); }
+  if (s.kind === 'ganho' && gain) return ['good', 'Com esse ganho, sobra mais', name(gain) + ' ficaria com ' + fmtMoney(gain.sim) + ' (' + fmtMoney(-gain.added) + ' a mais)' + (s.freq === 'monthly' ? ', e o mesmo vale para os meses seguintes.' : '.')];
+  if (s.isGoal && s.goalShort > 0) return ['bad', 'Não cabe na meta', 'faltam ' + fmtMoney(s.goalShort) + ' no que você guardou.'];
+  if (s.isGoal) return s.purpose === 'outro' ? ['warn', 'Encolhe a sua meta', 'usa dinheiro guardado para outra coisa. As contas do banco não mudam.'] : ['good', 'Cabe na meta', 'o dinheiro sai dela, para o objetivo dela. As contas do banco não mudam.'];
+  if (over) return ['bad', 'Não cabe no limite do cartão', 'faltam ' + fmtMoney(over.short) + ' de limite disponível' + (s.limitInfos.length > 1 ? ' no ' + escapeHtml(over.name) : '') + '.'];
+  if (red) return ['bad', 'Não cabe nas contas', 'deixa ' + name(red) + ' no vermelho (' + fmtMoney(red.sim) + ')' + (red.wasRed ? ', mês que já estava negativo sem a simulação.' : '.')];
+  if (s.cash > 0 && first.sim < s.cash * 0.1) return ['warn', 'Aperta as contas', 'cabe, mas neste mês sobrariam só ' + fmtMoney(first.sim) + '.'];
+  return ['good', 'Cabe nas contas', 'o menor valor que sobra num mês seria ' + fmtMoney(min) + '.'];
+}
+function resultHtml(s){
+  if (s.error) return '<div class="empty-state">' + icon('calc') + '<p>' + escapeHtml(s.error.replace(/^Informe o valor da compra\.$/, 'Preencha o valor para ver como ficariam as contas.')) + '</p></div>';
+  var verdict = verdictOf(s);
   var noAcc = !State.accounts.length ? '<p class="tx-meta">Sem contas cadastradas, o primeiro mês parte de R$ 0,00. Cadastre suas contas em “Contas e cartões” para um resultado mais real.</p>' : '';
-  var how = s.carry ? 'O saldo parte do que há nas contas hoje (' + fmtMoney(s.cash) + ') e o que sobra (ou falta) de um mês segue para o outro.' :
-    'Cada mês é visto sozinho: ganhos − o que já está assumido = “sobra sem a simulação”; tirando a simulação, “sobra com a simulação”. A simulação não entra no “Já assumido”: ela aparece só na sua coluna e desconta na última. Só o mês atual parte do que há nas contas hoje (' + fmtMoney(s.cash) + '). Marque “Somar o que sobra…” para acumular de um mês para o outro.';
-  return '<div class="sim-verdict ' + verdict[0] + '"><strong>' + verdict[1] + '</strong></div>' +
-    (s.warns.length ? '<ul class="sim-warns">' + s.warns.map(function(w){ return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') + limitHtml(s) +
-    (s.isGoal ? '' : monthsHtml(s) + '<p class="tx-meta">' + how + ' Já assumido = faturas suas que vencem no mês, contas fixas e parcelas de dívidas; no mês atual, só o que ainda está em aberto.</p>') +
-    '<ul class="sim-notes">' + s.notes.map(function(n){ return '<li>' + n + '</li>'; }).join('') + '</ul>' + noAcc;
+  var how = (s.carry ? 'O saldo parte do que há nas contas hoje (' + fmtMoney(s.cash) + ') e o que sobra (ou falta) de um mês segue para o outro.' :
+    'Cada mês é visto sozinho: ganhos − o que já está assumido = “sobra sem a simulação”; tirando a simulação, “sobra com a simulação”. A simulação não entra no “Já assumido”: ela aparece só na sua coluna e desconta na última. Só o mês atual parte do que há nas contas hoje (' + fmtMoney(s.cash) + '). Marque “Somar o que sobra…” para acumular de um mês para o outro.') +
+    ' Já assumido = faturas suas que vencem no mês, contas fixas e parcelas de dívidas; no mês atual, só o que ainda está em aberto.';
+  return '<div class="sim-verdict ' + verdict[0] + '">' + icon({good: 'done', warn: 'alert', bad: 'x'}[verdict[0]]) + '<div><strong>' + verdict[1] + '<span class="sr-only">:</span></strong> <p>' + verdict[2] + '</p></div></div>' +
+    (s.warns.length ? '<ul class="sim-warns">' + s.warns.map(function(w){ return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
+    (verdict[1].indexOf('limite') > 0 ? limitHtml(s) + monthsHtml(s) : (s.isGoal ? '' : monthsHtml(s)) + limitHtml(s)) +
+    '<ul class="sim-notes">' + s.notes.map(function(n){ return '<li>' + n + '</li>'; }).join('') + '</ul>' + noAcc + (s.isGoal ? '' : detailHtml(s, how));
 }
 
-// Painel da guia “Simular” (em Ganhos e gastos): formulário à esquerda e resultado ao lado, ao vivo.
+// Painel da guia “Simular” (no Extrato): formulário à esquerda e resultado ao lado, ao vivo.
 // Montado de novo toda vez que a guia abre, para refletir as contas, cartões e metas de agora.
 export function renderSimulator(){
   var panel = document.getElementById('simPanel');
@@ -328,7 +355,6 @@ export function renderSimulator(){
   panel.innerHTML = formHtml('<div class="sim-actions"><button type="submit" class="btn btn-primary" id="simSubmit">Registrar de verdade</button>' +
     '<button type="button" class="btn btn-ghost" id="simClear">Limpar</button>' +
     '<p class="form-error" id="simError" role="alert"></p></div>');
-  panel.insertAdjacentHTML('afterbegin', '<h3 class="sim-title">Simular gasto ou ganho</h3>');
   ['simPay', 'simPay2', 'simFixPay'].forEach(function(id){ payPicker(document.getElementById(id)); });
   syncSimulator();
 }
@@ -345,7 +371,11 @@ function syncSimulator(e){
   var c2 = qs('[data-card2]', panel); if (c2) c2.hidden = !(kind === 'compra' && (qs('#simPay2', panel).value || '').indexOf('card:') === 0);
   qs('[data-goalbox]', panel).hidden = !(kind === 'compra' && pay.indexOf('goal:') === 0);
   var s = readForm(form);
-  qs('#simResult', panel).innerHTML = resultHtml(compute(s) || s);
+  // Redesenha a cada tecla: o que a pessoa abriu continua aberto.
+  var out = qs('#simResult', panel), open = qsa('details', out).map(function(d){ return d.open ? d.className : ''; });
+  out.innerHTML = resultHtml(compute(s) || s);
+  qsa('details', out).forEach(function(d){ if (open.indexOf(d.className) >= 0) d.open = true; });
+  wireTooltips(out, '.sim-hit');
   var err = document.getElementById('simError'); if (err) err.textContent = '';
 }
 async function submitSimulator(e){
@@ -367,7 +397,7 @@ export async function registerSimulation(s){
     var tx = {type: 'expense', amount: s.amount, category: s.cat, categoryLabel: catLabel(s.cat, 'expense'), date: s.date, description: s.name, paymentMethod: null, accountId: null, createdAt: Date.now()};
     var g = s.isGoal ? findById(State.goals, s.pay.slice(5)) : null;
     if (g){
-      // Direto na meta, ou também como gasto em Ganhos e gastos (sem mexer no saldo de nenhuma conta).
+      // Direto na meta, ou também como gasto no Extrato (sem mexer no saldo de nenhuma conta).
       var txId = null;
       if (s.gmode === 'lancar'){
         tx.paymentMethod = 'conta'; tx.goalId = g.id; tx.description = (s.name || catLabel(s.cat, 'expense')) + ' (da meta ' + g.name + ')';
@@ -376,7 +406,7 @@ export async function registerSimulation(s){
       }
       await goalMove(g.id, 'withdraw', s.amount, Object.assign({purpose: s.purpose === 'outro' ? 'outro' : 'meta'}, txId ? {txId: txId} : {}));
       renderAll();
-      toast(fmtMoney(s.amount) + ' saíram de “' + g.name + '”' + (txId ? ' e entraram em Ganhos e gastos' : '') + (s.purpose === 'outro' ? '. É para outra coisa: lembre de repor.' : '.'));
+      toast(fmtMoney(s.amount) + ' saíram de “' + g.name + '”' + (txId ? ' e entraram no Extrato' : '') + (s.purpose === 'outro' ? '. É para outra coisa: lembre de repor.' : '.'));
       return;
     }
     // Uma ou duas formas de pagamento: cada uma vira o seu lançamento (parcelado, se for cartão), todos do mesmo grupo.
@@ -428,7 +458,7 @@ export async function registerSimulation(s){
   var savedB = await Store.add(k(), 'bills', bill);
   State.bills.push(savedB);
   renderAll();
-  toast('Conta fixa “' + s.name + '” adicionada em Ganhos e gastos, a partir de ' + monthLabelOf(start) + '.');
+  toast('Conta fixa “' + s.name + '” adicionada no Extrato, a partir de ' + monthLabelOf(start) + '.');
 }
 
 export function wireSimulator(){

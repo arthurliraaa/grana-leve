@@ -34,9 +34,9 @@ L.run(async ({page}) => {
   await L.tab(page, 'receber');
   const txt = await L.text(page, '#recvGrid');
   L.ok(new RegExp('Compra de R\\$\\s?1\\.000,00 em 10x: as ' + k + ' primeiras parcelas \\(R\\$\\s?' + (k * 100) + ',00\\) já tinham vencido antes do cadastro e já foram acertadas').test(txt), 'aviso claro de que parte já foi paga');
-  L.ok(/Total: R\$\s?1\.000,00/.test(txt) && new RegExp('Falta: R\\$\\s?' + ((10 - k) * 100) + ',00').test(txt) && new RegExp('Parcela ' + (k + 1) + ' de 10').test(txt), 'total, falta e a próxima parcela');
+  L.ok(new RegExp('Recebido R\\$\\s?' + (k * 100) + ',00 de R\\$\\s?1\\.000,00').test(txt) && new RegExp('te deve\\s*R\\$\\s?' + ((10 - k) * 100) + ',00', 'i').test(txt) && new RegExp('Parcela ' + (k + 1) + ' de 10').test(txt), 'total, falta e a próxima parcela');
 
-  L.section('Ganhos e gastos: a compra fica no histórico e cada parcela diz a fatura');
+  L.section('Extrato: a compra fica no histórico e cada parcela diz a fatura');
   await L.tab(page, 'lancamentos');
   for (let i = 0; i < 4 && !(await page.$('#txList .tx-row [data-edit-tx="' + parts[0].id + '"]')); i++){ await page.click('#prevMonth'); await L.sleep(80); }
   const first = await page.$eval('#txList .tx-row [data-edit-tx="' + parts[0].id + '"]', el => el.closest('.tx-row').textContent);
@@ -54,7 +54,7 @@ L.run(async ({page}) => {
   const tiles = await L.text(page, '#statTiles');
   L.ok(!/venceu/.test(tiles), 'nenhuma fatura antiga aparece vencida');
   await L.tab(page, 'cartoes');
-  L.ok(/mesmas compras de “Ganhos e gastos”/.test(await page.$eval('#bankList', el => el.innerHTML)), 'dentro do cartão: são as mesmas compras, não somam de novo');
+  L.ok(/mesmas compras do “Extrato”/.test(await page.$eval('#bankList', el => el.innerHTML)), 'dentro do cartão: são as mesmas compras, não somam de novo');
 
   L.section('Ainda me deve as parcelas vencidas');
   await fillPurchase('João');

@@ -21,6 +21,9 @@ export function applyTheme(t){
   btn.innerHTML = icon(isDark ? 'sun' : 'moon');
   btn.setAttribute('aria-label', isDark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro');
   btn.title = isDark ? 'Modo claro' : 'Modo escuro';
+  // Barra do navegador e do celular na cor do topo da tela.
+  var bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.setAttribute('content', isDark ? '#0b4a3f' : '#0e6b5c');
 }
 // 'system' segue o aparelho; 'light' e 'dark' ficam fixos.
 export function themePref(){

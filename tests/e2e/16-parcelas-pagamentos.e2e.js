@@ -39,7 +39,7 @@ L.run(async ({page}) => {
   L.ok(startOld18 > 2 && new RegExp('as parcelas 1 a ' + (startOld18 - 1) + ' já venceram \\(contam como pagas\\) · faltam ' + (19 - startOld18)).test(hint), 'resumo calcula pela data da compra: ' + hint.slice(0, 120));
   L.ok(new RegExp('a ' + startOld18 + 'ª parcela entra na fatura de ' + invoiceFor(addMonthsIso(old, startOld18 - 1), inter).label).test(hint), 'diz em qual fatura entra a próxima parcela');
   await page.type('#txDesc', 'Notebook');
-  await page.click('#txForm button[type=submit]'); await L.sleep(400);
+  await L.submitTxForm(page); await L.sleep(400);
   const all = await groupTx();
   let g = pending(all);
   L.ok(all.length === 18 && all[0].date === old && all.filter(t => t.installment.settled).length === startOld18 - 1, 'cria as 18 parcelas (a 1ª na data da compra, no histórico); as vencidas ficam como pagas antes do cadastro');

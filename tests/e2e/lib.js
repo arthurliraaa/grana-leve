@@ -27,14 +27,19 @@ export function ok(cond, msg){
 export function section(t){ console.log('\n## ' + t); }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function launch(){
-  if (!CHROME) throw new Error('Chrome não encontrado. Defina CHROME_PATH.');
-  const browser = await puppeteer.launch({executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--lang=pt-BR']});
-  const page = openFormsLikeAPerson(await browser.newPage());
+// Relógio fixo na página. Vale também para abas abertas pelo próprio teste: com a data real, a sessão do teste parece vencida.
+export async function fixClock(page){
   if (CLOCK_OFFSET) await page.evaluateOnNewDocument(off => {
     const R = Date, now = () => R.now() + off;
     window.Date = class extends R { constructor(...a){ if (a.length === 0) super(now()); else super(...a); } static now(){ return now(); } };
   }, CLOCK_OFFSET);
+}
+
+export async function launch(){
+  if (!CHROME) throw new Error('Chrome não encontrado. Defina CHROME_PATH.');
+  const browser = await puppeteer.launch({executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--lang=pt-BR']});
+  const page = openFormsLikeAPerson(await browser.newPage());
+  await fixClock(page);
   // Avisos com “Desfazer” aceitam toque e podem ficar por cima de botões perto do rodapé: nos testes eles
   // não interceptam cliques por coordenada (o teste do Desfazer clica no próprio botão).
   await page.evaluateOnNewDocument(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.toast.toast-action{pointer-events:none !important}'; document.head.appendChild(st); }); });
@@ -94,9 +99,9 @@ function openFormsLikeAPerson(page){
 export async function acceptTerms(page){
   await page.$eval('#signupTerms', el => { if (!el.checked) el.click(); });
 }
-// Detalhes do Início: abre a parte pedida (numeros, graficos ou analises).
+// Relatórios: abre a parte pedida (numeros, graficos ou analises).
 export async function dashSection(page, sec){
-  if (await page.$eval('#dashDetails', el => el.hidden)) await page.$eval('#dashDetailsBtn', el => el.click());
+  if (await page.$eval('#tab-relatorios', el => el.hidden)) await tab(page, 'relatorios');
   await page.$eval('#dashSecBtn-' + sec, el => el.click()); await sleep(200);
 }
 export async function reload(page){
@@ -108,9 +113,9 @@ export async function reload(page){
 // Abre uma área do app: pelo menu lateral quando ele aparece (computador) ou pelo endereço (celular).
 // 'dividas' e 'receber' são as duas partes de Compromissos (Eu devo / Me devem).
 const ROUTES = {dashboard: 'inicio', lancamentos: 'lancamentos', cartoes: 'contas', limites: 'planejar', metas: 'metas',
-  compromissos: 'compromissos', aprenda: 'aprenda', conexoes: 'conexoes', perfil: 'perfil'};
+  compromissos: 'compromissos', relatorios: 'relatorios', conselhos: 'conselhos', aprenda: 'aprenda', conexoes: 'conexoes', perfil: 'perfil'};
 export async function tab(page, name){
-  // Partes de áreas: Compromissos (Eu devo | Me devem) e Ganhos e gastos (Lançamentos | Contas fixas).
+  // Partes de áreas: Compromissos (Eu devo | Me devem) e Extrato (Lançamentos | Contas fixas).
   const SUBS = {dividas: 'compromissos', receber: 'compromissos', lanc: 'lancamentos', fixas: 'lancamentos'};
   const sub = SUBS[name] ? name : (name === 'lancamentos' ? 'lanc' : null);
   const area = SUBS[name] || name;
@@ -132,7 +137,16 @@ export async function menuAction(page, sel){
 }
 export async function modalOpen(page){ return page.$eval('#modalRoot', el => !el.hidden).catch(() => false); }
 export async function modalTitle(page){ return page.$eval('#modalTitle', el => el.textContent).catch(() => null); }
-export async function submitModal(page){ await page.click('#modalRoot .modal-actions button[type=submit]'); await sleep(250); }
+// Formulário do Extrato: a categoria também é obrigatória; sem uma escolhida no teste, usa Compras.
+export async function submitTxForm(page){
+  if (!(await page.$eval('#txCategory', el => el.value))) await setVal(page, '#txCategory', 'compras');
+  await page.click('#txForm button[type=submit]');
+}
+export async function submitModal(page){
+  // Novo lançamento: nada vem marcado. Sem categoria no teste e sem sugestão pela descrição, usa a primeira da lista.
+  await page.evaluate(() => { const el = document.getElementById('mCategory'); if (!el || el.value) return;
+    el.value = [...el.options].find(x => x.value && x.value !== '__new').value; el.dispatchEvent(new Event('change', {bubbles: true})); });
+ await page.click('#modalRoot .modal-actions button[type=submit]'); await sleep(250); }
 export async function closeModal(page){ if (await modalOpen(page)){ await page.click('#modalRoot .modal-x'); await sleep(150); } }
 export async function modalError(page){ return page.$eval('#modalRoot [data-modal-error]', el => el.textContent).catch(() => ''); }
 export async function setVal(page, sel, val){
@@ -174,6 +188,10 @@ export async function addTx(page, o){
   if (o.install) await setVal(page, '#mInstall', o.install);
   if (o.desc) await page.type('#mDesc', o.desc);
   await submitModal(page);
+}
+// No Extrato, as compras que caem em faturas seguintes ficam num aviso recolhido: abre antes de usar o que está dentro.
+export async function openNotes(page){
+  await page.$$eval('#txList .purchase-notes', els => els.forEach(d => { d.open = true; })); await sleep(80);
 }
 // As previsões de entrada ficam recolhidas no card de novo lançamento.
 export async function openForecasts(page){

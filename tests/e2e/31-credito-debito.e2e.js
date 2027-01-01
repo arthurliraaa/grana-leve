@@ -28,7 +28,7 @@ L.run(async ({page}) => {
   L.ok(/Nubank\s*R\$\s?400,00/.test(txt), 'Nubank: conta e cartão juntos (300 crédito + 100 Pix)');
   L.ok(/Itaú\s*R\$\s?50,00/.test(txt), 'Itaú: só débito');
   L.ok(/Fora dos bancos: dinheiro R\$\s?20,00/.test(txt), 'dinheiro fora das contas aparece à parte');
-  L.ok(await page.$$eval('#creditDebitWrap .inv-seg', s => s.length >= 3 && s.every(x => x.tabIndex === 0)), 'barras com dica por teclado');
+  L.ok(await page.$$eval('#creditDebitWrap .inv-seg', s => s.length >= 3 && s.every(x => x.dataset.tip && x.closest('[data-open-detail]').tabIndex === 0)), 'barras com dica no mouse; pelo teclado, o foco vai para a linha, que abre o detalhe');
   await page.click('[data-view-toggle="creditdebit"]'); await L.sleep(100);
   L.ok(/Total\s*R\$\s?300,00\s*R\$\s?150,00\s*R\$\s?450,00/.test(await L.text(page, '#creditDebitWrap table')), 'tabela com o total');
   await page.click('[data-view-toggle="creditdebit"]'); await L.sleep(100);

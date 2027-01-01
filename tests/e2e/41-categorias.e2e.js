@@ -33,11 +33,17 @@ L.run(async ({page}) => {
   const groups = await page.$$eval('#mCategory optgroup', gs => gs.map(g => ({label: g.label, ids: [...g.querySelectorAll('option')].map(o => o.value)})));
   L.ok(groups.length === 2 && groups[0].label === 'Mais usadas' && groups[0].ids[0] === 'lazer' && groups[0].ids.includes('alimentacao') && groups[0].ids.includes('transporte'), 'Lazer (3x) primeiro, depois as outras usadas');
   L.ok(!groups[0].ids.includes('moradia') && groups[1].ids.includes('moradia'), 'categorias nunca usadas ficam em “Outras”');
-  L.ok(await page.$eval('#mCategory', el => el.value) === 'lazer', 'lançamento novo já vem com a categoria mais usada');
+  L.ok(await page.$eval('#mCategory', el => el.value) === '' && !(await page.$('.cat-pick [aria-pressed="true"]')), 'lançamento novo não marca nenhuma categoria');
+  await L.setVal(page, '#mAmount', 10);
+  await page.click('.modal-actions [type=submit]'); await L.sleep(150);
+  L.ok(/Escolha a categoria/.test(await L.text(page, '.modal')) && await page.evaluate(() => !!document.activeElement.closest('.cat-pick')), 'sem categoria, não salva: avisa e leva até ela');
   L.ok(await page.$eval('#mCategory > option:last-child', el => el.value) === '__new', '“+ Nova categoria…” continua no fim');
   await L.closeModal(page);
   await L.tab(page, 'lanc');
-  L.ok(await page.$eval('#txCategory', el => el.value) === 'lazer' && !!(await page.$('#txCategory optgroup')), 'o formulário da aba também');
+  L.ok(await page.$eval('#txCategory', el => el.value) === '' && !!(await page.$('#txCategory optgroup')), 'o formulário da aba também');
+  await L.setVal(page, '#txAmount', '10'); await page.click('#txForm button[type=submit]'); await L.sleep(200);
+  L.ok(/Escolha a categoria/.test(await L.lastToast(page)) && await page.evaluate(() => { const a = document.activeElement; return a !== document.body && a.getClientRects().length > 0; }), 'e avisa, levando à categoria');
+  await L.setVal(page, '#txAmount', '');
   await page.type('#txDesc', 'mercado');
   L.ok(await page.$eval('#txCategory', el => el.value) === 'alimentacao' && !(await page.$eval('#txCatHint', el => el.hidden)), 'e sugere pela descrição');
 

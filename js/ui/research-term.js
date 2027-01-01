@@ -14,7 +14,7 @@ export function termHtml(online){
     '<p>Você pode usar o Grana Leve inteiro sem participar. Recusar ou sair do estudo não muda nada no app. Só participa quem tem 18 anos ou mais.</p>' +
     '<h4>O que é coletado</h4>' +
     '<ul>' +
-      '<li><strong>Uso do app, de forma anônima:</strong> quais áreas e funções você usa e quantas vezes (por exemplo, “abriu Planejar gastos”, “usou o lançamento por mensagem”).</li>' +
+      '<li><strong>Uso do app, de forma anônima:</strong> quais áreas e funções você usa e quantas vezes (por exemplo, “abriu Orçamento”, “usou o lançamento por mensagem”).</li>' +
       '<li><strong>Correções do lançamento por mensagem:</strong> quando o app entende uma frase errado e você corrige, registramos só qual campo foi corrigido (categoria, data, valor ou forma de pagamento), para melhorar o leitor de mensagens.</li>' +
       '<li><strong>Perfil opcional:</strong> faixa etária e estado (UF), se você quiser informar.</li>' +
     '</ul>' +

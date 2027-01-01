@@ -16,14 +16,14 @@ var accountFilter = '';
 
 var EVENT_LABELS = {
   'usou:chat': 'Usou o lançamento por mensagem', 'salvou:chat': 'Salvou pelo chat', 'corrigiu:chat': 'Corrigiu o que o chat entendeu',
-  'abriu:inicio': 'Abriu Início', 'abriu:lancamentos': 'Abriu Ganhos e gastos', 'abriu:contas': 'Abriu Contas e cartões',
-  'abriu:planejar': 'Abriu Planejar gastos', 'abriu:metas': 'Abriu Metas', 'abriu:compromissos': 'Abriu Compromissos',
+  'abriu:inicio': 'Abriu Início', 'abriu:lancamentos': 'Abriu Extrato', 'abriu:contas': 'Abriu Contas e cartões',
+  'abriu:planejar': 'Abriu Orçamento', 'abriu:metas': 'Abriu Metas', 'abriu:compromissos': 'Abriu Compromissos',
   'abriu:aprenda': 'Abriu Aprenda', 'abriu:conexoes': 'Abriu Conexões'
 };
 var FIELD_LABELS = {category: 'Categoria', date: 'Data', amount: 'Valor', payment: 'Forma de pagamento', type: 'Gasto/ganho', description: 'Descrição'};
 var KIND_LABELS = [{id: 'tip', label: 'Organizar o dinheiro'}, {id: 'tip_grow', label: 'Fazer o dinheiro render'}];
 
-function dateBr(ts){ return ts ? formatDateFull(String(ts).slice(0, 10)) : '—'; }
+function dateBr(ts){ return ts ? formatDateFull(String(ts).slice(0, 10)) : 'Nunca'; }
 function body(){ return document.getElementById('adminBody'); }
 function loading(){ body().innerHTML = '<p class="empty-state">Carregando…</p>'; }
 function failed(err){
@@ -46,8 +46,8 @@ async function renderMetrics(){
   function tile(label, v, sub){ return '<div class="tile"><span class="tile-lbl">' + label + '</span><span class="tile-val tabular">' + v + '</span>' + (sub ? '<span class="tile-sub">' + sub + '</span>' : '') + '</div>'; }
   var corrections = Object.keys(m.chat_corrections || {}).reduce(function(n, k){ return n + Number(m.chat_corrections[k]); }, 0);
   body().innerHTML =
-    '<div class="card-head"><p class="tx-meta">Atualizado agora · só números agregados</p><button class="btn btn-ghost btn-sm" type="button" data-adm-refresh>Atualizar</button></div>' +
-    '<div class="stat-tiles stat-tiles-auto">' +
+    '<section class="card"><div class="card-head"><h3>Números do app</h3><button class="btn btn-ghost btn-sm" type="button" data-adm-refresh>Atualizar</button></div>' +
+    '<div class="admin-nums">' +
       tile('Contas', m.accounts, m.accounts_new_7d + ' novas em 7 dias') +
       tile('Ativas em 7 dias', m.active_7d, 'gravaram algo na semana') +
       tile('Participantes do estudo', m.participants, m.accounts ? Math.round(100 * m.participants / m.accounts) + '% das contas' : '') +
@@ -55,7 +55,7 @@ async function renderMetrics(){
       tile('Bloqueadas', m.blocked) +
       (m.funnel ? tile('Primeiro gasto', m.funnel.first_expense + ' de ' + m.funnel.accounts, 'contas novas com a 1ª semana completa') +
         tile('Voltaram na 1ª semana', m.funnel.returned + ' de ' + m.funnel.accounts, 'abriram o app do 2º ao 7º dia') : '') +
-    '</div>' +
+    '</div></section>' +
     '<div class="admin-grid">' +
       bars('Uso nos últimos 30 dias (participantes)', m.events_30d, EVENT_LABELS) +
       bars('Correções do chat por campo', m.chat_corrections, FIELD_LABELS) +
@@ -73,8 +73,8 @@ function accountRows(){
   return '<div class="table-scroll"><table class="data-table admin-table"><thead><tr><th>Nome</th><th>E-mail</th><th>Criada</th><th>Último acesso</th><th>Estudo</th><th>Situação</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>' +
     list.map(function(a){
       var self = a.id === me;
-      return '<tr><td>' + escapeHtml(a.name || '—') + '</td><td>' + escapeHtml(a.email) + '</td><td class="tabular">' + dateBr(a.created_at) + '</td><td class="tabular">' + dateBr(a.last_sign_in_at) + '</td>' +
-        '<td>' + (a.participating ? 'Participa' : '—') + '</td>' +
+      return '<tr><td>' + escapeHtml(a.name || 'Sem nome') + '</td><td>' + escapeHtml(a.email) + '</td><td class="tabular">' + dateBr(a.created_at) + '</td><td class="tabular">' + dateBr(a.last_sign_in_at) + '</td>' +
+        '<td>' + (a.participating ? 'Participa' : 'Não') + '</td>' +
         '<td>' + (a.role === 'admin' ? '<span class="pill brand">Admin</span> ' : '') + (a.blocked ? '<span class="status-pill critical">Bloqueada</span>' : '<span class="status-pill good">Ativa</span>') + '</td>' +
         '<td class="admin-actions">' + (self ? '<span class="tx-meta">você</span>' :
           '<button class="btn btn-ghost btn-sm" type="button" data-adm-reset="' + a.id + '">Redefinir senha</button>' +
@@ -88,10 +88,10 @@ async function renderAccounts(reload){
     try { accounts = await Store.adminAccounts(); } catch(e){ failed(e); return; }
   }
   body().innerHTML =
-    '<div class="admin-toolbar"><input type="search" id="admSearch" class="chat-input" maxlength="80" placeholder="Buscar por nome ou e-mail" aria-label="Buscar contas" value="' + escapeHtml(accountFilter) + '">' +
+    '<section class="card"><div class="admin-toolbar"><input type="search" id="admSearch" class="admin-search" maxlength="80" placeholder="Buscar por nome ou e-mail" aria-label="Buscar contas" value="' + escapeHtml(accountFilter) + '">' +
       '<span class="tx-meta">' + accounts.length + ' conta(s)</span></div>' +
     '<p class="field-hint">“Redefinir senha” manda para a pessoa o e-mail de criar nova senha; você não vê nem define a senha. Excluir apaga a conta, os dados e a participação no estudo, sem volta: use só a pedido da pessoa (direito de exclusão da LGPD).</p>' +
-    '<div id="admAccounts">' + accountRows() + '</div>';
+    '<div id="admAccounts">' + accountRows() + '</div></section>';
 }
 
 /* ---------- Conteúdos (aba Aprenda) ---------- */
@@ -109,7 +109,7 @@ function renderContents(){
     '<div class="card-actions"><button class="btn btn-ghost btn-sm" type="button" data-adm-new>' + icon('plus') + 'Nova dica</button></div>' +
     KIND_LABELS.map(function(k){
       var items = list.filter(function(c){ return c.kind === k.id; });
-      return '<section class="cat-section"><h4>' + k.label + '</h4>' + (items.length ? items.map(function(c){
+      return '<section class="card"><div class="card-head"><h3>' + k.label + '</h3></div>' + (items.length ? items.map(function(c){
         return '<div class="list-row"><span class="pill">' + c.position + '</span><div class="tx-main"><div class="tx-desc">' + escapeHtml(c.data.title || '') + '</div><div class="tx-meta">' + escapeHtml(c.data.tag || '') + '</div></div>' +
           '<button class="tx-del tx-edit" type="button" data-adm-edit="' + escapeHtml(c.id) + '" aria-label="Editar ' + escapeHtml(c.data.title || '') + '" title="Editar">' + icon('edit') + '</button>' +
           '<button class="tx-del" type="button" data-adm-del="' + escapeHtml(c.id) + '" aria-label="Excluir ' + escapeHtml(c.data.title || '') + '" title="Excluir">' + icon('trash') + '</button></div>';
@@ -181,7 +181,7 @@ async function renderFeedback(){
     (list.length ? list.map(function(f){
       return '<div class="feedback-item' + (f.status === 'novo' ? ' is-new' : '') + '">' +
         '<div class="budget-top"><strong>' + escapeHtml(FEEDBACK_KINDS[f.kind] || f.kind) + '</strong>' +
-          '<select data-adm-fb="' + f.id + '" aria-label="Situação da mensagem">' + optionsHtml(FEEDBACK_STATUS, f.status) + '</select></div>' +
+          '<select class="select-sm" data-adm-fb="' + f.id + '" aria-label="Situação da mensagem">' + optionsHtml(FEEDBACK_STATUS, f.status) + '</select></div>' +
         '<p class="feedback-msg">' + escapeHtml(f.message) + '</p>' +
         '<span class="tx-meta">' + escapeHtml(f.name || '') + (f.email ? ' · <a href="mailto:' + escapeHtml(f.email) + '?subject=' + encodeURIComponent('Re: sua mensagem ao Grana Leve') + '">' + escapeHtml(f.email) + '</a>' : '') +
           ' · ' + dateBr(f.created_at) + (f.page ? ' · tela: ' + escapeHtml(f.page) : '') + (f.emailed ? ' · e-mail enviado' : '') + '</span></div>';

@@ -8,6 +8,7 @@
 import {fmtMoney} from '../domain/money.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {escapeHtml, qs, toast, autoFocus, setFormOpen} from './dom.js';
+import {toneIcon} from './icons.js';
 import {openModal} from './modal.js';
 import {State} from './state.js';
 import {showTab, withPart, renderAll} from './shell.js';
@@ -19,14 +20,17 @@ var added = [];   // bancos cadastrados nesta configuração: [{name, hasAcc, ha
 
 function stepTitle(n){ return 'Configuração rápida · passo ' + n + ' de ' + TOTAL; }
 
+// Três tracinhos no alto: onde a pessoa está.
+function stepBar(n){ return '<div class="setup-bar" aria-hidden="true">' + [1, 2, 3].map(function(i){ return '<i' + (i <= n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
+
 /* ---------- Passo 1: bancos e cartões ---------- */
 function bankBody(){
-  return (added.length ? '<p class="setup-added"><strong>Já adicionados:</strong> ' + added.map(function(b){ return '<span class="pill">' + escapeHtml(b.name) + ' · ' + (b.hasAcc && b.hasCard ? 'conta e cartão' : b.hasCard ? 'cartão' : 'conta') + '</span>'; }).join(' ') + '</p>' : '') +
+  return stepBar(1) + (added.length ? '<p class="setup-added"><strong>Já adicionados:</strong> ' + added.map(function(b){ return '<span class="pill">' + escapeHtml(b.name) + ' · ' + (b.hasAcc && b.hasCard ? 'conta e cartão' : b.hasCard ? 'cartão' : 'conta') + '</span>'; }).join(' ') + '</p>' : '') +
     '<p class="field-hint">Cadastre cada banco onde você tem conta ou cartão de crédito. Com o cartão, o app monta as faturas sozinho e mostra quanto sobra depois de pagá-las. Dá para adicionar vários e editar tudo depois em Contas e cartões.</p>' +
     '<div class="field"><label for="sbName">Nome do banco</label><input id="sbName" name="name" type="text" maxlength="30" autocomplete="off" placeholder="Ex: Nubank, Itaú, Caixa"></div>' +
-    '<label class="check"><input type="checkbox" name="hasAcc" checked> Tenho conta neste banco</label>' +
+    '<label class="check setup-switch"><span>Tenho conta neste banco</span><input type="checkbox" class="switch" name="hasAcc" checked></label>' +
     '<div class="field" data-sb="acc"><label for="sbBalance">Saldo atual da conta</label><span class="money-input"><span>R$</span><input id="sbBalance" name="balance" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
-    '<label class="check"><input type="checkbox" name="hasCard"> Tenho cartão de crédito neste banco</label>' +
+    '<label class="check setup-switch"><span>Tenho cartão de crédito neste banco</span><input type="checkbox" class="switch" name="hasCard"></label>' +
     '<div data-sb="card" hidden><div class="field"><label for="sbLimit">Limite do cartão</label><span class="money-input"><span>R$</span><input id="sbLimit" name="limit" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
       '<div class="sc-grid"><div class="field"><label for="sbClosing">Dia em que a fatura fecha</label><input id="sbClosing" name="closing" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 3"></div>' +
       '<div class="field"><label for="sbDue">Dia em que vence</label><input id="sbDue" name="due" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 10"></div></div>' +
@@ -71,7 +75,7 @@ async function stepSalary(){
   var has = hasSalaryData();
   var r = await openModal({
     title: stepTitle(2), submitLabel: 'Continuar', cancelLabel: 'Sair',
-    body: '<p>' + (has ? '<strong>Seu salário já está informado.</strong> Dá para revisar ou acrescentar outro emprego.' : 'Você recebe um salário fixo?') + '</p>' +
+    body: stepBar(2) + '<p class="setup-ask">' + (has ? '<strong>Seu salário já está informado.</strong> Dá para revisar ou acrescentar outro emprego.' : 'Você recebe um salário fixo?') + '</p>' +
       '<p class="field-hint">A calculadora estima o líquido (INSS, imposto, descontos, horas extras, 13º e férias), aceita mais de um emprego e, no dia do pagamento, o Início pergunta “já caiu?”. Se o salário deste mês você já recebeu, dá para marcar isso lá.</p>' +
       '<div class="setup-more"><button type="button" class="btn btn-primary btn-sm" data-setup-salary>' + (has ? 'Revisar o meu salário' : 'Calcular o meu salário') + '</button>' +
       (has ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-setup-nosalary>Não tenho salário fixo</button>') + '</div>',
@@ -89,18 +93,18 @@ async function stepSalary(){
 
 /* ---------- Passo 3: outras coisas úteis ---------- */
 var EXTRAS = [
-  {id: 'vale', title: 'Vale-alimentação ou refeição', text: 'Saldo do vale e o dia em que ele cai.'},
-  {id: 'fixas', title: 'Contas fixas', text: 'Aluguel, luz, assinaturas: entram sozinhas no dia.'},
-  {id: 'limites', title: 'Quanto quero gastar', text: 'Um limite por categoria, com aviso antes de passar.'},
-  {id: 'metas', title: 'Uma meta', text: 'Juntar dinheiro para um objetivo.'},
-  {id: 'extrato', title: 'Importar o extrato do banco', text: 'Traz os lançamentos de uma vez (OFX, CSV ou PDF).'},
-  {id: 'avisos', title: 'Avisos no celular', text: 'Fatura, conta, salário e os seus lembretes.'}
+  {id: 'vale', icon: 'food', title: 'Vale-alimentação ou refeição', text: 'Saldo do vale e o dia em que ele cai.'},
+  {id: 'fixas', icon: 'repeat', title: 'Contas fixas', text: 'Aluguel, luz, assinaturas: entram sozinhas no dia.'},
+  {id: 'limites', icon: 'sliders', title: 'Quanto quero gastar', text: 'Um limite por categoria, com aviso antes de passar.'},
+  {id: 'metas', icon: 'target', title: 'Uma meta', text: 'Juntar dinheiro para um objetivo.'},
+  {id: 'extrato', icon: 'download', title: 'Importar o extrato do banco', text: 'Traz os lançamentos de uma vez (OFX, CSV ou PDF).'},
+  {id: 'avisos', icon: 'bell', title: 'Avisos no celular', text: 'Fatura, conta, salário e os seus lembretes.'}
 ];
 async function stepMore(){
   var r = await openModal({
     title: stepTitle(3), submitLabel: 'Concluir', cancelLabel: 'Sair',
-    body: '<p class="field-hint">Mais algumas coisas que deixam o app útil de verdade. Toque no que fizer sentido para você agora; o resto fica para depois.</p>' +
-      '<div class="setup-grid">' + EXTRAS.map(function(x){ return '<button type="button" class="setup-opt" data-setup-go="' + x.id + '"><strong>' + escapeHtml(x.title) + '</strong><small>' + escapeHtml(x.text) + '</small></button>'; }).join('') + '</div>',
+    body: stepBar(3) + '<p class="field-hint">Mais algumas coisas que deixam o app útil de verdade. Toque no que fizer sentido para você agora; o resto fica para depois.</p>' +
+      '<div class="setup-grid">' + EXTRAS.map(function(x){ return '<button type="button" class="setup-opt" data-setup-go="' + x.id + '">' + toneIcon(x.icon) + '<span><strong>' + escapeHtml(x.title) + '</strong><small>' + escapeHtml(x.text) + '</small></span></button>'; }).join('') + '</div>',
     onOpen: function(modal, close){
       modal.addEventListener('click', function(e){ var b = e.target.closest('[data-setup-go]'); if (b) close({go: b.getAttribute('data-setup-go')}); });
     },

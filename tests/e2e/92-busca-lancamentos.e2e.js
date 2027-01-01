@@ -1,4 +1,4 @@
-// Busca em Ganhos e gastos: nome, valor, data e cartão, em todos os meses.
+// Busca no Extrato: nome, valor, data e cartão, em todos os meses.
 import * as L from './lib.js';
 
 L.run(async ({page}) => {

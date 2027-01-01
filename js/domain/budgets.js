@@ -1,5 +1,5 @@
 /*
- * Planejar gastos. Cada mês guarda o próprio planejamento em months[mês] = {categoria: valor}.
+ * Orçamento. Cada mês guarda o próprio planejamento em months[mês] = {categoria: valor}.
  * Um mês sem planejamento próprio usa o do último mês planejado antes dele; sem nenhum, usa
  * os valores antigos (base), de quando o planejamento valia para todos os meses.
  */

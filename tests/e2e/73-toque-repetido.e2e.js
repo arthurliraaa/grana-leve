@@ -31,7 +31,7 @@ L.run(async ({page}) => {
   L.ok(await quantos('Café') === 1, 'o próximo lançamento grava normalmente');
 
   L.section('Botões fora de formulário');
-  await page.evaluate(() => { window.__cliques = 0; document.body.insertAdjacentHTML('beforeend', '<button id="zzBtn" type="button">x</button>'); document.getElementById('zzBtn').addEventListener('click', () => window.__cliques++); });
+  await page.evaluate(() => { window.__cliques = 0; document.body.insertAdjacentHTML('beforeend', '<button id="zzBtn" type="button" style="position:fixed;top:45%;left:50%;z-index:99999;width:60px;height:44px">x</button>'); document.getElementById('zzBtn').addEventListener('click', () => window.__cliques++); });
   await page.evaluate(async () => { const {Store} = await import('/js/data/store.js'); Store.inflight++; });
   await page.click('#zzBtn'); await page.click('#zzBtn'); await page.click('#zzBtn');
   L.ok(await page.evaluate(() => window.__cliques) === 1, 'com uma gravação em andamento, tocar de novo no mesmo botão é ignorado');

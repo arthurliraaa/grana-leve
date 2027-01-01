@@ -1,0 +1,240 @@
+/* Extrato, Contas fixas e Simular compra. Peças comuns ficam em frame.css. */
+#tab-lancamentos > .tab-intro{ display:none; }
+#tab-lancamentos :is(.tx-meta, .card-sub, .field-hint){ overflow-wrap:break-word; }
+/* No computador, Contas fixas e Simular têm item próprio no menu lateral. */
+@media (min-width: 900px){ #tab-lancamentos > .segmented{ display:none; } }
+@media (max-width: 899px){ #tab-lancamentos > .segmented{ justify-self:stretch; } #tab-lancamentos > .segmented button{ flex:1 1 auto; padding-inline:8px; } }
+
+/* ---------- Cabeça do mês (Lançamentos e Contas fixas) ---------- */
+.st-top{ display:flex; align-items:center; justify-content:space-between; gap:12px 28px; flex-wrap:wrap; }
+.st-head .month-switch strong{ min-width:168px; text-align:center; font:600 1.14rem "Outfit", system-ui, sans-serif; }
+.st-head .month-switch strong::first-letter{ text-transform:uppercase; }
+.st-head .month-switch strong{ display:inline-block; }
+.st-head .month-switch button:disabled{ opacity:.4; }
+.st-sums{ display:flex; gap:6px 40px; margin:0; }
+.st-sums > div{ min-width:0; }
+.st-sums dt{ display:flex; align-items:center; gap:6px; font-size:.88rem; color:var(--text-secondary); }
+.st-sums dt i{ display:inline-flex; }
+.st-sums dt .ico{ width:16px; height:16px; stroke-width:2.4; }
+.st-sums .in{ color:var(--in); } .st-sums .out{ color:var(--out); }
+.st-sums .key{ width:10px; height:10px; border-radius:3px; background:currentColor; } .st-sums .key.out{ color:var(--faded); }
+.st-sums dd{ margin:0; font:600 1.42rem/1.25 "Outfit", system-ui, sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.st-sums dd.st-mine{ font:400 .84rem/1.4 "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); }
+#txIn{ color:var(--good); }
+.st-tools{ display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+.st-tools > .card-sub{ flex:1 1 240px; align-self:center; margin:0; }
+.st-more{ flex:1 1 260px; }
+.st-more > summary, .sim-more > summary, .sim-detail > summary{ display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0; cursor:pointer; list-style:none; font-size:.9rem; font-weight:600; color:var(--brand); }
+:is(.st-more, .sim-more, .sim-detail, .st-fold, details.purchase-notes) > summary::-webkit-details-marker{ display:none; }
+:is(.st-more, .sim-more, .sim-detail, .st-fold, details.purchase-notes) > summary::after{ content:""; flex:none; width:7px; height:7px; margin:-3px 4px 0; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform .2s; }
+:is(.st-more, .sim-more, .sim-detail, .st-fold, details.purchase-notes)[open] > summary::after{ transform:translateY(3px) rotate(225deg); }
+#txSummary{ margin:2px 0 4px; line-height:1.6; }
+#txSummary span{ display:block; } #txSummary span::first-letter{ text-transform:uppercase; }
+.st-tools .btn-sm{ min-height:40px; } .st-tools .card-menu > summary.btn{ width:40px; min-height:40px; }
+.st-tools .form-toggle[aria-expanded="true"]{ border:0; background:var(--brand-tint); color:var(--brand); }
+#tab-lanc .tx-mobile-open{ display:none; }
+.forecast-toggle.active{ background:var(--brand-tint); color:var(--brand); }
+.forecast-toggle .count-badge{ font-size:.8rem; }
+.st-paid{ margin-top:16px; }
+.st-paid > span{ display:block; height:100%; background:var(--in); }
+
+/* Previstas */
+#forecastPanel{ gap:12px; margin:0; padding:20px 22px; border:0; border-radius:var(--radius-card); background:var(--surface); }
+#forecastPanel h4{ font-size:1.14rem; } #forecastPanel .month-lbl{ font:400 .95rem "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); }
+#forecastPanel .tx-main{ flex:1; min-width:0; }
+#forecastPanel .row-actions{ display:flex; align-items:center; gap:4px; }
+#forecastPanel .inline-form{ gap:12px; padding-top:16px; border-top-color:var(--border); }
+
+/* Lançar com detalhes */
+#txForm .type-toggle{ justify-self:start; width:min(100%, 320px); }
+#txForm .install-box{ border:0; border-radius:16px; }
+#txForm .more-options, .sim-left .more-options{ border:1.5px solid var(--border); border-radius:14px; }
+#txForm .money-xl input{ font-size:1.4rem; font-weight:600; }
+
+/* ---------- Busca e filtros: uma linha no computador ---------- */
+.st-list .tx-filters{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 6px; }
+.st-search{ flex:1 1 180px; display:flex; align-items:center; gap:8px; min-width:0; min-height:44px; padding:0 14px; border-radius:99px; background:var(--surface-2); color:var(--text-secondary); }
+.st-search:focus-within{ box-shadow:inset 0 0 0 2px var(--brand); }
+.st-search .ico{ flex:none; width:18px; height:18px; }
+.tx-filters .st-search input{ flex:1; width:0; min-width:0; min-height:0; padding:0; border:0; outline:0; background:none; font-size:.95rem; }
+.tx-quick{ flex:none; gap:2px; flex-wrap:nowrap; padding:3px; border-radius:99px; background:var(--surface-2); }
+.tx-quick .chip{ justify-content:center; min-height:38px; padding:4px 13px; border:0; background:none; font-size:.88rem; font-weight:500; white-space:nowrap; color:var(--text-secondary); }
+.tx-quick .chip.active{ background:var(--surface); color:var(--text-primary); font-weight:600; box-shadow:var(--lift); }
+:root[data-theme="dark"] .tx-quick .chip.active{ background:color-mix(in srgb, var(--surface) 70%, var(--text-primary) 14%); }
+.tx-filter-btn{ min-height:44px; }
+.tx-filter-btn[aria-expanded="true"]{ background:var(--brand-tint); color:var(--brand); }
+.count-pill{ display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 5px; border-radius:99px; background:var(--brand); color:var(--on-brand); font-size:.8rem; font-weight:600; }
+.count-pill[hidden]{ display:none; }
+.st-list .tx-views{ flex:none; margin:0; }
+.st-list .tx-filter-panel{ flex:1 1 100%; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 12px; padding:6px 0 8px; animation:appear .2s; }
+.st-list .tx-filter-panel[hidden]{ display:none; }
+.tx-filter-panel label{ display:grid; gap:5px; min-width:0; font-size:.88rem; font-weight:600; }
+.tx-filter-panel label:has(> [hidden]){ display:none; }
+.tx-filter-panel select{ min-height:46px; padding:8px 12px; border:1.5px solid var(--border); border-radius:14px; background:var(--surface); font-size:.95rem; }
+.st-found{ display:flex; align-items:center; flex-wrap:wrap; gap:0 14px; margin:0; font-size:.92rem; color:var(--text-secondary); }
+.st-found[hidden]{ display:none; }
+
+/* ---------- Lista por dia ---------- */
+.st-day{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0; padding:20px 0 4px; font:600 .88rem/1.4 "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); }
+.st-day > span:first-child{ display:inline-block; } .st-day > span:first-child::first-letter{ text-transform:uppercase; }
+.st-day .tabular{ white-space:nowrap; font-weight:500; }
+#txList > .st-day:first-child{ padding-top:12px; }
+#txList[data-days] > .tx-row .tx-when{ display:none; }
+#tab-lancamentos .tx-row{ position:relative; }
+#txList > .tx-row:has(+ .st-day), #txList > .tx-row:last-child, .purchase-note:last-child, .cal-events .list-row:last-child{ border-bottom:0; }
+#tab-lancamentos .tx-tag{ padding:1px 9px; border:0; border-radius:99px; background:var(--surface-2); font-size:.8rem; font-weight:500; color:var(--text-secondary); }
+#tab-lancamentos .tx-tag:is(.warn, .bad){ font-weight:600; }
+#tab-lancamentos .tx-tag.warn{ color:var(--warning); } #tab-lancamentos .tx-tag.bad{ color:var(--critical); }
+#txList.st-enter > *{ animation:rise .4s var(--ease) calc(var(--n, 14) * 26ms) backwards; }
+#txList.st-enter > .is-fresh{ animation:fresh 1.8s ease-out; }
+/* Mouse: editar e excluir aparecem na linha em que se está; o valor abre espaço. Pelo teclado, com o foco. */
+@media (hover: hover) and (min-width: 621px){
+  #tab-lancamentos .tx-row .tx-amount{ transition:margin-right .18s var(--ease); }
+  #tab-lancamentos .tx-row > .tx-del{ position:absolute; z-index:1; top:calc(50% - 20px); right:0; opacity:0; transition:opacity .15s; }
+  #tab-lancamentos .tx-row > .tx-edit{ right:42px; }
+  #tab-lancamentos .tx-row:is(:hover, :focus-within) > .tx-del{ opacity:1; }
+  #tab-lancamentos .tx-row:is(:hover, :focus-within):has(> .tx-del) .tx-amount{ margin-right:92px; }
+}
+
+/* Compras que entram em faturas seguintes e devoluções agrupadas: uma linha que abre */
+#txList details.purchase-notes{ display:block; margin:8px 0 0; padding:0 14px; border:0; border-radius:16px; background:var(--surface-2); }
+#txList details.purchase-notes > summary{ display:flex; flex-wrap:nowrap; align-items:center; gap:10px; min-height:50px; margin:0; padding:8px 0; font-size:.92rem; font-weight:600; }
+#txList details.purchase-notes > summary::before{ content:none; }
+#txList details.purchase-notes > summary > .ico{ flex:none; color:var(--text-secondary); }
+#txList details.purchase-notes > summary > span{ margin-left:auto; font-size:.88rem; font-weight:400; color:var(--text-secondary); text-align:right; }
+.purchase-note{ min-height:54px; padding:6px 0; border-bottom:1px solid var(--border); }
+#tab-lancamentos .tx-group{ margin:0; border:0; border-bottom:1px solid var(--border); border-radius:0; background:none; }
+.tx-group > summary{ min-height:62px; gap:13px; padding:9px 0; font-size:.97rem; }
+.tx-group > summary strong{ font-weight:600; } .tx-group .tg-main small{ font-size:.84rem; }
+.tx-group .tg-total{ font-weight:600; white-space:nowrap; }
+.tx-group[open] > summary{ border-bottom:1px solid var(--border); }
+.tx-group > .tx-row{ margin:0 0 0 20px; }
+
+/* ---------- Calendário ---------- */
+.st-body[data-view="cal"]{ margin-top:10px; }
+#txCal .cal-grid{ gap:6px; margin:0; }
+#txCal .cal-week{ font-size:.84rem; font-weight:500; color:var(--text-secondary); }
+#txCal .cal-cell{ min-height:82px; gap:0; padding:7px 9px; border:0; border-radius:14px; background:var(--surface-2); font-size:.84rem; line-height:1.35; transition:background .15s; }
+#txCal button.cal-cell:hover{ background:color-mix(in srgb, var(--surface-2) 90%, var(--text-primary)); }
+#txCal .cal-empty{ background:none; }
+#txCal .cal-num{ font-size:.92rem; font-weight:600; }
+#txCal .cal-future{ background:color-mix(in srgb, var(--surface-2) 50%, var(--surface)); }
+#txCal .cal-today .cal-num{ display:inline-grid; place-items:center; min-width:24px; height:24px; margin:-2px 0 1px -4px; border-radius:99px; background:var(--brand); color:var(--on-brand); }
+#txCal .cal-today{ box-shadow:none; }
+#txCal .cal-sel{ background:var(--brand-tint); box-shadow:inset 0 0 0 2px var(--brand); }
+#txCal .cal-in, #txCal .cal-out{ font-weight:500; white-space:nowrap; } #txCal .cal-out{ color:var(--text-primary); }
+#txCal .cal-dots{ padding-top:4px; }
+#txCal .cal-legend{ margin:12px 0 0; font-size:.84rem; }
+.cal-events .list-row{ min-height:54px; padding:8px 0; border-top:0; border-bottom:1px solid var(--border); }
+@media (min-width: 1101px){
+  .st-body[data-view="cal"]{ display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:28px; align-items:start; }
+  .st-body[data-view="cal"] #txList .tx-tags{ flex-basis:100%; }
+}
+
+/* ---------- Ano ---------- */
+#txCal .keys{ margin:12px 0 4px; }
+.keys .in, .year-bars .in{ background:var(--in); } .keys .out, .year-bars .out{ background:var(--out); }
+#txCal .year-grid{ display:block; margin:0 0 8px; }
+.year-cell{ display:grid; grid-template-columns:96px minmax(0,1fr) 124px 124px 168px; align-items:center; gap:4px 14px; width:100%; min-height:52px; padding:6px 10px; border:0; border-bottom:1px solid var(--border); border-radius:0; background:none; font-size:.92rem; }
+.year-cell:hover{ background:var(--surface-2); border-radius:12px; }
+.year-cell.cal-today{ box-shadow:none; } .year-cell.cal-today strong{ color:var(--brand); }
+.year-cell strong{ font-size:.95rem; font-weight:600; }
+.year-cell > .tabular{ text-align:right; white-space:nowrap; }
+.year-in{ color:var(--good); } .year-bal{ font-weight:600; }
+.year-bal small{ font-size:.84rem; font-weight:400; color:var(--text-secondary); }
+.year-cell.is-empty > .tabular, .year-cell.is-empty strong{ color:var(--text-muted); font-weight:400; }
+.year-bars{ display:grid; gap:3px; }
+.year-bars i{ height:7px; border-radius:0 4px 4px 0; animation:fill .6s var(--ease) backwards; }
+
+/* ---------- Contas fixas ---------- */
+#tab-fixas .bill-row{ flex-wrap:nowrap; gap:13px; min-height:74px; padding:10px 0; border-top:0; }
+#tab-fixas .bill-row .tx-main{ flex:1; }
+#tab-fixas .bill-row > .cat-badge{ align-self:center; }
+.bill-state{ display:flex; align-items:center; gap:4px; font-size:.84rem; color:var(--text-secondary); }
+.bill-state .ico{ width:15px; height:15px; stroke-width:2.6; }
+.bill-state.good{ color:var(--good); } .bill-state.warning{ color:var(--warning); font-weight:600; }
+.bill-amount{ font-weight:600; white-space:nowrap; }
+.bill-actions{ flex-wrap:nowrap; align-items:center; gap:4px; }
+#billMonth .bill-actions{ min-width:172px; justify-content:flex-end; }
+.bill-actions .card-menu > summary.btn{ width:40px; min-height:40px; background:none; }
+.bill-actions .card-menu > summary.btn:hover, .bill-actions .card-menu[open] > summary{ background:var(--surface-2); }
+.bill-actions .more-pop{ left:auto; right:0; }
+.st-fold > summary{ display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; min-height:44px; cursor:pointer; list-style:none; font:600 1.14rem "Outfit", system-ui, sans-serif; }
+.st-fold > summary > span{ flex:1; }
+.st-fold > summary small{ font:400 .9rem "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); }
+
+/* ---------- Simular ---------- */
+#simForm{ padding:0; }
+#simPanel .sim-body{ grid-template-columns:minmax(0,1fr); gap:18px; margin:0; align-items:start; }
+.sim-title{ margin:4px 0 0; font-size:1.14rem; }
+.sim-left{ gap:18px; }
+.sim-grid{ gap:16px 12px; }
+.sim-grid .field > label{ font-size:.9rem; color:var(--text-primary); }
+.sim-grid .field :is(input, select){ min-height:50px; padding:10px 14px; }
+.sim-grid .money-input{ min-height:50px; } .sim-grid .money-input input{ min-height:46px; }
+.sim-grid .stepper input{ min-height:0; padding:0; }
+.sim-goal{ border:0; border-radius:16px; background:var(--surface-2); padding:14px; }
+.sim-hz > span{ font-size:.9rem; font-weight:600; color:var(--text-primary); }
+.sim-sal{ align-items:flex-start; margin:0; line-height:1.45; }
+.sim-actions .btn-primary{ flex:1 1 auto; min-height:50px; } .sim-actions .btn-ghost{ min-height:50px; }
+.sim-actions .form-error{ flex-basis:100%; margin:0; } .sim-actions .form-error:empty{ display:none; }
+#simResult{ position:static; gap:16px; margin:0; min-height:0; align-content:start; }
+.sim-verdict{ --v:var(--good); display:flex; gap:14px; padding:18px 20px; border:0; border-radius:18px; background:color-mix(in srgb, var(--v) 12%, var(--surface)); }
+.sim-verdict.warn{ --v:var(--warning); background:color-mix(in srgb, var(--v) 12%, var(--surface)); } .sim-verdict.bad{ --v:var(--critical); background:color-mix(in srgb, var(--v) 10%, var(--surface)); }
+.sim-verdict > .ico{ flex:none; width:30px; height:30px; margin-top:2px; color:var(--v); }
+.sim-verdict strong{ display:block; font:600 1.5rem/1.25 "Outfit", system-ui, sans-serif; }
+.sim-verdict p{ margin:2px 0 0; } .sim-verdict p::first-letter{ text-transform:uppercase; }
+.sim-warns, .sim-notes{ padding-left:18px; gap:6px; font-size:.92rem; } .sim-notes{ color:var(--text-secondary); }
+#simResult .st-day{ padding:4px 0 0; margin-bottom:-10px; }
+.sim-chart{ margin:0; } .sim-chart svg{ display:block; width:100%; height:auto; overflow:visible; }
+.sim-chart text{ font:400 13px "IBM Plex Sans", system-ui, sans-serif; fill:var(--text-secondary); }
+.sim-chart line{ stroke:var(--gridline); } .sim-chart .zero{ stroke:var(--baseline); }
+.sim-chart path{ fill:none; stroke-width:2; stroke-linejoin:round; } .sim-chart path.base{ stroke:var(--faded); } .sim-chart path.sim{ stroke:var(--brand); }
+.sim-chart circle{ stroke:var(--surface); stroke-width:1.5; } .sim-chart circle.base, .keys .base{ fill:var(--faded); background:var(--faded); } .sim-chart circle.sim, .keys .sim{ fill:var(--brand); background:var(--brand); }
+.sim-hit{ fill:transparent; } .sim-hit:hover{ fill:color-mix(in srgb, var(--text-primary) 5%, transparent); }
+.sim-chart .keys{ margin-top:8px; }
+#simResult .sim-table :is(th, td){ padding:9px 5px; font-size:.86rem; text-align:right; } #simResult .sim-table :is(th, td):first-child{ padding-left:0; text-align:left; } #simResult .sim-table :is(th, td):last-child{ padding-right:0; }
+#simResult .sim-table th{ white-space:normal; vertical-align:bottom; line-height:1.3; }
+.sim-months{ gap:0; } .sim-month{ padding:12px 0; border:0; border-bottom:1px solid var(--border); border-radius:0; }
+.sim-limit{ gap:10px; padding:0; border:0; border-radius:0; background:none; }
+.sl-head strong{ font-weight:600; } .sl-bar{ height:9px; background:var(--surface-2); } .sl-bar .used{ background:var(--faded); }
+.sim-more, .sim-detail{ margin:0; }
+.sim-detail-table td:last-child{ white-space:normal; }
+@media (min-width: 1101px){ #simPanel .sim-body{ grid-template-columns:400px minmax(0,1fr); } }
+
+/* ---------- Tablet ---------- */
+@media (min-width: 621px) and (max-width: 1100px){
+  .st-sums{ gap:6px 28px; }
+  .year-cell{ grid-template-columns:84px minmax(40px,1fr) 108px 108px; } .year-bal{ grid-column:3 / -1; } .year-cell > strong, .year-bars{ grid-row:1 / span 2; }
+  .st-list .tx-filter-panel{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+/* ---------- Celular ---------- */
+@media (max-width: 620px){
+  .st-top{ justify-content:center; gap:12px; }
+  .st-head .month-switch{ justify-content:center; }
+  .st-sums{ width:100%; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 12px; }   /* sem espaço para os três, o último desce em vez de colar */
+  .st-sums dt{ font-size:.84rem; } .st-sums dd{ font-size:1.08rem; } .st-sums dd.st-mine{ width:0; min-width:100%; font-size:.8rem; white-space:normal; }
+  .st-tools{ margin-top:10px; padding-top:6px; align-items:center; flex-wrap:nowrap; }
+  .st-more{ flex:1 1 0; } .st-more[open]{ flex-basis:100%; order:3; }
+  .st-tools:has(> .st-more[open]){ flex-wrap:wrap; }
+  .st-tools .btn-sm, .st-tools .card-menu > summary.btn, .st-more > summary{ min-height:44px; } .st-tools .card-menu > summary.btn{ width:44px; }
+  #tab-lanc .st-tools .form-toggle{ display:none; }
+  #tab-fixas .st-tools{ flex-wrap:wrap; } #tab-fixas .st-tools .btn{ width:100%; }
+  #forecastPanel{ padding:16px 18px; }
+  .st-list .st-search{ flex:1 1 0; } .tx-filters .st-search input{ font-size:16px; }
+  .st-list .tx-filter-btn{ order:1; padding-inline:14px; }
+  .st-list :is(.tx-quick, .tx-views){ order:2; flex:1 1 100%; }
+  .st-list :is(.tx-quick .chip, .tx-views button){ flex:1 1 auto; min-height:44px; padding-inline:6px; }
+  .st-list .tx-filter-panel{ order:3; grid-template-columns:repeat(2, minmax(0,1fr)); }
+  #tab-lancamentos .tx-row{ padding:11px 0; } #tab-lancamentos .tx-tag{ padding:0; background:none; }
+  #txList details.purchase-notes > summary{ flex-wrap:wrap; gap:0 8px; padding:10px 24px 10px 0; position:relative; } #txList details.purchase-notes > summary > .ico{ display:none; }
+  #txList details.purchase-notes > summary > span{ flex-basis:100%; margin:0; text-align:left; font-size:.84rem; } #txList details.purchase-notes > summary::after{ position:absolute; right:0; top:50%; }
+  #txCal .cal-grid{ gap:3px; } #txCal .cal-week{ font-size:.8rem; }
+  #txCal .cal-cell{ min-height:58px; padding:5px 3px; align-items:center; border-radius:11px; font-size:.75rem; letter-spacing:-.02em; } #txCal .cal-num{ font-size:.88rem; } #txCal .cal-today .cal-num{ margin-left:0; }
+  .year-cell{ grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; padding:11px 0; } .year-bal{ grid-column:2; grid-row:1; } .year-bars{ grid-column:1 / -1; } .year-in{ text-align:left !important; }
+  #tab-fixas .bill-row{ display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; align-items:start; padding:12px 0; } #tab-fixas .bill-row > .cat-badge{ align-self:start; }
+  #tab-fixas .bill-actions{ grid-column:2 / -1; } .bill-actions .btn-sm, .bill-actions .card-menu > summary.btn{ min-height:44px; } .bill-actions .card-menu > summary.btn{ width:44px; }
+  #billAll .bill-actions{ grid-column:3; grid-row:2; min-width:0; justify-self:end; }
+  .sim-grid{ grid-template-columns:repeat(2, minmax(0,1fr)); } .sim-grid > .field{ grid-column:1 / -1; } .sim-verdict{ padding:16px; } .sim-verdict strong{ font-size:1.3rem; }
+  .chip-radio span{ min-height:44px; }
+}

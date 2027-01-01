@@ -1,6 +1,6 @@
 /*
  * “Pagou por alguém ou vai dividir?” dentro do popup de lançamento (o do botão +, que é o único formulário no celular).
- * Mesma lógica do formulário da aba Ganhos e gastos, com ids próprios (prefixo "m") para os dois não se misturarem.
+ * Mesma lógica do formulário da aba Extrato, com ids próprios (prefixo "m") para os dois não se misturarem.
  * A gravação (os “A receber” ligados ao gasto) é a mesma: attachOthers, em tx-list.js.
  */
 import {money, fmtMoney} from '../domain/money.js';

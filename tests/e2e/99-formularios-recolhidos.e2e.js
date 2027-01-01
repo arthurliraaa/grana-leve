@@ -30,7 +30,7 @@ L.run(async ({page}) => {
   L.section('O botão fica à direita, na linha do título');
   for (const [area, id] of [['cartoes', 'bankFormBox'], ['cartoes', 'voucherFormBox'], ['fixas', 'billFormCard'], ['metas', 'goalFormCard'], ['dividas', 'debtFormCard'], ['receber', 'recvFormCard']]){
     await L.tab(page, area); await L.sleep(200);
-    const gap = () => page.$eval('[data-toggle-form="' + id + '"]', e => { const row = e.closest('.card-head, .title-row, .intro-row'), a = row.getBoundingClientRect(), b = e.getBoundingClientRect(); return {right: a.right - b.right, inside: b.top >= a.top - 1 && b.bottom <= a.bottom + 1, one: a.height < 80}; });
+    const gap = () => page.$eval('[data-toggle-form="' + id + '"]', e => { const row = e.closest('.card-head, .title-row, .intro-row, .st-tools'), a = row.getBoundingClientRect(), b = e.getBoundingClientRect(); return {right: a.right - b.right, inside: b.top >= a.top - 1 && b.bottom <= a.bottom + 1, one: a.height < 80}; });
     const g = await gap();
     L.ok(g.right < 20 && g.inside && g.one, id + ' no canto direito');
     await page.setViewport({width: 360, height: 760}); await L.sleep(100);

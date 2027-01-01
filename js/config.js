@@ -19,3 +19,7 @@ export var EMAIL_RESEND_SECONDS = 60;
 // Captcha do cadastro e do "Esqueci minha senha" (Cloudflare Turnstile). A site key é pública;
 // a secret key vai só no painel do Supabase (Authentication → Attack Protection). Vazio: sem captcha.
 export var TURNSTILE_SITE_KEY = '0x4AAAAAAFTUDrhUpC3oUudH';
+// Conexões (docs/conexoes.md). TELEGRAM_BOT: nome do robô, sem @. SHORTCUT_URL: link do iCloud do atalho “Anotar gasto” pronto.
+// Vazios: o Telegram não é oferecido e o passo a passo da Siri ensina a montar o atalho à mão. Nenhum dos dois é segredo.
+export var TELEGRAM_BOT = '';
+export var SHORTCUT_URL = '';

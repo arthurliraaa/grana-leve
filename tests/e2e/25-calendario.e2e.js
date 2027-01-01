@@ -1,4 +1,4 @@
-// Calendário em Ganhos e gastos: dias com ganhos/gastos, previstos, detalhe do dia, ano e filtros.
+// Calendário no Extrato: dias com ganhos/gastos, previstos, detalhe do dia, ano e filtros.
 import * as L from './lib.js';
 import {invoiceFor} from '../../js/domain/cards.js';
 

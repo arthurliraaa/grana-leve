@@ -163,7 +163,7 @@ export async function startOnlineSession(user){
     showView('viewLanding'); renderTopbar();
     var offline = e && e.offline || navigator.onLine === false;
     var retry = await openModal({title: 'Não foi possível abrir sua conta',
-      body: '<p>' + (offline ? 'Você está sem internet. O Grana Leve precisa de conexão para abrir sua conta.' :
+      body: '<p>' + (offline ? 'Você está sem internet. Na primeira vez neste aparelho, o Grana Leve precisa de conexão para abrir sua conta. Depois, abre até sem internet.' :
         'Algo impediu de abrir sua conta agora. Seus dados continuam salvos.') + '</p>' +
         (offline ? '' : '<p class="field-hint">Detalhe técnico, se precisar avisar a equipe: ' + escapeHtml(String((e && (e.message || e.userMessage)) || e).slice(0, 160)) + '</p>'),
       submitLabel: 'Tentar de novo', cancelLabel: 'Fechar'});

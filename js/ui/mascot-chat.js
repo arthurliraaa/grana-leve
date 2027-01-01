@@ -44,7 +44,7 @@ export function interact(root, what, ctx){
 // A conversa dentro de um pop-up (Início, com conta). topic: já abre explicando um assunto.
 export function openChatModal(opts){
   openModal({
-    title: 'Tire suas dúvidas', submitLabel: '', cancelLabel: 'Fechar', body: chatHtml(!!opts.member),
+    title: 'Tire suas dúvidas', cls: 'modal-chat modal-grana', submitLabel: '', cancelLabel: '', body: chatHtml(!!opts.member),
     onOpen: function(modal){
       var root = modal.querySelector('.gr-chat');
       if (opts.topic) interact(root, {type: 'topic', value: opts.topic}, {member: !!opts.member});

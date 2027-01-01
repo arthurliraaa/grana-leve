@@ -8,7 +8,7 @@ L.run(async ({page}) => {
   let d = await L.db(page);
   const [nu, inter] = d.cards;
 
-  L.section('Compra já lançada em Ganhos e gastos');
+  L.section('Compra já lançada no Extrato');
   await L.addTx(page, {amount: 300, pay: 'card:' + inter.id, install: 3, desc: 'Fone', category: 'compras'});
   await L.tab(page, 'receber');
   await L.setVal(page, '#recvKind', 'cartao');

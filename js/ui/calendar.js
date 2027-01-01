@@ -1,13 +1,14 @@
 /*
- * Ganhos e gastos → Calendário (mês) e Ano. Mostra o realizado de cada dia e o que está previsto
+ * Extrato → Calendário (mês) e Ano. Mostra o realizado de cada dia e o que está previsto
  * (entradas previstas, contas fixas, vencimento de faturas e valores a receber).
  * O app entrega os dados já filtrados; aqui só desenha.
  */
-import {fmtMoney} from '../domain/money.js';
+import {fmtMoney, money} from '../domain/money.js';
 import {todayKey, daysInMonth, pad2, formatDateFull, monthLabelOf} from '../domain/dates.js';
 import {escapeHtml} from './dom.js';
+import {valuesHidden} from './privacy.js';
 
-var WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+var WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export var EVENT_KINDS = {
   previsto: {label: 'Entrada prevista', cls: 'ev-in'},
   fixa: {label: 'Conta fixa', cls: 'ev-out'},
@@ -18,6 +19,7 @@ export var EVENT_KINDS = {
 
 // Valor curto para caber na célula do dia: 85, 1,2 mil.
 export function compact(v){
+  if (valuesHidden()) return '••';
   v = Math.abs(Number(v) || 0);
   return v < 1000 ? String(Math.round(v)) : (Math.round(v / 100) / 10).toString().replace('.', ',') + ' mil';
 }
@@ -49,19 +51,21 @@ export function monthGridHtml(key, days, selected){
 
 export function dayEventsHtml(events){
   if (!events.length) return '';
-  return '<div class="cal-events"><p class="tiles-group">Previsto para o dia</p>' + events.map(function(e){
+  return '<div class="cal-events"><h3 class="st-day"><span>Previsto para o dia</span></h3>' + events.map(function(e){
     return '<div class="list-row"><i class="cal-dot ' + EVENT_KINDS[e.kind].cls + '" aria-hidden="true"></i><div class="tx-main"><div class="tx-desc">' + escapeHtml(e.label) + '</div>' +
       '<div class="tx-meta">' + EVENT_KINDS[e.kind].label + '</div></div><span class="tabular">' + fmtMoney(e.amount) + '</span></div>';
   }).join('') + '</div>';
 }
 
-// months: [{key, income, expense}] (12 meses do ano)
+// months: [{key, income, expense}] (12 meses do ano): duas barras finas por mês (entrou e saiu) e os valores escritos ao lado.
 export function yearHtml(year, months, curKey){
-  return '<div class="year-grid">' + months.map(function(m){
-    var bal = m.income - m.expense;
-    return '<button type="button" class="year-cell' + (m.key === curKey ? ' cal-today' : '') + '" data-cal-month="' + m.key + '">' +
-      '<strong>' + monthLabelOf(m.key).split(' de ')[0] + '</strong>' +
-      '<span class="cal-in tabular">+ ' + fmtMoney(m.income) + '</span><span class="cal-out tabular">− ' + fmtMoney(m.expense) + '</span>' +
-      '<span class="tabular ' + (bal < 0 ? 'neg-text' : '') + '">Saldo ' + fmtMoney(bal) + '</span></button>';
+  var top = months.reduce(function(m, x){ return Math.max(m, x.income, x.expense); }, 0) || 1;
+  function bar(v, cls){ return '<i class="' + cls + '" style="width:' + (v > 0 ? Math.max(1, 100 * v / top).toFixed(1) : 0) + '%"></i>'; }
+  return '<p class="keys"><span><i class="in"></i>Entrou</span><span><i class="out"></i>Saiu (seus gastos)</span></p><div class="year-grid">' + months.map(function(m){
+    var bal = money(m.income - m.expense), empty = !m.income && !m.expense;
+    return '<button type="button" class="year-cell' + (m.key === curKey ? ' cal-today' : '') + (empty ? ' is-empty' : '') + '" data-cal-month="' + m.key + '">' +
+      '<strong>' + monthLabelOf(m.key).split(' de ')[0] + '</strong><span class="year-bars" aria-hidden="true">' + bar(m.income, 'in') + bar(m.expense, 'out') + '</span>' +
+      '<span class="year-in tabular">+ ' + fmtMoney(m.income) + '</span><span class="year-out tabular">- ' + fmtMoney(m.expense) + '</span>' +
+      '<span class="year-bal tabular' + (bal < 0 ? ' neg-text' : '') + '"><small>Saldo</small> ' + fmtMoney(bal) + '</span></button>';
   }).join('') + '</div>';
 }

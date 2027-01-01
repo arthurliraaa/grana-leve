@@ -19,7 +19,7 @@ L.run(async ({page}) => {
       {id: 'r2', person: 'Caio', kind: 'emprestimo', description: 'Almoço', totalAmount: 40, receivedAmount: 0, dueDate: arg.next, urgency: 'media', createdAt: 1}];`,
     {today, prev15, next: L.monthKey(1) + '-10'});
   await L.tab(page, 'dashboard');
-  await page.click('#dashDetailsBtn'); await L.sleep(150);
+  await L.dashSection(page, 'numeros');
   const tile = async l => page.evaluate(x => { const t = [...document.querySelectorAll('#statTiles .tile')].find(e => e.querySelector('.tile-lbl').textContent === x); return t ? {val: t.querySelector('.tile-val').textContent, sub: (t.querySelector('.tile-sub') || {}).textContent || ''} : null; }, l);
   const labels = await page.$$eval('#statTiles .tile-lbl', els => els.map(e => e.textContent));
 
@@ -41,8 +41,7 @@ L.run(async ({page}) => {
   await page.click('[data-recv-get="r1"]'); await L.sleep(200);
   await L.submitModal(page); await L.sleep(300);
   await L.tab(page, 'dashboard');
-  await page.click('#dashDetailsBtn').catch(() => {}); await L.sleep(100);
-  if (await page.$eval('#dashDetails', el => el.hidden)) await page.click('#dashDetailsBtn');
+  await L.dashSection(page, 'numeros');
   r = await tile('A receber neste mês');
   L.ok(L.moneyOf(r.val) === 0, 'depois de receber a parcela do mês, o valor do mês zera');
   L.ok(/Total a receber\s*R\$\s?100,00/.test(r.sub), 'e o total diminui (130 → 100)');

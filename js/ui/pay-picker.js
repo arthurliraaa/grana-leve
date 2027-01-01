@@ -6,7 +6,7 @@
  */
 import {findById} from '../domain/util.js';
 import {lookOf} from '../domain/brands.js';
-import {escapeHtml, optionsHtml} from './dom.js';
+import {escapeHtml, icon, optionsHtml} from './dom.js';
 import {State} from './state.js';
 
 var MAX_CHIPS = 4;
@@ -33,9 +33,10 @@ export function payPicker(sel){
   function options(kind){ return Array.from(sel.options).filter(function(o){ return kindOf(o.value) === kind; }); }
   function itemOf(kind, o){ return kind.list && findById(State[kind.list], o.value.split(':')[1]); }
   function nameOf(kind, o){ if (kind.id === 'goal') return o.textContent.replace(/^Dinheiro da meta · /, ''); var item = itemOf(kind, o); return item ? item.name : o.textContent; }
-  function dot(kind, o){
-    var item = itemOf(kind, o), color = item && lookOf(item).color;
-    return '<i class="pay-dot" aria-hidden="true"' + (color ? ' style="background:' + color + '"' : '') + '></i>';
+  // A marca do banco (cor e sigla), a mesma do cartão dele em Contas e cartões.
+  function mark(kind, o){
+    var item = itemOf(kind, o), look = item ? lookOf(item) : null;
+    return '<i class="pay-mark" aria-hidden="true"' + (look && look.color ? ' style="background:' + look.color + ';color:' + look.text + '"' : '') + '>' + (look ? escapeHtml(look.mark || '') : icon('target')) + '</i>';
   }
   function button(attr, on, html){
     return '<button type="button" ' + attr + ' aria-pressed="' + on + '"' + (sel.disabled ? ' disabled' : '') + '>' + html + '</button>';
@@ -54,7 +55,7 @@ export function payPicker(sel){
     }).join('') + '</div>' + (!banks.length ? '' : banks.length > MAX_CHIPS ?
       '<select class="pay-more' + isNew + '" data-pay-list aria-label="Banco"' + (sel.disabled ? ' disabled' : '') + '>' + optionsHtml(banks.map(function(o){ return {id: o.value, label: nameOf(kind, o)}; }), value) + '</select>' :
       '<div class="pay-banks' + isNew + '">' + banks.map(function(o){
-        return button('data-pay-value="' + escapeHtml(o.value) + '"', o.value === value, dot(kind, o) + '<span>' + escapeHtml(nameOf(kind, o)) + '</span>');
+        return button('data-pay-value="' + escapeHtml(o.value) + '"', o.value === value, mark(kind, o) + '<span>' + escapeHtml(nameOf(kind, o)) + '</span>');
       }).join('') + '</div>');
     shown = now;
   }

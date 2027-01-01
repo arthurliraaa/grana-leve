@@ -38,7 +38,7 @@ L.run(async ({page}) => {
   L.ok(/Previsão · próximo mês/.test(await txt('#dashNavBadge')), 'badge diz que é previsão');
   L.ok(/Moradia.*R\$\s?900,00/.test(await txt('#donutWrap')) && /Inclui R\$\s?900,00 de contas fixas que ainda vão cair/.test(await txt('#donutWrap')), 'a conta fixa (aluguel) entra na previsão do mês');
   L.ok(await page.$('#barWrap .bar-forecast') !== null && /previsão/.test(await txt('#barWrap .chart-note')), 'barras com parte hachurada (prevista)');
-  L.ok(/ganhos R\$\s?600,00.*gastos R\$\s?900,00.*saldo.*-R\$\s?300,00|ganhos R\$\s?600,00.*gastos R\$\s?900,00/.test(await txt('#barWrap .chart-note')), 'resumo do mês: ganhos 600 (freela previsto), gastos 900');
+  L.ok(/Ganhos R\$\s?600,00 Gastos R\$\s?900,00 Saldo -\s?R\$\s?300,00/.test(await txt('#barWrap .chart-note')), 'resumo do mês: ganhos 600 (freela previsto), gastos 900, saldo −300');
   L.ok(/previsão/.test(await txt('#comparisonSummary')), 'comparação marca como previsão');
   await page.$eval('#dashNext', e => e.click()); await page.$eval('#dashNext', e => e.click()); await L.sleep(150);
   L.ok(/daqui a 3 meses/.test(await txt('#dashNavBadge')), 'dá para ir mais longe (daqui a 3 meses)');

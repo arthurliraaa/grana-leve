@@ -17,9 +17,9 @@ import {qs, escapeHtml, optionsHtml, icon, autoFocus} from './dom.js';
 import {openModal} from './modal.js';
 import {paymentLabel} from './home-tab.js';
 import {track} from './online.js';
-import {renderAll, showTab} from './shell.js';
+import {renderAll} from './shell.js';
 import {State, catLabel, catOptions, expandInstallments, expenseCats, incomeCats, k} from './state.js';
-import {saveTransactions} from './tx-edit.js';
+import {openTxModal, saveTransactions} from './tx-edit.js';
 import {accountOptions, applyPayment, installStepperHtml, paymentOptions} from './tx-list.js';
 
 /* ---------- Lançamento por mensagem (chat) ---------- */
@@ -126,7 +126,9 @@ export function draftToTx(d, i){
   return {tx: tx, n: tx.paymentMethod === 'cartao' ? clampInstall(d.install) : 1};
 }
 
-export async function openQuickEntry(welcome){
+// feed: textos que já chegaram prontos (Compartilhar, Siri, Telegram): {title, lead, notes: [{text, from}], done(note)}. Cada um vira
+// uma prévia para conferir; done é chamado quando a pessoa salva ou descarta.
+export async function openQuickEntry(welcome, feed){
   var first = escapeHtml(State.session.name.split(' ')[0]);
   var closeFn = null, rootEl = null, warned = false;
   var previews = {}, seq = 0;   // previews[pid] = {drafts, state: 'pending' | 'saved' | 'discarded'}
@@ -144,10 +146,16 @@ export async function openQuickEntry(welcome){
     el.innerHTML = previewHtml(pid, previews[pid].drafts);
     if (focusSel){ var f = qs(focusSel, el); if (f) autoFocus(f); }
   }
-  function handle(text){
+  function settle(note){ if (note && feed && feed.done) feed.done(note); }
+  function handle(text, note){
     say('me', escapeHtml(text));
     track('usou:chat');
     var r = parseMessage(text);
+    if (note && (r.nothing || r.error)){
+      var w = say('bot', 'Não entendi esta anotação. Escreva abaixo com o valor, como “gastei 25 no almoço”. <button type="button" class="linklike" data-note-drop>Descartar a anotação</button>');
+      qs('[data-note-drop]', w).addEventListener('click', function(){ settle(note); w.innerHTML = '<span class="chat-hint">Anotação descartada.</span>'; });
+      return;
+    }
     if (r.nothing){
       if (pending().length){ say('bot', 'Tudo bem. Ainda faltam os itens acima: salve ou descarte antes de sair.'); return; }
       say('bot', 'Beleza! Então é só usar o Grana Leve à vontade.');
@@ -156,7 +164,11 @@ export async function openQuickEntry(welcome){
     }
     if (r.error){ say('bot', escapeHtml(r.error)); return; }
     var pid = String(++seq);
-    previews[pid] = {drafts: r.items.map(draftFromItem), state: 'pending'};
+    previews[pid] = {drafts: r.items.map(function(it){
+      var d = draftFromItem(it);
+      if (note && note.date && !(it.recognized || {}).date) d.date = note.date;   // anotação de outro dia: vale o dia em que foi ditada
+      return d;
+    }), state: 'pending', note: note};
     warned = false;
     var b = say('bot preview', '');
     b.setAttribute('data-preview', pid);
@@ -176,7 +188,7 @@ export async function openQuickEntry(welcome){
     if (!ok || !built.length) return;
     var saved = [];
     for (var j = 0; j < built.length; j++){ var list = await saveTransactions(expandInstallments(built[j].tx, built[j].n)); saved.push(list[0]); }
-    p.state = 'saved';
+    p.state = 'saved'; settle(p.note);
     track('salvou:chat');
     renderAll();
     el.innerHTML = 'Anotei:<ul class="chat-list">' + saved.map(function(t){ return '<li data-chat-tx="' + escapeHtml(t.id) + '">' + describeSaved(t) + '</li>'; }).join('') + '</ul>' +
@@ -184,21 +196,21 @@ export async function openQuickEntry(welcome){
     autoFocus(qs('#chatInput', rootEl));
   }
   await openModal({
-    title: welcome ? 'Antes de começar…' : 'Chat de lançamento',
-    wide: true,
+    title: feed ? feed.title : welcome ? 'Antes de começar…' : 'Chat de lançamento',
+    cls: 'modal-chat',
     body: '<div class="chat-log" id="chatLog" aria-live="polite">' +
-        bubble('bot', (welcome ? 'Oi, ' + first + '! Teve algum gasto ou ganho desde a última vez?' : 'Me conta o que entrou ou saiu.') +
+        bubble('bot', feed ? feed.lead : (welcome ? 'Oi, ' + first + '! Teve algum gasto ou ganho desde a última vez?' : 'Me conta o que entrou ou saiu.') +
           '<br><span class="chat-hint">Escreva do seu jeito: “gastei 30 no mercado”, “recebi 1.500 de salário ontem”, “paguei 120 de luz e 80 de internet”. Antes de salvar, eu mostro o que entendi para você conferir.</span>') +
       '</div>' +
-      '<div class="chips" id="chatChips">' +
+      '<div class="chips" id="chatChips"' + (feed ? ' hidden' : '') + '>' +
         '<button type="button" class="chip" data-chip-send="Não, nada">Não, nada</button>' +
         '<button type="button" class="chip" data-chip="gastei ">Gastei…</button>' +
         '<button type="button" class="chip" data-chip="recebi ">Recebi…</button>' +
       '</div>' +
-      '<input id="chatInput" class="chat-input" name="msg" type="text" maxlength="200" autocomplete="off" placeholder="Ex: gastei 25 no almoço" aria-label="Mensagem">' +
-      '<button type="button" class="linklike" data-chat-form style="justify-self:start">Prefiro preencher o formulário completo</button>' +
+      '<input id="chatInput" class="chat-input" name="msg" type="text" maxlength="200" autocomplete="off" placeholder="Ex: gastei 25 no almoço" aria-label="Mensagem" enterkeyhint="send">' +
+      '<button type="button" class="linklike" data-chat-form>Prefiro preencher o formulário</button>' +
       (welcome ? '<label class="check"><input type="checkbox" name="off"' + (getPrefs().quickEntryOff ? ' checked' : '') + '> Não perguntar ao entrar</label>' : ''),
-    submitLabel: 'Enviar', cancelLabel: welcome ? 'Pular' : 'Fechar',
+    submitLabel: 'Enviar', cancelLabel: '',
     // Itens ainda não salvos: avisa uma vez antes de deixar fechar (e descartar).
     beforeClose: function(){
       var n = pending().length;
@@ -209,17 +221,21 @@ export async function openQuickEntry(welcome){
     },
     onOpen: function(root, close){
       closeFn = close; rootEl = root;
+      // A barra de escrever fica sempre à vista, no lugar dos botões da janela: o campo e o "Enviar" redondo.
+      var bar = qs('.modal-actions', root), send = qs('[type=submit]', bar);
+      bar.insertBefore(qs('#chatInput', root), send);
+      send.innerHTML = icon('send'); send.setAttribute('aria-label', 'Enviar'); send.title = 'Enviar';
       root.addEventListener('click', async function(e){
         var b;
         if ((b = e.target.closest('[data-chip-send]'))){ handle(b.getAttribute('data-chip-send')); return; }
-        if (e.target.closest('[data-chat-form]')){ close(null); showTab('lancamentos'); autoFocus(document.getElementById('txAmount')); return; }
+        if (e.target.closest('[data-chat-form]')){ close(null); openTxModal({type: 'expense'}); return; }
         if ((b = e.target.closest('[data-chip]'))){ var inp = qs('#chatInput', root); inp.value = b.getAttribute('data-chip'); autoFocus(inp); return; }
         var box = e.target.closest('[data-preview]');
         if (box){
           var pid = box.getAttribute('data-preview');
           if (e.target.closest('[data-preview-save]')){ await save(pid); return; }
           if (e.target.closest('[data-preview-discard]')){
-            previews[pid].state = 'discarded';
+            previews[pid].state = 'discarded'; settle(previews[pid].note);
             box.innerHTML = '<span class="chat-hint">Descartado. Nada foi salvo.</span>';
             autoFocus(qs('#chatInput', root));
             return;
@@ -228,7 +244,7 @@ export async function openQuickEntry(welcome){
           if (del){
             var i = Number(del.closest('[data-draft]').getAttribute('data-draft'));
             previews[pid].drafts[i].removed = true;
-            if (!previews[pid].drafts.some(function(d){ return !d.removed; })){ previews[pid].state = 'discarded'; box.innerHTML = '<span class="chat-hint">Todos os itens foram removidos. Nada foi salvo.</span>'; }
+            if (!previews[pid].drafts.some(function(d){ return !d.removed; })){ previews[pid].state = 'discarded'; settle(previews[pid].note); box.innerHTML = '<span class="chat-hint">Todos os itens foram removidos. Nada foi salvo.</span>'; }
             else redraw(pid, '[data-preview-save]');
             return;
           }
@@ -266,6 +282,7 @@ export async function openQuickEntry(welcome){
       root.addEventListener('change', onEdit);
       var off = root.querySelector('input[name=off]');
       if (off) off.addEventListener('change', function(){ setPref('quickEntryOff', off.checked); });
+      if (feed){ feed.notes.forEach(function(n){ handle(n.text, n); }); var first1 = qs('[data-preview]', root); if (first1) log().scrollTop = first1.offsetTop - log().offsetTop - 60; }
     },
     onSubmit: function(form){
       var text = form.msg.value.trim();

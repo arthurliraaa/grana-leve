@@ -14,11 +14,11 @@ L.run(async ({page}) => {
   const toastW = await page.$eval('.toast', e => Math.round(e.getBoundingClientRect().width)).catch(() => 0);
   L.ok(toastW > 240, 'o aviso “Gasto registrado… Desfazer” tem largura de verdade, não de uma palavra por linha (' + toastW + ' px)');
   await L.tab(page, 'dashboard'); await L.sleep(400);
-  const st = await L.text(page, '#monthStatus'), kp = await L.text(page, '#monthKpis');
-  L.ok(/Neste mês saíram R\$\s?35,00/.test(st) && !/Atenção|vermelho/.test(st) && !/Saldo do mês/.test(kp), 'sem conta nem ganho: mostra só o que saiu, sem saldo negativo nem alerta vermelho');
-  L.ok(/Gastos do mês/.test(kp) && !(await page.$('#monthKpis .neg-text')), 'e o número grande é o gasto do mês, sem vermelho');
-  const qt = await L.text(page, '#summaryCards .sum-card:nth-child(1)');
-  L.ok(/Quanto tenho\s*—/.test(qt) && /Cadastre uma conta/.test(qt) && !(await page.$('#summaryCards .sum-card:nth-child(1) .neg-text')), '“Quanto tenho” não mostra -R$ 35,00 em vermelho: pede a conta');
+  const st = await L.text(page, '#monthStatus'), kp = await L.text(page, '#sumCard1'), spent = await L.text(page, '#sumCard2 .sum-value');
+  L.ok(/Neste mês saíram R\$\s?35,00/.test(st) && !/Atenção|vermelho/.test(st) && !/Saldo do mês/.test(kp) && /Saiu em novembro\s*R\$\s?35,00/.test(kp), 'sem conta nem ganho: mostra só o que saiu, sem saldo negativo nem alerta vermelho');
+  L.ok(L.moneyOf(spent) === 35 && !(await page.$('#sumCard2 .neg-text')), 'e o número grande é o gasto do mês, sem vermelho');
+  const qt = kp;
+  L.ok(/Quanto tenho\s*—/.test(qt) && /Cadastre uma conta/.test(qt) && !(await page.$('#sumCard1 .neg-text')), '“Quanto tenho” não mostra -R$ 35,00 em vermelho: pede a conta');
 
   L.section('Filtros rápidos na lista');
   await L.patchDb(page, `
@@ -100,7 +100,7 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard'); await L.sleep(400);
   L.ok(await page.$eval('#closingCard', e => e.hidden), 'depois de ver, o aviso some');
   await page.$eval('#dashDetailsBtn', e => e.click()); await L.sleep(200);
-  await page.$eval('#dashSecBtn-analises', e => e.click()); await L.sleep(300);
+  await L.dashSection(page, 'analises'); await L.sleep(100);
   await page.$eval('#dashSec-analises [data-closing-open]', e => e.click()); await L.sleep(600);
   L.ok(/Fechamento de outubro/.test(await L.modalTitle(page) || ''), 'o resumo também abre por “Comparação com o mês anterior”');
   await L.closeModal(page);

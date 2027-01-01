@@ -21,7 +21,7 @@ L.run(async ({page}) => {
   await page.$eval('#firstSteps [data-first-hide]', el => el.click()); await L.sleep(150);
   L.ok(await page.$eval('#firstSteps', el => el.hidden), '“Esconder” tira os primeiros passos');
 
-  L.section('Detalhes do mês em três partes');
+  L.section('Relatórios do mês em três partes');
   await page.$eval('#dashDetailsBtn', el => el.click()); await L.sleep(200);
   const vis = () => page.$$eval('.dash-sec', ss => ss.filter(s => !s.hidden).map(s => s.id));
   L.ok((await vis()).join() === 'dashSec-numeros', 'abre em “Números”, uma parte por vez');
@@ -60,7 +60,7 @@ L.run(async ({page}) => {
   L.ok(await page.$eval('#txForm', el => getComputedStyle(el).display) === 'none' && await page.$eval('.tx-mobile-open', el => getComputedStyle(el).display) === 'none' && await page.$eval('#fabAdd', el => el.getBoundingClientRect().width > 0), 'no celular, lança pelo + do rodapé (o formulário longo e o botão repetido não ocupam a tela)');
   L.ok(await L.noHorizontalScroll(page), 'cabe na tela');
   const mid = sel => page.$eval(sel, e => { const r = e.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) <= 3; });
-  L.ok(await mid('#tab-lancamentos .month-switch'), 'o seletor de mês de Ganhos e gastos fica centralizado');
+  L.ok(await mid('#tab-lancamentos .month-switch'), 'o seletor de mês do Extrato fica centralizado');
   await L.tab(page, 'limites'); await L.sleep(150);
   L.ok(await mid('#tab-limites .month-switch'), 'o de Planejar também');
   await L.tab(page, 'dashboard'); await L.dashSection(page, 'graficos');

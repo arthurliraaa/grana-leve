@@ -23,7 +23,7 @@ L.run(async ({page}) => {
   await page.type('#txDesc', 'Ingresso do show');
   await page.click('#txForOtherField summary'); await page.click('#txForOther'); await L.sleep(50);
   await page.type('#txOtherName', 'Maria');
-  await page.click('#txForm button[type=submit]'); await L.sleep(300);
+  await L.submitTxForm(page); await L.sleep(300);
   d = await L.db(page);
   const tx = d.transactions[0], recv = d.receivables[0];
   L.ok(recv.linked === true && recv.person === 'Maria' && tx.forOther && tx.forOther.receivableId === recv.id, 'gasto fica ligado ao “A receber” da Maria');
@@ -94,9 +94,9 @@ L.run(async ({page}) => {
   await page.type('#txAmount', '300');
   await L.setVal(page, '#txPayment', 'card:' + d.cards[0].id);
   await L.setVal(page, '#txInstall', '3');
-  await page.click('#txForm button[type=submit]'); await L.sleep(300);
+  await L.submitTxForm(page); await L.sleep(300);
   await L.tab(page, 'dividas');
-  L.ok(await page.$$eval('#installDebtWrap .debt-card', x => x.length) === 0 && /1 compra\(s\) parcelada\(s\) no cartão/.test(await L.text(page, '#installDebtWrap')), 'Eu devo só avisa (a lista fica nos cartões)');
+  L.ok(await page.$$eval('#installDebtWrap .debt-card', x => x.length) === 0 && /1 compra parcelada no cartão \(faltam R\$\s?\d[\d.,]*\)/.test(await L.text(page, '#installDebtWrap')), 'Eu devo só avisa (a lista fica nos cartões)');
   await page.click('[data-goto="cartoes"]'); await L.sleep(200);
   L.ok(await page.evaluate(() => location.hash) === '#/contas', '“Ver nos cartões” leva para Contas e cartões');
   L.ok(await page.$eval('#bankList .credit-card details.budget-details:last-of-type', el => !el.open), 'parceladas do cartão começam recolhidas');

@@ -10,7 +10,9 @@ L.run(async ({page}) => {
   L.ok(!(await page.$eval('#tab-perfil', el => el.hidden)) && await page.evaluate(() => location.hash) === '#/perfil', 'clicar no nome abre “Perfil e conta”');
   L.ok(await page.$eval('.sidenav [data-tab="perfil"]', el => el.getAttribute('aria-current')) === 'page', 'menu marca “Perfil e conta”');
   const titles = await page.$$eval('#profileBody .profile-title', els => els.map(e => e.textContent.trim()));
-  L.ok(titles.join('|') === 'Seu nome|E-mail|Senha|Preferências|Pesquisa acadêmica|Avisos no celular|Seus dados e segurança|Ajuda e sugestões|Apagar dados|Excluir conta', 'seções: nome, e-mail, senha, preferências, pesquisa, avisos, dados, ajuda, apagar dados e exclusão');
+  L.ok(titles.join('|') === 'Seus dados|Preferências|Avisos no celular|Segurança|Dados e backup|Ajuda e sugestões|Apagar conta', 'seções: seus dados, preferências, avisos, segurança, dados e backup, ajuda e exclusão');
+  const shown = await page.evaluate(() => ['#pfNameForm', '#pfPassBox > summary', '#pfResearchBtn', '#pfData', '#pfClear', '#pfHelp', '#pfIdea', '#pfWhatsNew', '#pfDelete', '#pfLogout', '#profileBody [data-setup]', '#profileBody [data-tutorial]'].filter(s => { const e = document.querySelector(s); return !e || !e.getBoundingClientRect().width; }));
+  L.ok(shown.length === 0, 'à vista: nome, senha, pesquisa, backup, apagar dados, ajuda, sugestões, novidades, configuração, tutorial, sair e excluir' + (shown.length ? ' → faltam ' + shown.join(', ') : ''));
   L.ok(await page.$('#pfEmailForm') === null && /não pode ser trocado/.test(await L.text(page, '#profileBody')), 'sem servidor, troca de e-mail fica desativada e explicada');
   L.ok(await page.$('#pfSignOutAll') === null, '“Sair de todos os aparelhos” só aparece com servidor');
 
@@ -30,9 +32,14 @@ L.run(async ({page}) => {
 
   L.section('Trocar a senha');
   await L.tab(page, 'perfil');
+  L.ok(await page.$eval('#pfPassBox', el => !el.open), 'o formulário de senha começa fechado');
+  await page.click('#pfPassBox > summary'); await L.sleep(150);
   const pass = async (cur, a, b) => {
     for (const [sel, v] of [['#pfCurrent', cur], ['#pfNew', a], ['#pfNew2', b]]){ await page.$eval(sel, el => { el.value = ''; }); await page.type(sel, v); }
-    await page.click('#pfPassForm button[type=submit]'); await L.sleep(250);
+    await page.$eval('#pfPassMsg', el => { el.textContent = ''; });
+    await page.click('#pfPassForm button[type=submit]');
+    await page.waitForFunction(() => document.getElementById('pfPassMsg').textContent, {timeout: 6000}).catch(() => {});   // conferir e gravar a senha leva um tempo que varia com a carga da máquina
+    await L.sleep(100);
     return L.text(page, '#pfPassMsg');
   };
   L.ok(/atual está incorreta/.test(await pass('errada1', 'nova@1234', 'nova@1234')), 'senha atual errada é recusada');
@@ -90,6 +97,7 @@ L.run(async ({page}) => {
   L.ok(await page.$eval('#profileBtn .user-name', el => getComputedStyle(el).display) === 'none' && await page.$eval('#profileBtn .avatar', el => el.getBoundingClientRect().width > 0), 'no celular fica só a inicial');
   await page.click('#moreBtn'); await L.sleep(150);
   L.ok(/Perfil e conta/.test(await L.text(page, '.more-menu')), '“Mais” tem “Perfil e conta”');
+  await page.$eval('[data-more="perfil"]', el => el.scrollIntoView({block: 'center'})); await L.sleep(150);   // a folha rola: o item começa atrás do “Fechar”
   await page.click('[data-more="perfil"]'); await L.sleep(150);
   L.ok(!(await page.$eval('#tab-perfil', el => el.hidden)), 'abre o perfil pelo “Mais”');
   L.ok(await L.noHorizontalScroll(page), 'perfil cabe na tela');

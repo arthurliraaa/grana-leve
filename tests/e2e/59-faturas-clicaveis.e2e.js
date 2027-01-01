@@ -16,14 +16,16 @@ L.run(async ({page}) => {
   const ck = L.monthKey(0);
   await L.patchDb(page, `u.bills = [{id: 'b1', name: 'Aluguel', category: 'moradia', amount: 600, every: 1, dueDay: 5, startMonth: arg.ck, pay: 'conta', amounts: [], paid: {}, createdAt: 1}];`, {ck});
   await L.tab(page, 'cartoes'); await L.sleep(200);
-  const next = await L.text(page, '#walletSummary .ws-next');
-  L.ok(/Contas fixas previstas:\s*R\$\s?600,00/.test(next) && /Aluguel/.test(next) && /ainda não lançadas/.test(next), 'o mês que vem lista as contas fixas previstas, como observação');
+  await page.click('#walletSummary .ws-next > summary'); await L.sleep(100);
+  const next = await page.$eval('#walletSummary .ws-next', e => e.innerText.replace(/\s+/g, ' '));   // innerText: só o que está à vista
+  L.ok(/Contas fixas previstas:\s*Aluguel R\$\s?600,00; ainda não lançadas\s*R\$\s?600,00/.test(next), 'o mês que vem lista as contas fixas previstas, como observação');
   L.ok(/Como ficaria, pagando faturas e contas fixas/.test(next), 'e diz como o mês ficaria com elas');
 
   L.section('Atalho dos PDFs no Início');
   await L.tab(page, 'dashboard'); await L.sleep(200);
   L.ok(!(await page.$eval('#invPdfBar', e => e.hidden)) && await page.$$eval('#invPdfBar [data-allinv-pdf]', b => b.length) === 2, 'faixa “Faturas dos cartões” com os dois botões de PDF aparece no Início');
   L.ok(await page.$eval('#invPdfBar', e => getComputedStyle(e).textAlign) === 'center', 'centralizada');
+  L.ok(await page.$$eval('#invPdfBar [data-allinv-pdf]', b => b.every(x => x.getBoundingClientRect().width > 60)), 'e os dois botões ficam à vista, dentro de “Meus cartões”');
 
   L.section('Faturas do cartão clicáveis');
   await L.dashSection(page, 'graficos');

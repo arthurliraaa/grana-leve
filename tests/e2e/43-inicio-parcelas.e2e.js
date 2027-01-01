@@ -25,9 +25,11 @@ L.run(async ({page}) => {
   const status = await L.text(page, '#monthStatus');
   L.ok(/Neste mês entraram R\$\s?3\.000,00 e saíram R\$\s?\d/.test(status), 'diz quanto entrou e quanto saiu neste mês');
   L.ok(/Saldo do mês: R\$/.test(status), 'diz o saldo do mês');
+  const hero = await page.$eval('#sumCard1', e => e.innerText.replace(/\s+/g, ' '));
+  L.ok(/Entrou em novembro R\$\s?3\.000,00/.test(hero) && /Saiu em novembro R\$\s?\d/.test(hero) && /R\$\s?[\d.,]+ Saldo do mês: ganhos menos gastos até hoje/.test(hero), 'e os mesmos números ficam à vista no painel do Início');
 
   L.section('Parcelas: quantas foram e quantas faltam');
-  L.ok(await page.evaluate(() => document.getElementById('parcelsCard').closest('#dashSec-analises') !== null), 'o quadro fica em “Comparação e parcelas”, nos detalhes do mês');
+  L.ok(await page.evaluate(() => document.getElementById('parcelsCard').closest('#dashSec-analises') !== null), 'o quadro fica em “Comparação e parcelas”, em Relatórios');
   const parcels = await page.$$eval('#parcelsCard .parcel-row', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ')));
   const gel = parcels.find(p => /Geladeira/.test(p)), emp = parcels.find(p => /Empréstimo/.test(p)), ing = parcels.find(p => /Ingresso/.test(p));
   L.ok(gel && /4 de 10 pagas · faltam 6 de R\$\s?120,00/.test(gel) && /Cartão Nubank/.test(gel), 'compra no cartão: 4 de 10 pagas, faltam 6');
@@ -60,20 +62,20 @@ L.run(async ({page}) => {
   L.section('Próximos pagamentos levam para a área certa');
   await L.tab(page, 'dashboard');
   await page.$eval('[data-sum-more="3"]', el => el.click()); await L.sleep(150);   // pelo elemento: com os Primeiros passos mais altos, o botão fica sob o + flutuante
-  const rows = await page.$$eval('#sumD3 a.sum-row-link', as => as.map(a => [a.getAttribute('data-go'), a.textContent.replace(/\s+/g, ' ')]));
+  const rows = await page.$$eval('#sumCard3 a.sum-row-link', as => as.map(a => [a.getAttribute('data-go'), a.textContent.replace(/\s+/g, ' ')]));
   // A lista mostra os 5 mais urgentes (aqui, faturas atrasadas vêm antes); a conta fixa está na lista completa.
   const all = await page.evaluate(() => import('/js/ui/home-tab.js').then(m => m.upcomingCommitments().map(c => [c.go, c.title, c.note])));
   L.ok(all.some(r => r[0] === 'fixas' && r[1] === 'Internet' && r[2] === 'conta fixa'), 'conta fixa leva para Contas fixas');
   L.ok(rows.some(r => r[0] === 'dividas' && /Empréstimo · Tia Rosa/.test(r[1]) && /parcela 3 de 8/.test(r[1])), 'dívida diz a quem e qual parcela');
   L.ok(rows.some(r => r[0] === 'cartoes' && /Fatura Nubank/.test(r[1])), 'fatura leva para Contas e cartões');
-  await page.$eval('#sumD3 a.sum-row-link[data-go="cartoes"]', el => el.click()); await L.sleep(200);
+  await page.$eval('#sumCard3 a.sum-row-link[data-go="cartoes"]', el => el.click()); await L.sleep(200);
   L.ok(!(await page.$eval('#tab-cartoes', el => el.hidden)), 'tocar no item abre a área dele');
 
   L.section('Áreas com o nome certo');
   const nav = await page.$$eval('.sidenav .sidenav-links > *', els => els.map(e => e.textContent.trim()));
-  L.ok(nav.indexOf('Compromissos') > nav.indexOf('Planejar') && !nav.includes('Contas fixas'), 'Compromissos fica em “Planejar”; Contas fixas fica dentro de Ganhos e gastos');
+  L.ok(nav.indexOf('Compromissos') > nav.indexOf('Planejar') && nav.indexOf('Contas fixas') === nav.indexOf('Extrato') + 1 && nav.indexOf('Contas fixas') < nav.indexOf('Planejar'), 'Compromissos fica em “Planejar”; Contas fixas vem logo depois do Extrato, no dia a dia');
   await L.tab(page, 'dividas');
-  L.ok(/Contas de todo mês ficam em Contas fixas/.test(await L.text(page, '#tab-compromissos .tab-intro')), 'Compromissos explica que contas fixas são gastos do mês');
+  L.ok(/Contas de todo mês ficam em Contas fixas/.test(await L.text(page, '#tab-compromissos .commit-foot')) && await page.$eval('#tab-compromissos .commit-foot a[data-go="fixas"]', e => e.getBoundingClientRect().width > 0), 'Compromissos explica que contas fixas são gastos do mês');
   await page.setViewport({width: 360, height: 760}); await L.tab(page, 'dashboard'); await L.sleep(150);
   L.ok(await L.noHorizontalScroll(page), 'Início cabe no celular');
   await page.setViewport({width: 1280, height: 900});

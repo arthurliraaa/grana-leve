@@ -18,8 +18,8 @@ export async function buildSite(){
   // splitting: o que o app carrega só quando alguém abre (Administração, Simular, Importar extrato: import() dinâmico em
   // js/ui/shell.js) vira arquivos próprios em dist/js/chunks/; o resto fica no arquivo principal.
   const js = await build({...common, entryPoints: {app: 'js/app.js'}, bundle: true, splitting: true, format: 'esm', target: 'es2020', outdir: 'dist/js', entryNames: '[name]-[hash]', chunkNames: 'chunks/[name]-[hash]'});
-  // As fontes ficam em fonts/ (copiadas abaixo); o CSS (sem bundle) só aponta para elas com ../fonts/.
-  const css = await build({...common, entryPoints: {style: 'css/style.css'}, outdir: 'dist/css', entryNames: '[name]-[hash]'});
+  // css/style.css só importa os outros: o bundle junta todos num arquivo. As fontes ficam em fonts/ (copiadas abaixo) e o CSS aponta para elas com ../fonts/.
+  const css = await build({...common, entryPoints: {style: 'css/style.css'}, bundle: true, external: ['../fonts/*'], outdir: 'dist/css', entryNames: '[name]-[hash]'});
   const outputs = meta => Object.keys(meta.outputs).filter(f => !f.endsWith('.map')).map(f => f.replace(/^dist\//, ''));
   // As partes sob demanda também aparecem com entryPoint no relatório: o principal é o que nasce de js/app.js (a ordem da lista muda).
   const jsFile = outputs(js.metafile).find(f => js.metafile.outputs['dist/' + f].entryPoint === 'js/app.js'), cssFile = outputs(css.metafile)[0];

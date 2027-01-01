@@ -14,7 +14,7 @@ L.run(async ({page}) => {
 
   L.section('Grupos do painel');
   const groups = await page.$$eval('#statTiles .tiles-group', els => els.map(e => e.textContent));
-  L.ok(groups.length === 2 && /Neste mês/.test(groups[0]) && /realizado até hoje/.test(groups[0]) && groups[1] === 'Agora', 'painel separa “Neste mês” (realizado) e “Agora”');
+  L.ok(groups.length === 2 && /Neste mês/.test(groups[0]) && /realizado até hoje/.test(groups[0]) && /^Agora metas, dívidas e quem te deve$/.test(groups[1]), 'painel separa “Neste mês” (realizado) e “Agora”');
   L.ok(L.moneyOf((await tileOf('Falta pagar')).val) === 0 && await tileOf('Disponível nas contas') === null, 'sem cartão e sem conta, nada falta pagar e não há quadro de contas');
 
   L.section('Realizado, agendado e esperado');
@@ -64,8 +64,8 @@ L.run(async ({page}) => {
   L.ok(L.moneyOf(ft.val) === (later ? 370 : 250), 'fatura paga sai da soma');
   L.ok(L.moneyOf((await tileOf('Gastos do mês')).val) === 550, 'pelo mês da fatura: a compra do mês passado que vence na fatura deste mês conta agora (300 + 250); a de dois meses atrás, não');
 
-  L.section('Explicação das regras (dentro dos detalhes)');
-  if (await page.$eval('#dashDetails', el => el.hidden)) await page.click('#dashDetailsBtn');
+  L.section('Explicação das regras (em Relatórios)');
+  await L.dashSection(page, 'numeros');
   await page.click('#calcHelpBtn'); await L.sleep(150);
   L.ok(await L.modalTitle(page) === 'Como o painel calcula', 'abre “Como o painel calcula”');
   const rules = await L.text(page, '#modalRoot');
@@ -76,4 +76,6 @@ L.run(async ({page}) => {
   await page.setViewport({width: 375, height: 800});
   await L.tab(page, 'dashboard');
   L.ok(await L.noHorizontalScroll(page), 'painel cabe na tela');
+  await L.dashSection(page, 'numeros');
+  L.ok(await L.noHorizontalScroll(page), 'números do mês cabem na tela');
 });

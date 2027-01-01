@@ -121,7 +121,7 @@ function noticeText(e, side, who){
   if (e.kind === 'unreceived') return who + ' desfez um recebimento de ' + v + '.';
   if (e.kind === 'update') return who + ' atualizou a cobrança: total de ' + v + '.';
   if (e.kind === 'paid' && e.status === 'confirmed') return who + ' confirmou o seu pagamento de ' + v + '.';
-  if (e.kind === 'paid' && e.status === 'rejected') return who + ' disse que não recebeu o pagamento de ' + v + ' (' + formatDateBr(e.date || todayKey()) + '). O valor voltou para “falta”; se o pagamento virou lançamento em Ganhos e gastos, confira lá.';
+  if (e.kind === 'paid' && e.status === 'rejected') return who + ' disse que não recebeu o pagamento de ' + v + ' (' + formatDateBr(e.date || todayKey()) + '). O valor voltou para “falta”; se o pagamento virou lançamento no Extrato, confira lá.';
   return '';
 }
 

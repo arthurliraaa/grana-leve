@@ -3,17 +3,19 @@ import * as L from './lib.js';
 
 L.run(async ({page}) => {
   await L.signup(page);
-  const card = n => '#summaryCards .sum-card:nth-child(' + n + ')';
+  const card = n => '#sumCard' + n;
 
-  L.section('Início: só 3 informações, detalhes no +');
-  const titles = await page.$$eval('#summaryCards .sum-card h3', els => els.map(e => e.textContent));
+  L.section('Início: os três números, com o resto em Relatórios');
+  const titles = await page.$$eval('#sumCard1 h3, #sumCard2 h3, #sumCard3 h3', els => els.map(e => e.textContent));
   L.ok(titles.join('|') === 'Quanto tenho|Gastos do mês|Próximos pagamentos', 'três cartões: Quanto tenho, Gastos do mês, Próximos pagamentos');
-  L.ok(await page.$eval('#dashDetails', el => el.hidden), 'gráficos e quadros ficam recolhidos');
+  L.ok(await page.$eval('#tab-relatorios', el => el.hidden) && !(await page.$('#tab-dashboard #dashDetails')), 'números e gráficos do mês ficam em Relatórios, fora do Início');
   L.ok(/Nada pendente/.test(await L.text(page, card(3))), 'sem compromissos: “Nada pendente”');
   await page.click('#dashDetailsBtn');
-  L.ok(!(await page.$eval('#dashDetails', el => el.hidden)) && await page.$eval('#dashDetailsBtn', el => el.getAttribute('aria-expanded')) === 'true', '“Ver todos os detalhes do mês” abre os detalhes');
-  L.ok(/Esconder detalhes/.test(await L.text(page, '#dashDetailsBtn')), 'botão passa a “Esconder detalhes”');
-  await page.click('#dashDetailsBtn');
+  await L.sleep(150);
+  L.ok(!(await page.$eval('#tab-relatorios', el => el.hidden)) && await page.$eval('#statTiles', el => el.getBoundingClientRect().height > 0) && await page.evaluate(() => location.hash) === '#/relatorios', '“Ver os relatórios do mês” abre os números do mês');
+  L.ok(await page.$eval('.sidenav [data-tab="relatorios"]', el => el.getAttribute('aria-current')) === 'page', 'o menu marca Relatórios');
+  await page.goBack(); await L.sleep(150);
+  L.ok(!(await page.$eval('#tab-dashboard', el => el.hidden)), 'e Voltar traz de volta ao Início');
 
   await L.tab(page, 'cartoes');
   await page.type('#accName', 'Nubank'); await page.type('#accBalance', '1000'); await page.click('#accountForm button[type=submit]'); await L.sleep(150);
@@ -57,7 +59,8 @@ L.run(async ({page}) => {
   L.ok(order[0] === 'Cartão atrasado' && order[order.length - 1] === 'Empréstimo da tia', 'mais urgente primeiro, menos urgente por último');
   L.ok(await page.$eval('[data-urgency="debts:' + atrasado.id + '"]', el => el.classList.contains('u-alta')), 'urgência alta fica destacada');
   await L.tab(page, 'dashboard');
-  L.ok(/Cartão atrasado/.test(await L.text(page, card(3))) && /urgente/.test(await L.text(page, card(3))) && L.moneyOf(await L.text(page, card(3) + ' .sum-value')) === 300, 'Próximos pagamentos mostra a dívida urgente (parcela de 300)');
+  const first = card(3) + ' .pay-row:first-child';
+  L.ok(/Cartão atrasado/.test(await L.text(page, first)) && /urgente/.test(await L.text(page, first)) && L.moneyOf(await L.text(page, first + ' .pay-amount')) === 300, 'Próximos pagamentos mostra a dívida urgente (parcela de 300)');
 
   await L.tab(page, 'receber');
   await page.type('#recvPerson', 'Maria'); await page.type('#recvTotal', '100'); await L.setVal(page, '#recvUrgency', 'baixa');
@@ -85,12 +88,12 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard');
   L.ok(await page.$eval('.sidenav', el => getComputedStyle(el).display) === 'none', 'menu lateral some no celular');
   const items = await page.$$eval('#bottomnav > *', els => els.map(e => (e.textContent || e.getAttribute('aria-label')).trim()));
-  L.ok(items.join('|') === 'Início|Extrato|Lançar gasto ou ganho|Cartões|Mais' || items.join('|') === 'Início|Extrato||Cartões|Mais', 'barra: Início, Extrato, +, Cartões, Mais');
+  L.ok(items.join('|') === 'Início|Extrato|Novo lançamento|Cartões|Mais', 'barra: Início, Extrato, +, Cartões, Mais');
   await page.click('#bottomnav [data-tab="cartoes"]'); await L.sleep(120);
   L.ok(!(await page.$eval('#tab-cartoes', el => el.hidden)) && await page.$eval('#bottomnav [data-tab="cartoes"]', el => el.classList.contains('active')), 'barra abre Cartões e marca o item');
   await page.click('#moreBtn'); await L.sleep(150);
   L.ok(await L.modalTitle(page) === 'Mais', '“Mais” abre as outras áreas');
-  L.ok(/Planejar gastos.*Metas.*Compromissos.*Aprenda.*Conexões.*Seus dados e backup/.test(await L.text(page, '.more-menu')), 'lista Planejar gastos, Metas, Compromissos, Aprenda, Conexões e Seus dados');
+  L.ok(/Contas fixas.*Orçamento.*Metas.*Compromissos.*Relatórios.*Conselhos.*Aprenda.*Conexões.*Perfil e conta.*Seus dados e backup.*Tutorial.*Ajuda e sugestões.*Sair da conta/.test(await L.text(page, '#modalRoot')), 'lista todas as outras áreas, Seus dados, tutorial, ajuda e sair');
   await page.click('[data-more="metas"]'); await L.sleep(150);
   L.ok(!(await L.modalOpen(page)) && !(await page.$eval('#tab-metas', el => el.hidden)), 'escolher no “Mais” abre a área');
   L.ok(await page.$eval('#moreBtn', el => el.classList.contains('active')), '“Mais” fica marcado quando a área está nele');
@@ -99,6 +102,8 @@ L.run(async ({page}) => {
   await L.closeModal(page);
   for (const t of ['dashboard', 'dividas', 'receber', 'metas']){ await L.tab(page, t); L.ok(await L.noHorizontalScroll(page), t + ' cabe na tela'); }
   await page.click('#bottomnav [data-tab="dashboard"]'); await L.sleep(100);
-  await page.click('[data-sum-more="3"]'); await L.sleep(80);
+  for (const n of [1, 2]) if (await page.$eval('#sumD' + n, e => e.hidden)) await page.click('[data-sum-more="' + n + '"]');
+  await L.sleep(80);
+  L.ok(await page.$eval('#sumD2', e => e.getBoundingClientRect().height > 0) && await page.$eval('#sumD1', e => e.getBoundingClientRect().height > 0), 'os detalhes abrem também no celular');
   L.ok(await L.noHorizontalScroll(page), 'cartão aberto cabe na tela');
 });

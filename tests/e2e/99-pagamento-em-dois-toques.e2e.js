@@ -68,7 +68,7 @@ L.run(async ({page}) => {
   await L.tab(page, 'dashboard'); await L.sleep(200);
   const same = await page.evaluate(() => {
     const b = document.querySelector('[data-sum-more="2"]'); b.click();
-    return b.isConnected && b.getAttribute('aria-expanded') === 'true' && !document.getElementById('sumD2').hidden && /^Esconder/.test(b.getAttribute('aria-label'));
+    return b.isConnected && b.getAttribute('aria-expanded') === 'true' && !document.getElementById('sumD2').hidden && b.getAttribute('aria-label').startsWith(b.textContent.trim());   // o nome lido começa pelo texto à vista; aberto ou fechado vem do aria-expanded
   });
   L.ok(same, 'abre os detalhes na hora, sem redesenhar o resumo');
   await page.click('[data-sum-more="2"]');

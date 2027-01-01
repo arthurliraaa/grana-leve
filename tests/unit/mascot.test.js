@@ -47,6 +47,10 @@ test('tolera erros de digitação', () => {
   assert.equal(id('posso importar extrato do bnaco'), 'importar');
   assert.equal(id('calcular salairo liquido'), 'salario');
   assert.equal(id('quero faser uma meta'), 'metas');
+  assert.equal(id('como uso a siri'), 'siri');
+  assert.equal(id('mandar gasto pelo telegram'), 'siri');
+  assert.equal(id('colocar os vencimentos na agenda'), 'agenda');
+  assert.equal(id('compartilhar do app do banco'), 'compartilhar');
 });
 
 test('conversa: cumprimento, agradecimento, quem é e o que faz', () => {
@@ -93,7 +97,7 @@ test('base de conhecimento: assuntos únicos, respostas curtas e sem prometer o 
 });
 
 test('novidades: registro bem formado e regra de quem já viu', () => {
-  const telas = ['lancamentos', 'simular', 'dashboard', 'perfil', 'conselhos', 'metas', 'cartoes', 'limites', 'compromissos', 'fixas'];
+  const telas = ['lancamentos', 'simular', 'dashboard', 'conexoes', 'perfil', 'conselhos', 'metas', 'cartoes', 'limites', 'compromissos', 'fixas', 'relatorios'];
   assert.equal(validateChangelog(CHANGELOG, telas), '');
   assert.equal(latestId(CHANGELOG), CHANGELOG[0].id);
   assert.equal(unseenReleases(CHANGELOG, '', 3).length, Math.min(3, CHANGELOG.length));

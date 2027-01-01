@@ -11,11 +11,11 @@
  *     shell.js            estrutura: telas, topo, navegação entre abas, carregar dados, renderAll
  *     theme.js            tema claro/escuro/automático
  *     home-tab.js         Início (resumo, gráficos, previsões de entrada)
- *     tx-list.js          Ganhos e gastos (lista, filtros, calendário, parcelas, divisão)
+ *     tx-list.js          Extrato (lista, filtros, calendário, parcelas, divisão)
  *     tx-edit.js          popup de lançamento, edição, estorno e compra parcelada inteira
  *     accounts-tab.js     contas bancárias, transferências e vales
  *     cards-tab.js        cartões, faturas e relatório por cartão
- *     planning-tab.js     Planejar gastos e Metas
+ *     planning-tab.js     Orçamento e Metas
  *     commitments-tab.js  Compromissos: dívidas e A receber
  *     bills.js            Compromissos: contas fixas
  *     chat.js             lançamento por mensagem

@@ -84,10 +84,10 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - **Gráficos do Início**: tocar numa categoria (rosca, pizza, blocos, ranking ou tabela) abre os gastos
   dela no mês, na mesma visão do gráfico (“Tudo” ou só a sua parte). Contas fixas que ainda vão cair
   entram no gráfico e aparecem na lista como “conta fixa prevista”.
-- **Ganhos e gastos**: o aviso “Compras deste mês que entram em faturas seguintes” abre e fecha (a
+- **Extrato**: o aviso “Compras deste mês que entram em faturas seguintes” abre e fecha (a
   escolha fica salva).
 
-- **Planejar gastos — avisos**: uma categoria a partir de **90%** do limite (“perto do limite”) ou acima
+- **Orçamento — avisos**: uma categoria a partir de **90%** do limite (“perto do limite”) ou acima
   de 100% gera uma mensagem na hora e uma faixa de alertas no topo, em qualquer tela. “Dispensar” esconde o
   aviso da categoria no mês; ele volta se passar do limite. A aba traz um aviso de primeira vez e o gráfico
   “Evolução do mês” (gasto acumulado × ritmo ideal do limite, com a projeção do fim do mês).
@@ -98,7 +98,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   não volta. Há também “Registrar tudo” por pessoa e “Registrar todos os recebimentos” (valor que vence
   agora de cada um), com “Desfazer”.
 
-- **Simular (guia em Ganhos e gastos)**: nada é salvo ao simular. O saldo parte do que há nas contas hoje e
+- **Simular (guia no Extrato)**: nada é salvo ao simular. O saldo parte do que há nas contas hoje e
   segue mês a mês: *já assumido* (faturas suas que vencem no mês, contas fixas pendentes, parcela das dívidas)
   + *ganhos previstos* (previsões; e, se a pessoa teve salário em pelo menos 2 dos últimos 3 meses, o salário
   de costume nos meses sem salário lançado ou previsto) − o que a simulação coloca no mês. Compra no cartão
@@ -121,7 +121,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
     pessoa/dividir”, nem com “valor da parcela” (informe o total). Os dois valores ficam ligados ao total: digitar quanto vai em uma forma preenche
     a outra com o que sobra (`fillSplitPair`); mudar o total mantém a parte digitada por último. Se os dois são o mesmo cartão, o limite usado soma as duas partes.
 - **Dinheiro de uma meta**: pagar com o dinheiro guardado numa meta tira o valor dela (movimentação
-  `withdraw`) e, se a pessoa quiser, lança o gasto em Ganhos e gastos sem mexer no saldo de nenhuma conta
+  `withdraw`) e, se a pessoa quiser, lança o gasto no Extrato sem mexer no saldo de nenhuma conta
   (`goalId` no lançamento). Para o objetivo da meta não há aviso; para outra coisa (`purpose: 'outro'`) aparece
   um aviso de cuidado e, enquanto não for reposto com depósitos, um conselho de atenção.
 
@@ -167,7 +167,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - **Transferência** muda o saldo das duas contas e não é ganho nem gasto.
 - **Disponível nas contas** (painel) = soma dos saldos de hoje.
 
-## Planejar gastos
+## Orçamento
 
 - Cada mês guarda o próprio planejamento por categoria. Um mês sem planejamento próprio
   usa o do último mês planejado antes dele.
@@ -234,7 +234,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - Gasto marcado como "paguei por outra pessoa e ela vai me devolver" fica ligado ao
   "A receber" da pessoa. O dinheiro sai da conta ou do cartão normalmente, mas o gasto
   **não entra** em "Gastos do mês", no planejamento nem nos gráficos de gastos. Aparece à
-  parte ("pagos por outras pessoas") e no filtro de mesmo nome em "Ganhos e gastos".
+  parte ("pagos por outras pessoas") e no filtro de mesmo nome no "Extrato".
 - Ao registrar um recebimento, a pessoa escolhe **para onde foi o dinheiro** (uma conta ou
   nenhuma) e **como contar**: *devolução* (empréstimo ou gasto pago pela pessoa: o saldo da
   conta sobe, mas não é ganho) ou *ganho do mês* (dinheiro novo). Assim o mesmo valor não
@@ -274,7 +274,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   6 meses, ou uma vez por ano), categoria, forma de pagamento e mês de início.
 - Os vencimentos de cada mês são calculados (não ficam gravados). Em mês mais curto, o
   vencimento cai no último dia.
-- **Lançamento automático:** no dia de cada conta, o gasto entra sozinho em "Ganhos e gastos"
+- **Lançamento automático:** no dia de cada conta, o gasto entra sozinho no "Extrato"
   (na conta ou no cartão escolhido), ao abrir o app. Vale desde o cadastro da conta fixa; um dia
   que já tinha passado quando a conta foi cadastrada aparece com "Lançar" (pode já ter sido
   lançado à mão). "Lançar agora" adianta um vencimento futuro.
@@ -343,7 +343,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 - Compra para outra pessoa: o "A receber" guarda o total original e o número de parcelas. As
   parcelas já vencidas contam como devolvidas ou ainda devidas, conforme a escolha no cadastro
   (`priorSettled`), e "Me devem" avisa isso.
-- Em "Ganhos e gastos", cada compra no cartão mostra a parcela, a fatura (curta: nov/2026) e a
+- No "Extrato", cada compra no cartão mostra a parcela, a fatura (curta: nov/2026) e a
   situação: atual, futura, fechada a pagar, vencida, paga ou paga antes do cadastro. A lista da
   fatura no cartão mostra as mesmas compras (não somam de novo).
 
@@ -355,7 +355,7 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
 ## Mês do gasto no cartão (competência pela fatura)
 
 - Cada compra no cartão (ou parcela) conta como gasto no **mês em que vence a fatura dela**:
-  em "Gastos do mês", no planejamento, nos gráficos e na lista de "Ganhos e gastos". Ex.: compra
+  em "Gastos do mês", no planejamento, nos gráficos e na lista do "Extrato". Ex.: compra
   de 04/10 num cartão que fecha dia 31 e vence dia 7 entra na fatura de novembro e conta em novembro
   (1/12 em novembro, 2/12 em dezembro…).
 - No mês da compra, ela aparece como aviso ("Compras deste mês que entram em faturas seguintes"),
@@ -433,7 +433,7 @@ algum tempo depois da publicação.
   “Ver as previsões” (outros), para não dar a falsa impressão de dinheiro a caminho (`pendingIncomeList`, dash-data.js).
 - Também cobre a previsão de salário um ganho do mês com o mesmo valor (no centavo), mesmo com outra categoria ou descrição.
 
-## Busca em Ganhos e gastos (`js/domain/search.js`)
+## Busca no Extrato (`js/domain/search.js`)
 - Cada palavra digitada precisa bater em algo do lançamento (todas, em qualquer ordem, sem acento nem maiúsculas): **nome**
   (descrição, categoria, cartão, conta, vale, pessoa que devolve ou divide), **data** (10, 10/12, 12/2026, 10/12/2026, 2026-12-10,
   dez ou dezembro, 2026) ou **valor** (150, 150,5, 150,50, 1.234,56, R$ 150).

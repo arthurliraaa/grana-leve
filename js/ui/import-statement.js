@@ -22,7 +22,7 @@ function destOptions(){ return paymentOptions().filter(function(o){ return o.id 
 function isCardDest(id){ return id.indexOf('card:') === 0; }
 function isOfx(text){ return /<OFX|<STMTTRN>|OFXHEADER/i.test(text); }
 function colOptions(layout, withNone){
-  var width = layout.rows.reduce(function(w, r){ return Math.max(w, r.length); }, 0), list = withNone ? [{id: '-1', label: '— nenhuma —'}] : [];
+  var width = layout.rows.reduce(function(w, r){ return Math.max(w, r.length); }, 0), list = withNone ? [{id: '-1', label: 'Nenhuma'}] : [];
   for (var c = 0; c < width; c++) list.push({id: String(c), label: layout.header && layout.header[c] ? layout.header[c] : 'Coluna ' + (c + 1)});
   return list;
 }
@@ -69,7 +69,8 @@ function toTx(d, dest, batch, n){
   return tx;
 }
 
-export async function openStatementImport(){
+// shared: arquivo que já chegou pelo “Compartilhar” do celular; entra como se tivesse sido escolhido aqui.
+export async function openStatementImport(shared){
   var st = {items: [], raw: null, skipped: 0, accountId: '', layout: null, kind: '', name: '', drafts: []};
   var dests = destOptions();
   var r = await openModal({
@@ -226,6 +227,10 @@ export async function openStatementImport(){
         qs('#isGo', modal).disabled = true;
         close({tx: valid, skipped: list.length - valid.length, batch: batch});
       });
+      if (shared){
+        var dt = new DataTransfer(); dt.items.add(shared); fileEl.files = dt.files;
+        fileEl.dispatchEvent(new Event('change', {bubbles: true}));
+      }
     }
   });
   if (!r || r === true || !r.tx) return;

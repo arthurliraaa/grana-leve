@@ -14,6 +14,7 @@ import {noticesBtnHtml, openNotices, refreshNoticeBadge} from './notices.js';
 import {renderBills, fillBillForm, resetBillsView, runAutoBills, skipBillsOf, billNamesOf} from './bills.js';
 import {Store, COLLECTIONS} from '../data/store.js';
 import {buildBackup} from '../data/backup.js';
+import {clearShare, takeShare} from '../data/share.js';
 import {loadSession, clearSession, getPrefs, setPref, setPrefsOwner} from '../data/session.js';
 
 import {captchaEnabled, getCaptchaToken, mountCaptcha} from './captcha.js';
@@ -22,21 +23,24 @@ import {openModal, confirmAction, attachCounters, enableSwipeClose} from './moda
 import {editAccount, editVoucher, openTransfer, renderAccounts, renderVouchers, toggleInvoicePaid, undoBalanceAdjust, undoInvoiceAdvance, voucherNotYet, voucherReceived} from './accounts-tab.js';
 import {cardReport, editCard, renderCards} from './cards-tab.js';
 import {maybeWelcome, openQuickEntry} from './chat.js';
+import {clearInbox, inboxAction, loadInbox, refreshLinks, wireInbox} from './inbox.js';
+import {syncOnlineState, warnPendingOnExit, wireConnectionState} from './offline.js';
 import {openFeedback} from './feedback.js';
 import {maybeTutorial, startTutorial} from './tutorial.js';
 import {syncPrivacy, toggleValues} from './privacy.js';
 import {leaveShared, openPendingFor, syncShared} from './shared-sync.js';
 import {acceptPendingCharge, capturePendingCharge} from './share-charge.js';
 import {chargePerson, chargeReceivable, editDebt, editReceivable, shareRecv, forgiveReceivable, linkReceivable, payDebt, receiveAll, receiveReceivable, renderDebts, renderReceivables, undoPayment, syncReceivable} from './commitments-tab.js';
-import {explainReturn, hasSalaryData, renderClosingCard, renderDailyCard, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, renderSummary, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
+import {explainReturn, hasSalaryData, renderClosingCard, renderDailyCard, openParcels, receiveForecast, renderBarChart, renderDashboard, renderDonut, renderStatTiles, setDashSection, DASH_SECTIONS, setDonutScope, setDonutStyle, toggleDashView} from './home-tab.js';
 import {renderConnections, renderLearn} from './learn-tab.js';
 import {TIPS, TIPS_GROW} from './constants.js';
 import {renderAdvice, wireAdvice} from './advice-tab.js';
+import {currentTheme} from './theme.js';
 import {preloadPdfLibWhenIdle} from './pdf.js';
 import {disablePush, maybeSyncPush, pushActive, wirePushResync} from './push.js';
 import {maybeWhatsNew} from './whats-new.js';
 import {showSplash, hideSplash} from './splash.js';
-import {syncCorner} from './mascot.js';
+import {openGrana, syncCorner} from './mascot.js';
 import {dataModal, showInfo} from './my-data.js';
 import {cameFromGoogle, cleanAuthParams, handleEmailLink, linkDoneModal, linkProblemModal, newPasswordModal, offerLocalImport, startOnlineSession, siteUrl, syncGoogleButton, track} from './online.js';
 import {editGoal, goalMove, renderBudgets, renderGoals} from './planning-tab.js';
@@ -73,6 +77,7 @@ export function showView(name){
     document.getElementById(id).hidden = (id !== name);
   });
   document.getElementById('bottomnav').hidden = (name !== 'viewApp');
+  document.body.classList.toggle('in-app', name === 'viewApp');   // dentro do app: menu lateral, título da tela no topo (css/frame.css)
   window.scrollTo(0,0);
 }
 
@@ -88,6 +93,7 @@ export function openAuth(tab){
     document.getElementById('viewLanding').hidden = false;
     document.getElementById('viewApp').hidden = true;
     document.getElementById('bottomnav').hidden = true;
+    document.body.classList.remove('in-app');
     box.hidden = false;
     document.body.classList.add('auth-open');
     authBehind = qsa('body > *').filter(function(el){ return el !== box && el.id !== 'modalRoot' && el.id !== 'toastWrap' && !el.hasAttribute('inert') && !el.classList.contains('captcha-box'); });
@@ -113,36 +119,40 @@ export function closeAuth(quiet){
 
 export function renderTopbar(){
   syncPrivacy();
-  var wrap = document.getElementById('topbarActions');
+  var wrap = document.getElementById('topbarActions'), side = document.getElementById('sideUser');
   if (State.session){
     var cloud = Store.mode === 'cloud' || Store.mode === 'supabase';
     var where = Store.mode === 'supabase' ? 'Dados salvos na sua conta, em servidor no Brasil.' : cloud ? 'Dados salvos na nuvem do app.' : 'Dados salvos só neste aparelho, neste navegador.';
     wrap.innerHTML =
       noticesBtnHtml() +
+      // O nome lido pelo leitor de tela começa por “Olá, Arthur” e diz para onde leva; à vista fica só a inicial.
+      '<button type="button" class="user-chip" id="profileBtn" title="Perfil e conta">' +
+        '<span class="avatar" aria-hidden="true">' + escapeHtml((State.session.name.trim()[0] || '?').toUpperCase()) + '</span>' +
+        '<span class="user-name">Olá, <strong>' + escapeHtml(State.session.name.split(' ')[0]) + '</strong></span><span class="sr-only">: perfil e conta</span></button>';
+    // Rodapé do menu lateral: onde os dados ficam e sair. No celular, "Sair" fica no "Mais" e o aviso de dados vai para o topo (placeFrame).
+    side.innerHTML =
       '<button type="button" class="sync-badge" id="storageBtn" title="' + where + ' Toque para ver detalhes e backup." aria-label="' + where + ' Ver detalhes e backup">' +
         '<span class="sync-dot ' + (cloud ? 'cloud' : 'local') + '" aria-hidden="true"></span><span class="sync-text">' + (Store.mode === 'supabase' ? 'Sincronizado' : cloud ? 'Na nuvem' : 'Só neste aparelho') + '</span>' +
       '</button>' +
-      // O nome lido pelo leitor de tela começa pelo texto visível (“Olá, Arthur”) e diz para onde leva.
-      '<button type="button" class="user-chip" id="profileBtn" title="Perfil e conta">' +
-        '<span class="avatar" aria-hidden="true">' + escapeHtml((State.session.name.trim()[0] || '?').toUpperCase()) + '</span>' +
-        '<span class="user-name">Olá, <strong>' + escapeHtml(State.session.name.split(' ')[0]) + '</strong></span><span class="sr-only">: perfil e conta</span></button>' +
-      '<button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Sair</button>';
+      '<button type="button" class="side-out" id="logoutBtn">' + icon('logout') + 'Sair</button>';
     qs('#logoutBtn').addEventListener('click', logout);
     qs('#noticesBtn').addEventListener('click', openNotices);
     refreshNoticeBadge();
     qs('#storageBtn').addEventListener('click', dataModal);
     qs('#profileBtn').addEventListener('click', function(){ showTab('perfil'); });
   } else {
+    side.innerHTML = '';
     wrap.innerHTML =
       '<button class="btn btn-ghost btn-sm" data-action="go-login">Entrar</button>' +
       '<button class="btn btn-primary btn-sm" data-action="go-signup">Criar conta</button>';
   }
+  placeFrame();
 }
 
 export async function loadAllData(){
   var key = k();
   var byName = {};
-  if (Store.listAll) byName = await Store.listAll();
+  if (Store.listAll) byName = await Store.listAll(key);
   else {
     var res = await Promise.all(COLLECTIONS.map(function(c){ return Store.list(key, c); }));
     COLLECTIONS.forEach(function(c, i){ byName[c] = res[i]; });
@@ -176,13 +186,14 @@ export function pctDelta(cur, prev){
 export function deltaBadge(cur, prev, downIsGood){
   var pct = pctDelta(cur, prev);
   if (pct === null){
-    if (!cur && !prev) return '<span class="cmp-delta neutral">—</span>';
+    if (!cur && !prev) return '<span class="cmp-delta neutral">igual</span>';
     return '<span class="cmp-delta neutral">novo</span>';
   }
   var up = pct >= 0;
   var isGood = downIsGood ? !up : up;
   var cls = Math.abs(pct) < 1 ? 'neutral' : (isGood ? 'good' : 'critical');
-  return '<span class="cmp-delta ' + cls + '">' + (up ? '▲' : '▼') + ' ' + Math.abs(Math.round(pct)) + '%</span>';
+  if (!Math.round(pct)) return '<span class="cmp-delta neutral">igual</span>';
+  return '<span class="cmp-delta ' + cls + '">' + icon(up ? 'trend-up' : 'trend-down') + Math.abs(Math.round(pct)) + '% ' + (up ? 'a mais' : 'a menos') + '</span>';
 }
 
 /* ---------- Tudo ---------- */
@@ -207,15 +218,18 @@ export function renderAll(){
 
 /* ============ Tabs / navigation ============ */
 // Áreas do app e o endereço de cada uma (#/metas). O endereço permite usar o botão Voltar do navegador.
-export var TABS = ['dashboard','lancamentos','cartoes','conselhos','limites','metas','compromissos','aprenda','conexoes','perfil','admin'];
-export var ROUTES = {dashboard:'inicio', lancamentos:'lancamentos', cartoes:'contas', conselhos:'conselhos', limites:'planejar', metas:'metas', compromissos:'compromissos', aprenda:'aprenda', conexoes:'conexoes', perfil:'perfil', admin:'admin'};
-// Partes (subabas) de uma área: Compromissos = Eu devo | Me devem; Ganhos e gastos = Lançamentos |
+export var TABS = ['dashboard','lancamentos','cartoes','conselhos','limites','metas','compromissos','relatorios','aprenda','conexoes','perfil','admin'];
+export var ROUTES = {dashboard:'inicio', lancamentos:'lancamentos', cartoes:'contas', conselhos:'conselhos', limites:'planejar', metas:'metas', compromissos:'compromissos', relatorios:'relatorios', aprenda:'aprenda', conexoes:'conexoes', perfil:'perfil', admin:'admin'};
+// Partes (subabas) de uma área: Compromissos = Eu devo | Me devem; Extrato = Lançamentos |
 // Contas fixas (contas de todo mês são gastos do mês, não compromissos). slug é o pedaço do
 // endereço (#/compromissos/me-devem); vazio = a parte padrão.
 export var SUBTABS = {
   dividas: {parent: 'compromissos', slug: 'eu-devo'}, receber: {parent: 'compromissos', slug: 'me-devem'},
   lanc: {parent: 'lancamentos', slug: ''}, fixas: {parent: 'lancamentos', slug: 'contas-fixas'}, simular: {parent: 'lancamentos', slug: 'simular'}
 };
+// Título de cada tela no topo. O Início não tem: ali fica a saudação.
+var TITLES = {lanc: 'Extrato', fixas: 'Contas fixas', simular: 'Simular compra', cartoes: 'Contas e cartões', limites: 'Orçamento', metas: 'Metas', compromissos: 'Compromissos',
+  relatorios: 'Relatórios', conselhos: 'Conselhos', aprenda: 'Aprenda', conexoes: 'Conexões', perfil: 'Perfil e conta', admin: 'Administração'};
 function subsOf(parent){ return Object.keys(SUBTABS).filter(function(k){ return SUBTABS[k].parent === parent; }); }
 function currentSub(parent){ return (State.subTab || {})[parent] || subsOf(parent)[0]; }
 
@@ -252,23 +266,30 @@ export function showTab(name){
   if (subsOf(name).length) showSubTab(name, sub || currentSub(name));
   var changed = State.activeTab !== name;
   State.activeTab = name;
+  var here = subsOf(name).length ? currentSub(name) : name, title = TITLES[here] || TITLES[name] || '';
+  var own = qs('.sidenav [data-tab="' + here + '"]') ? here : name;   // Contas fixas e Simular têm item próprio no menu lateral; na barra do celular, valem como Extrato
   qsa('.sidenav [data-tab], .bottomnav [data-tab]').forEach(function(a){
-    var on = a.getAttribute('data-tab') === name;
+    var on = a.getAttribute('data-tab') === (a.closest('.sidenav') ? own : name);
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  document.body.setAttribute('data-tab', name); document.body.setAttribute('data-sub', here);
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('pageTitle').hidden = !title; document.getElementById('greeting').hidden = !!title;
   // Áreas que só aparecem no "Mais" do celular deixam o "Mais" marcado.
   document.getElementById('moreBtn').classList.toggle('active', ['dashboard','lancamentos','cartoes'].indexOf(name) < 0);
   TABS.forEach(function(t){ document.getElementById('tab-' + t).hidden = (t !== name); });
   // Cada troca de área vira uma entrada no histórico (o Voltar do navegador volta à área anterior);
   // ao entrar no app, só corrige o endereço.
-  var route = '#/' + routeOf(subsOf(name).length ? currentSub(name) : name);
+  var route = '#/' + routeOf(here);
   if (location.hash !== route){
     if (State.navReady) history.pushState(null, '', route); else history.replaceState(null, '', route);
   }
   if (changed && name !== 'admin') track('abriu:' + ROUTES[name], null, 30 * 60000);
   if (name === 'admin') withPart('admin', function(m){ m.renderAdmin(); });
   if (name === 'perfil') renderProfile();
+  if (name === 'conexoes') refreshLinks();
+  if (name === 'relatorios') renderBarChart();   // o gráfico mede a largura: só dá para desenhar com a tela à vista
   syncCorner();   // o Grana do cantinho acompanha a tela (dicas de cada uma)
   if (changed) window.scrollTo(0, 0);
 }
@@ -280,19 +301,23 @@ function openDetailsPop(details){
   openModal({title: title, submitLabel: null, cancelLabel: 'Fechar', body: '<div class="pop-body">' + clone.innerHTML + '</div>',
     onOpen: function(modal, close){ modal.addEventListener('click', function(e){ if (e.target.closest('button, a[href]') && !e.target.closest('[data-modal-close]')) setTimeout(function(){ close(null); }, 0); }); }});
 }
-// "Mais" no celular: as áreas que não cabem na barra inferior.
+// "Mais" no celular: as áreas que não cabem na barra inferior, e embaixo o que é do app (dados, aparência, ajuda, sair).
 export async function openMoreMenu(){
-  var items = [['conselhos','bulb','Conselhos'], ['limites','pie','Planejar gastos'], ['metas','target','Metas'], ['compromissos','handshake','Compromissos'],
-    ['aprenda','book','Aprenda'], ['conexoes','plug','Conexões'], ['perfil','user','Perfil e conta']].concat(State.isAdmin ? [['admin','shield','Administração']] : []);
+  var here = subsOf(State.activeTab).length ? currentSub(State.activeTab) : State.activeTab;
+  var items = [['fixas','repeat','Contas fixas','Luz, internet, assinaturas'], ['limites','sliders','Orçamento','Limite por categoria'], ['metas','target','Metas','Guardar para um objetivo'],
+    ['compromissos','receive','Compromissos','Quem deve e quem te deve'], ['simular','calc','Simular compra','Veja se cabe antes'], ['relatorios','bars','Relatórios','Meses e categorias'],
+    ['conselhos','bulb','Conselhos','Ideias pelos seus gastos'], ['aprenda','book','Aprenda','Dicas curtas sobre dinheiro'], ['conexoes','plug','Conexões','Banco, agenda e mais'], ['perfil','user','Perfil e conta','Preferências e segurança']]
+    .concat(State.isAdmin ? [['admin','shield','Administração','Só para quem administra']] : []);
+  var dark = currentTheme() === 'dark';
+  var rows = [['grana','chat','Pergunte ao Grana'], ['dados','lock','Seus dados e backup'], ['tema', dark ? 'sun' : 'moon', dark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'],
+    ['tutorial','book','Tutorial de primeiros passos'], ['ajuda','help','Ajuda e sugestões'], ['sair','logout','Sair da conta']];
   await openModal({
     title: 'Mais', submitLabel: null, cancelLabel: 'Fechar',
-    body: '<nav class="more-menu" aria-label="Outras áreas">' + items.map(function(it){
-        return '<a class="more-item' + (State.activeTab === it[0] ? ' active' : '') + '" href="#/' + ROUTES[it[0]] + '" data-more="' + it[0] + '">' + icon(it[1]) + '<span>' + it[2] + '</span></a>';
-      }).join('') +
-      '<button type="button" class="more-item" data-more="dados">' + icon('lock') + '<span>Seus dados e backup</span></button>' +
-      '<button type="button" class="more-item" data-more="tutorial">' + icon('book') + '<span>Tutorial de primeiros passos</span></button>' +
-      '<button type="button" class="more-item help-item" data-more="ajuda">' + icon('chat') + '<span>Ajuda e sugestões</span></button>' +
-      '</nav>',
+    body: '<nav class="more-menu cascade" aria-label="Outras áreas">' + items.map(function(it){
+        return '<a class="more-item' + (here === it[0] || State.activeTab === it[0] ? ' active' : '') + '" href="#/' + routeOf(it[0]) + '" data-more="' + it[0] + '"><span class="tone">' + icon(it[1]) + '</span><span class="more-name">' + it[2] + '<small>' + it[3] + '</small></span></a>';
+      }).join('') + '</nav><div class="more-rows">' + rows.map(function(r){
+        return '<button type="button" class="more-row' + (r[0] === 'sair' ? ' danger' : '') + '" data-more="' + r[0] + '">' + icon(r[1]) + '<span>' + r[2] + '</span>' + icon('chevron-right') + '</button>';
+      }).join('') + '</div>',
     onOpen: function(modal, close){
       modal.addEventListener('click', function(e){
         var el = e.target.closest('[data-more]');
@@ -300,7 +325,8 @@ export async function openMoreMenu(){
         e.preventDefault();
         close(null);
         var what = el.getAttribute('data-more');
-        if (what === 'dados') dataModal(); else if (what === 'ajuda') openFeedback('ajuda'); else if (what === 'tutorial') setTimeout(startTutorial, 150); else showTab(what);
+        if (what === 'dados') dataModal(); else if (what === 'ajuda') openFeedback('ajuda'); else if (what === 'tutorial') setTimeout(startTutorial, 150);
+        else if (what === 'grana') openGrana(''); else if (what === 'tema') document.getElementById('themeToggle').click(); else if (what === 'sair') logout(); else showTab(what);
       });
     }
   });
@@ -358,6 +384,8 @@ async function enterAppFlow(profileHint){
   populateCategorySelect();
   populateInstallSelect();
   renderAll();
+  syncOnlineState();
+  loadInbox(true);
   syncTxFormVisibility();
   State.activeTab = null;
   State.navReady = false;
@@ -365,11 +393,12 @@ async function enterAppFlow(profileHint){
   State.navReady = true;
   syncCorner();
   hideSplash(700);   // app pronto: a tela de carregamento sai (se não houve pressa, depois de ~0,7 s para a animação ser vista)
-  // Contas fixas cujo dia chegou entram sozinhas em Ganhos e gastos.
+  // Contas fixas cujo dia chegou entram sozinhas no Extrato.
   if (await runAutoBills()) renderAll();
   // Abriu pelo atalho “Anotar gasto”: vai direto ao lançamento, sem outros popups por cima nesta abertura.
-  if (takeQuickAdd()){
-    openTxModal();
+  var quick = takeQuickAdd();
+  if (quick){
+    openQuick(quick);
     syncShared({quiet: true});
     preloadPdfLibWhenIdle();
     maybeSyncPush();
@@ -403,14 +432,16 @@ export function logout(){
 }
 function finishLogout(){
   setTimeout(syncCorner, 0);
+  warnPendingOnExit();
   if (Store.mode === 'supabase' && State.session) Store.signOut();
-  clearSession();
-  State.session = null;
+  clearSession(); clearShare();
+  State.session = null; State.links = undefined; clearInbox();
   State.isAdmin = false;
   document.getElementById('navAdmin').hidden = true;
   setPrefsOwner(null);
   showView('viewLanding');
   renderTopbar();
+  syncOnlineState();
 }
 
 export function backupCounts(){
@@ -461,12 +492,6 @@ export function renderBackupBanner(){
     '<div class="card-actions"><button class="btn btn-primary btn-sm" type="button" data-backup-now>Salvar backup agora</button>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-backup-snooze>Lembrar em 7 dias</button></div>';
 }
-// Sem internet (só no modo com servidor): aviso fixo; quando volta, recarrega os dados do servidor.
-export function syncOnlineState(){
-  var offline = Store.mode === 'supabase' && navigator.onLine === false;
-  document.getElementById('offlineBar').hidden = !offline;
-  document.body.classList.toggle('is-offline', offline);
-}
 // Previsões de entrada: ficam recolhidas no card de novo lançamento.
 export function setForecastOpen(open){
   var btn = document.getElementById('forecastToggle');
@@ -477,26 +502,37 @@ export function setForecastOpen(open){
 
 // Atalho “Anotar gasto” do ícone do app (manifest.webmanifest, endereço #/anotar): guarda o pedido, limpa o endereço e,
 // já dentro da conta, abre o lançamento. Guardado na sessão para sobreviver a um login que recarregue a página.
-var QUICK_ADD = 'granaleve_anotar', quickAdd = false;
+// O “Compartilhar” do celular (#/compartilhado) chega do mesmo jeito.
+var QUICK_ADD = 'granaleve_anotar', quickAdd = '', QUICK_ROUTES = {'#/anotar': 'tx', '#/compartilhado': 'share'};
 export function captureQuickAdd(){
-  if (location.hash !== '#/anotar') return false;
-  quickAdd = true;
-  try { sessionStorage.setItem(QUICK_ADD, '1'); } catch(e){ /* sem armazenamento: vale só nesta abertura */ }
+  var kind = QUICK_ROUTES[location.hash];
+  if (!kind) return false;
+  quickAdd = kind;
+  try { sessionStorage.setItem(QUICK_ADD, kind); } catch(e){ /* sem armazenamento: vale só nesta abertura */ }
   history.replaceState(null, '', location.pathname + location.search + '#/inicio');
   return true;
 }
 function takeQuickAdd(){
   var asked = quickAdd;
-  try { asked = asked || sessionStorage.getItem(QUICK_ADD) === '1'; sessionStorage.removeItem(QUICK_ADD); } catch(e){ /* idem */ }
-  quickAdd = false;
+  try { asked = asked || sessionStorage.getItem(QUICK_ADD) || ''; sessionStorage.removeItem(QUICK_ADD); } catch(e){ /* idem */ }
+  quickAdd = '';
   return asked;
+}
+async function openQuick(kind){
+  if (kind !== 'share'){ openTxModal(); return; }
+  var got = await takeShare();
+  if (!got){ toast('Não recebi o que você compartilhou. Tente compartilhar de novo.'); return; }
+  if (got.file){ withPart('statement', function(m){ m.openStatementImport(got.file); }); return; }
+  if (!got.text.trim()){ toast('O que você compartilhou veio vazio.'); return; }
+  openQuickEntry(false, {title: 'Conferir o que chegou', lead: 'Recebi este texto. Confira antes de salvar.', notes: [{text: got.text}]});
 }
 
 // Links do menu: o endereço muda e o hashchange troca a área (também funciona com Voltar/Avançar).
 export function syncFromAddress(){
   // Atalho usado com o app já aberto: abre o lançamento, sem passar por cima de uma janela que a pessoa esteja usando.
   if (captureQuickAdd()){
-    if (State.session){ takeQuickAdd(); showTab('dashboard'); if (document.getElementById('modalRoot').hidden) openTxModal(); }
+    if (State.session && document.getElementById('modalRoot').hidden){ showTab('dashboard'); openQuick(takeQuickAdd()); }
+    else if (State.session && quickAdd === 'tx') takeQuickAdd();
     return;
   }
   if (!State.session) return;
@@ -512,6 +548,7 @@ export async function boot(){
   await Store.init();
   // Captcha nas ações de login, quando houver site key (o Supabase precisa estar com o captcha ligado).
   if (captchaEnabled() && Store.setCaptcha) Store.setCaptcha(getCaptchaToken);
+  if (Store.onQueueChange) Store.onQueueChange(syncOnlineState);
   syncOnlineState();
   // Textos que dependem de onde os dados ficam (servidor ou só este navegador).
   qsa('[data-local-only]').forEach(function(el){ el.hidden = Store.mode !== 'local'; });
@@ -528,7 +565,7 @@ export async function boot(){
   if (Store.mode === 'supabase'){
     Store.onAuthChange(function(event){
       if (event === 'PASSWORD_RECOVERY' && !State.handlingLink) setTimeout(newPasswordModal, 0);
-      if (event === 'SIGNED_OUT' && State.session){ State.session = null; logout(); }
+      if (event === 'SIGNED_OUT' && State.session){ Store.forget(); State.session = null; logout(); }
     });
     State.handlingLink = true;
     var returnedWithCode = /[?&]code=/.test(location.search);   // volta do Google (ou do link do e-mail)
@@ -606,7 +643,7 @@ function wireMobileMenus(){
       }});
   }, true);
 }
-// Cliques de Ganhos e gastos, do Início (detalhes, gráficos, backup) e das previsões de entrada. Devolve true quando tratou o clique.
+// Cliques do Extrato, do Início (detalhes, gráficos, backup) e das previsões de entrada. Devolve true quando tratou o clique.
 async function clickHome(t, e){
     var el;
     if ((el = t.closest('[data-edit-tx]'))){
@@ -620,7 +657,7 @@ async function clickHome(t, e){
       var n = el.getAttribute('data-sum-more'), sumOpen = State.sumOpen[n] = !State.sumOpen[n];
       document.getElementById('sumD' + n).hidden = !sumOpen;
       el.setAttribute('aria-expanded', String(sumOpen));
-      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^(Ver|Esconder)/, sumOpen ? 'Esconder' : 'Ver'));
+      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^(Ver|Esconder) detalhes/, (sumOpen ? 'Esconder' : 'Ver') + ' detalhes'));
       return true;
     }
     if (t.closest('[data-parcels-open]')){ openParcels(); return true; }
@@ -650,15 +687,6 @@ async function clickHome(t, e){
     }
     if (t.closest('[data-open-forecasts]')){ showTab('lancamentos'); setForecastOpen(true); return true; }
     if ((el = t.closest('[data-go]'))){ e.preventDefault(); showTab(el.getAttribute('data-go')); return true; }
-    if (t.closest('#dashDetailsBtn')){
-      State.dashDetails = !State.dashDetails;
-      var btn = document.getElementById('dashDetailsBtn');
-      btn.setAttribute('aria-expanded', String(State.dashDetails));
-      btn.querySelector('span').textContent = State.dashDetails ? 'Esconder detalhes do mês' : 'Ver todos os detalhes do mês';
-      document.getElementById('dashDetails').hidden = !State.dashDetails;
-      if (State.dashDetails) renderBarChart();
-      return true;
-    }
     if (t.closest('[data-backup-now]')){ exportBackup(); return true; }
     if (t.closest('[data-backup-snooze]')){
       setPref('backupSnoozeUntil', Date.now() + 7 * 86400000);
@@ -722,7 +750,7 @@ async function clickHome(t, e){
       return true;
     }
     if (t.closest('[data-first-tx]')){ document.getElementById('fabAdd').click(); return true; }
-    if (t.closest('[data-first-hide]')){ setPref('firstStepsOff', true); renderSummary(); return true; }
+    if (t.closest('[data-first-hide]')){ setPref('firstStepsOff', true); renderDashboard(); return true; }
     if ((el = t.closest('[data-dash-sec]'))){ setDashSection(el.getAttribute('data-dash-sec')); return true; }
     if ((el = t.closest('[data-donut-style]'))){ setDonutStyle(el.getAttribute('data-donut-style')); return true; }
     if ((el = t.closest('[data-donut-scope]'))){ setDonutScope(el.getAttribute('data-donut-scope')); return true; }
@@ -825,7 +853,10 @@ async function clickConnections(t, e){
     if ((el = t.closest('[data-conn]'))){
       var conn = el.getAttribute('data-conn');
       if (conn === 'chat') openQuickEntry(false);
+      if (inboxAction(conn)) return true;
       if (conn === 'metas') showTab('metas');
+      if (conn === 'import') withPart('statement', function(m){ m.openStatementImport(); });
+      if (conn === 'avisos'){ showTab('perfil'); var av = document.getElementById('pfT10'); if (av) av.scrollIntoView({block: 'start'}); }
       if (conn === 'wa-remove'){ setPref('waOptin', null); renderConnections(); }
       if (conn === 'install' && State.installPrompt){
         State.installPrompt.prompt();
@@ -991,7 +1022,7 @@ function wireKeysAndResize(){
   attachCounters(document);
 
   var resizeTimer;
-  window.addEventListener('resize', function(){ clearTimeout(resizeTimer); resizeTimer = setTimeout(function(){ if (State.dashDetails && State.activeTab === 'dashboard') renderBarChart(); }, 200); });
+  window.addEventListener('resize', function(){ clearTimeout(resizeTimer); resizeTimer = setTimeout(function(){ if (State.activeTab === 'relatorios') renderBarChart(); }, 200); });
 }
 
 // Cliques do documento: o que é de cada área está em clickHome, clickWallet, clickConnections, clickGoals e clickCommitments.
@@ -1034,7 +1065,7 @@ function wireForms(){
     if (!whatsappNumber(phone)){ toast('Informe o número com DDD, por exemplo (11) 98888-7777.'); return; }
     setPref('waOptin', {phone: phone, at: Date.now()});
     renderConnections();
-    toast('Combinado! Vamos avisar quando o WhatsApp estiver disponível.');
+    toast('Interesse anotado. O número fica só neste aparelho.');
   });
 
   document.addEventListener('submit', async function(e){
@@ -1050,33 +1081,32 @@ function wireForms(){
   });
 }
 
-// Estado da conexão: falha de rede vira aviso; ao voltar a internet, recarrega os dados do servidor.
-function wireConnectionState(){
-  // Qualquer falha de rede que escapar vira um aviso, em vez de travar a tela em silêncio.
-  window.addEventListener('unhandledrejection', function(e){
-    if (Store.mode !== 'supabase') return;
-    e.preventDefault();
-    toast((e.reason && e.reason.userMessage) || 'Não foi possível falar com o servidor. Verifique a internet e tente de novo.');
-  });
-  window.addEventListener('offline', syncOnlineState);
-  window.addEventListener('online', async function(){
-    syncOnlineState();
-    if (Store.mode !== 'supabase' || !State.session) return;
-    try { await loadAllData(); renderAll(); toast('Conexão de volta. Seus dados foram atualizados.'); } catch(e){ /* tenta de novo no próximo evento */ }
-  });
-}
-
 // Navegação: logo, endereço (#/rota), menus laterais e de baixo, “Mais” e as abas com setas.
-// Computador: o + fica na barra do topo, sempre à vista (flutuando, ele cobria botões da página). Celular: volta ao centro da barra.
-function placeFab(){
-  var fab = document.getElementById('fabAdd'), wide = window.matchMedia('(min-width: 900px)').matches;
-  if (wide) qs('.topbar-actions').prepend(fab); else qs('#bottomnav [data-tab="lancamentos"]').after(fab);
+// Computador: "Novo lançamento" fica no alto do menu lateral e o aviso de onde estão os dados, no pé dele.
+// Celular: o + volta ao centro da barra de baixo e o aviso vai para o topo.
+function placeFrame(){
+  var fab = document.getElementById('fabAdd'), badge = document.getElementById('storageBtn'), wide = window.matchMedia('(min-width: 900px)').matches;
+  if (wide) document.getElementById('sideNew').append(fab); else qs('#bottomnav [data-tab="lancamentos"]').after(fab);
+  if (badge){ if (wide) document.getElementById('sideUser').prepend(badge); else document.getElementById('topbarActions').prepend(badge); }
 }
 function wireNavigation(){
-  placeFab();
-  window.matchMedia('(min-width: 900px)').addEventListener('change', placeFab);
-  document.getElementById('brandHome').addEventListener('click', function(){
-    if (State.session) { showView('viewApp'); showTab('dashboard'); } else { showView('viewLanding'); }
+  placeFrame();
+  window.matchMedia('(min-width: 900px)').addEventListener('change', placeFrame);
+  qsa('#brandHome, [data-brand-home]').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (State.session) { showView('viewApp'); showTab('dashboard'); } else { showView('viewLanding'); }
+    });
+  });
+  qs('[data-ask-grana]').addEventListener('click', function(){ openGrana(''); });
+  // Busca do topo: leva ao Extrato já com o que foi escrito (ele procura em todos os meses).
+  document.getElementById('topSearch').addEventListener('submit', function(e){
+    e.preventDefault();
+    var q = document.getElementById('topSearchInput'), field = document.getElementById('txSearch');
+    if (!q.value.trim()){ q.focus(); return; }
+    showTab('lanc');
+    field.value = q.value.trim(); q.value = '';
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+    field.focus();
   });
   window.addEventListener('hashchange', syncFromAddress);
   document.addEventListener('reset', function(e){
@@ -1089,7 +1119,8 @@ function wireNavigation(){
     var a = e.target.closest('.sidenav [data-tab], .bottomnav [data-tab]');
     if (!a || !State.session) return;
     e.preventDefault();
-    showTab(a.getAttribute('data-tab'));
+    var to = a.getAttribute('data-tab');
+    showTab(to === 'lancamentos' ? 'lanc' : to);   // "Extrato" abre sempre a lista, mesmo vindo de Contas fixas ou Simular
   });
   document.getElementById('moreBtn').addEventListener('click', openMoreMenu);
   // Detalhes do mês: abas com setas.
@@ -1121,5 +1152,6 @@ export function wireShell(){
   wireClicks();
   wireForms();
   wireConnectionState();
+  wireInbox();
   wireNavigation();
 }

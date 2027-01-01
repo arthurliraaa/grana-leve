@@ -26,7 +26,7 @@ L.run(async ({page}) => {
   await L.closeModal(page);
   // Conta online (simulada): envia pelo app.
   await page.evaluate(async () => { const {Store} = await import('/js/data/store.js'); window.__fb = []; Store.sendFeedback = async (kind, msg, pg) => { window.__fb.push([kind, msg, pg]); }; });
-  await page.$eval('[data-help]', el => el.click()); await L.sleep(200);
+  await page.$eval('#pfHelp', el => el.click()); await L.sleep(200);
   await L.submitModal(page);
   L.ok(/Escreva a sua mensagem/.test(await L.modalError(page)), 'mensagem vazia: pede para escrever');
   await page.type('#fbMsg', 'Como faço para dividir uma compra?');
@@ -37,7 +37,7 @@ L.run(async ({page}) => {
   await L.sleep(2300);
   L.ok(!(await L.modalOpen(page)), 'fecha sozinho depois da confirmação');
   // Outra mensagem logo em seguida: o app pede um intervalo entre os envios.
-  await page.$eval('[data-help]', el => el.click()); await L.sleep(200);
+  await page.$eval('#pfHelp', el => el.click()); await L.sleep(200);
   await page.type('#fbMsg', 'Mais uma mensagem rápida');
   await L.submitModal(page);
   L.ok(/Aguarde \d+ segundos/.test(await L.modalError(page)) && (await page.evaluate(() => window.__fb)).length === 1, 'segunda mensagem em seguida: pede para aguardar e não envia');

@@ -19,6 +19,7 @@ import {URGENCY, urgencyOf, urgencyLabel} from '../domain/urgency.js';
 
 import {Store} from '../data/store.js';
 import {escapeHtml, optionsHtml, toast} from './dom.js';
+import {categoryBadge} from './icons.js';
 
 import {renderDebts, renderReceivables} from './commitments-tab.js';
 import {renderDashboard} from './home-tab.js';
@@ -33,14 +34,13 @@ export function catLabel(id, type, fallback){
   return c ? c.label : (fallback || 'Sem categoria');
 }
 /* ---------- Urgência (dívidas, a receber e metas) ---------- */
-export var URGENCY_MARK = {alta: '🔴', media: '🟡', baixa: '🟢'};
 export var URGENCY_RANK = {alta: 0, media: 1, baixa: 2};
-export function urgencyOptions(){ return URGENCY.map(function(u){ return {id: u.id, label: URGENCY_MARK[u.id] + ' ' + u.label}; }); }
-// Seletor no card: troca a urgência sem abrir nada. coll = 'debts' | 'receivables' | 'goals'.
+export function urgencyOptions(){ return URGENCY.map(function(u){ return {id: u.id, label: u.label}; }); }
+// Seletor no card (o ponto colorido vem do css, em .urg): troca a urgência sem abrir nada. coll = 'debts' | 'receivables' | 'goals'.
 export function urgencySelectHtml(coll, item, name){
   var u = urgencyOf(item);
-  return '<select class="urgency-select u-' + u + '" data-urgency="' + coll + ':' + escapeHtml(item.id) + '" aria-label="Urgência de ' + escapeHtml(name) + '" title="Urgência">' +
-    optionsHtml(urgencyOptions(), u) + '</select>';
+  return '<span class="urg u-' + u + '"><select class="urgency-select u-' + u + '" data-urgency="' + coll + ':' + escapeHtml(item.id) + '" aria-label="Urgência de ' + escapeHtml(name) + '" title="Urgência">' +
+    optionsHtml(urgencyOptions(), u) + '</select></span>';
 }
 export async function setUrgency(coll, id, value){
   var list = {debts: State.debts, receivables: State.receivables, goals: State.goals}[coll];
@@ -54,15 +54,12 @@ export async function setUrgency(coll, id, value){
 }
 
 export function catOf(id, type){ return findById(Cats.catsOfType(type, State.categories), id); }
-// Selo da categoria: o emoji num círculo da cor dela.
-export function catBadge(id, type){
-  var c = catOf(id, type);
-  return '<span class="cat-badge" style="--cat:' + escapeHtml(c ? c.color : 'var(--text-muted)') + '" aria-hidden="true">' + escapeHtml(c ? c.emoji : Cats.DEFAULT_EMOJI) + '</span>';
-}
+// Selo da categoria: o ícone (ou o emoji que a pessoa escolheu) na cor dela.
+export function catBadge(id, type){ return categoryBadge(catOf(id, type)); }
 // Opções de select com o emoji antes do nome.
 export function catOptions(list){ return list.map(function(c){ return {id: c.id, label: (c.emoji ? c.emoji + ' ' : '') + c.label}; }); }
 // Seletor de categoria de um lançamento: as que a pessoa mais usou nos últimos 90 dias vêm primeiro
-// (“Mais usadas”), depois as outras. first: a mais usada (ou a primeira), para começar marcada.
+// (“Mais usadas”), depois as outras. Sem selected, começa em “Escolha a categoria”: nada é marcado no lugar da pessoa.
 var USAGE_DAYS = 90;
 export function categorySelectHtml(type, selected, withNew){
   var list = Cats.catsOfType(type, State.categories);
@@ -70,7 +67,7 @@ export function categorySelectHtml(type, selected, withNew){
   var g = Cats.splitByUsage(list, Cats.categoryUsage(State.transactions, type, since), 5);
   function opts(l){ return optionsHtml(catOptions(l), selected); }
   var html = g.used.length && g.others.length ? '<optgroup label="Mais usadas">' + opts(g.used) + '</optgroup><optgroup label="Outras">' + opts(g.others) + '</optgroup>' : opts(list);
-  return {html: html + (withNew ? '<option value="__new">+ Nova categoria…</option>' : ''), first: (g.used[0] || list[0]).id};
+  return (findById(list, selected) ? '' : '<option value="" hidden selected>Escolha a categoria</option>') + html + (withNew ? '<option value="__new">+ Nova categoria…</option>' : '');
 }
 // Categoria sugerida pela descrição (histórico da pessoa ou palavras conhecidas). '' se não houver.
 export function suggestCat(description, type){
@@ -169,7 +166,7 @@ export var State = {
   invoiceOffsets: {},
   goalFilter: 'andamento',
   donutView: 'chart',
-  dashSec: 'numeros',  // detalhes do mês: numeros, graficos ou analises
+  dashSec: 'numeros',  // Relatórios: numeros, graficos ou analises
   donutScope: 'all',   // gastos por categoria: 'all' (tudo, inclusive de outras pessoas) ou 'mine' (só os meus)
   donutStyle: 'rosca',   // rosca, pizza ou blocos (lembrado por conta)
   barView: 'chart',
@@ -178,7 +175,6 @@ export var State = {
   activeTab: 'dashboard',
   commitTab: 'dividas',
   sumOpen: {},          // cartões do Início com os detalhes abertos (+)
-  dashDetails: false,   // "Ver todos os detalhes do mês" aberto
   research: null,       // consentimento da pesquisa {consent, version, at, ageRange, uf}
   isAdmin: false,       // papel admin confirmado pelo banco (is_admin)
   content: [],          // dicas da aba Aprenda editadas no painel (vazio = dicas padrão)  // parte aberta de Compromissos: 'dividas' (Eu devo) ou 'receber' (Me devem)

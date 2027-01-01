@@ -1,8 +1,8 @@
 /*
- * Ganhos e gastos: lista, filtros, calendário, seletor de parcelas e divisão de compras.
+ * Extrato: lista, filtros, calendário, seletor de parcelas e divisão de compras.
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
-import {todayKey, formatDateBr, formatDateFull, validDateStr, monthBounds, shiftMonthKey, monthsBetween} from '../domain/dates.js';
+import {todayKey, toDateKey, parseDate, monthNames, formatDateBr, validDateStr, monthBounds, shiftMonthKey, monthsBetween} from '../domain/dates.js';
 import {creditDate} from '../domain/vouchers.js';
 import {money, sumMoney, fmtMoney} from '../domain/money.js';
 import {findById} from '../domain/util.js';
@@ -22,6 +22,7 @@ import {Store} from '../data/store.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {qs, qsa, csvCell, optionsHtml, icon, saveFile, toast, escapeHtml, autoFocus} from './dom.js';
 import {openModal} from './modal.js';
+import {countMoney, isFresh, markFresh} from './motion.js';
 import {PAYMENT_LABELS} from './constants.js';
 import {paymentLabel, txRowHtml} from './home-tab.js';
 import {renderBudgets} from './planning-tab.js';
@@ -30,15 +31,14 @@ import {State, catLabel, categoryNameProblem, categorySelectHtml, wireCategorySu
 import {payPicker} from './pay-picker.js';
 import {manageCategories, openTxModal, saveTransactions, savedToast} from './tx-edit.js';
 
-/* ---------- Ganhos e gastos ---------- */
+/* ---------- Extrato ---------- */
 export function currentTxType(){ return qs('#typeToggle button.active').getAttribute('data-type'); }
 
 var resetTxCatSuggestion = function(){};
 export function populateCategorySelect(selected){
   var sel = document.getElementById('txCategory');
-  var c = categorySelectHtml(currentTxType(), selected, true);
-  sel.innerHTML = c.html;
-  if (!selected){ sel.value = c.first; resetTxCatSuggestion(); }
+  sel.innerHTML = categorySelectHtml(currentTxType(), selected, true);
+  if (!selected) resetTxCatSuggestion();
 }
 // Formas de pagamento de um gasto (usadas no formulário da aba e no popup de lançamento).
 export function paymentOptions(){
@@ -335,7 +335,7 @@ export function setTxView(v){
 }
 export function renderTransactionsTab(){
   populateTxFilters();
-  // A ordem das categorias acompanha os lançamentos; com o formulário vazio, volta para a mais usada.
+  // A ordem das categorias acompanha os lançamentos; com o formulário vazio, volta a não ter nenhuma marcada.
   var pristine = !document.getElementById('txAmount').value && !document.getElementById('txDesc').value.trim() && !document.getElementById('txCategory').dataset.chosen;
   populateCategorySelect(pristine ? undefined : document.getElementById('txCategory').value);
   var view = State.txView || 'list';
@@ -345,6 +345,8 @@ export function renderTransactionsTab(){
   document.getElementById('txSort').hidden = view !== 'list';
   var calEl = document.getElementById('txCal');
   calEl.hidden = view === 'list';
+  document.getElementById('txBody').setAttribute('data-view', view);
+  document.getElementById('txList').removeAttribute('data-days');
   if (view === 'year'){ renderTxYear(mb); return; }
   // Com texto na busca, a lista procura em TODOS os meses (valor, data e cartão não têm mês certo); no calendário e no ano, só no mês.
   var searchAll = view === 'list' && !!document.getElementById('txSearch').value.trim();
@@ -358,12 +360,51 @@ export function renderTransactionsTab(){
   var bits = [(searchAll ? 'Buscando em todos os meses: ' : filtering ? 'Filtrando: ' : '') + tx.length + ' lançamento(s)', 'ganhos ' + fmtMoney(income),
     'gastos ' + fmtMoney(expense + others) + (others > 0.004 ? ' (seus ' + fmtMoney(expense) + ' · de outras pessoas ' + fmtMoney(others) + ')' : '') + (onCard ? ' · no cartão ' + fmtMoney(onCard) : '') + (onVale ? ' · no vale ' + fmtMoney(onVale) : '')];
   document.getElementById('txSummary').innerHTML = bits.map(function(x){ return '<span>' + escapeHtml(x) + '</span>'; }).join(' ');
+  renderSums(income, expense, others, searchAll);
+  var found = document.getElementById('txFound');
+  found.hidden = !filtering;
+  found.firstElementChild.textContent = (tx.length === 1 ? '1 lançamento encontrado' : tx.length + ' lançamentos encontrados') + (searchAll ? ' em todos os meses' : ' em ' + mb.label);
   var list = document.getElementById('txList');
   if (view === 'cal'){ renderTxCalendar(mb, tx, list); return; }
-  if (!tx.length){ list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + '<p class="empty-state">' + (searchAll ? 'Nada encontrado em nenhum mês. Tente o nome, o cartão, o valor (150 ou 150,75) ou a data (10/12).' : filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>'; return; }
+  if (!tx.length){ list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + '<div class="empty-state">' + icon(filtering ? 'search' : 'list') + '<p>' + (searchAll ? 'Nada encontrado em nenhum mês. Tente o nome, o cartão, o valor (150 ou 150,75) ou a data (10/12).' : filtering ? 'Nenhum lançamento encontrado com esses filtros.' : 'Nenhum lançamento neste mês.') + '</p>' + (filtering ? '' : '<button type="button" class="btn btn-primary btn-sm" data-first-tx>' + icon('plus') + 'Lançar agora</button>') + '</div>'; return; }
+  var byDay = document.getElementById('txSort').value === 'recent';
   var shown = sortTxView(tx), cut = searchAll && shown.length > 300;
   if (cut) shown = shown.slice(0, 300);
-  list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + listWithRefundGroups(shown) + (cut ? '<p class="tx-meta">Mostrando 300 de ' + tx.length + '. Digite mais para afinar a busca.</p>' : '');
+  list.innerHTML = (searchAll ? '' : purchaseNotices(mb.key)) + listWithRefundGroups(shown, byDay) + (cut ? '<p class="tx-meta">Mostrando 300 de ' + tx.length + '. Digite mais para afinar a busca.</p>' : '');
+  list.toggleAttribute('data-days', byDay);
+  // As linhas entram em sequência só quando muda o mês (não a cada tecla da busca nem a cada gravação).
+  var enter = !searchAll && lastListed !== mb.key;
+  lastListed = searchAll ? '' : mb.key;
+  list.classList.toggle('st-enter', enter);
+  if (enter) Array.prototype.slice.call(list.children, 0, 14).forEach(function(el, i){ el.style.setProperty('--n', i); });
+  shown.forEach(function(t){ if (isFresh(t.id)) qsa('.tx-row[data-id="' + t.id + '"]', list).forEach(function(el){ el.classList.add('is-fresh'); }); });
+}
+var lastListed = null;
+// Entrou, Saiu e Diferença no alto. Saiu é tudo o que saiu; quando há gasto de outras pessoas, embaixo vem só a parte de quem usa.
+function renderSums(income, mine, others, typing){
+  var out = money(mine + others), two = others > 0.004, diff = money(income - out);
+  [['txIn', income], ['txOut', out], ['txDiff', diff]].forEach(function(x){
+    var el = document.getElementById(x[0]);
+    if (typing) el.textContent = fmtMoney(x[1]); else countMoney(el, x[0], x[1]);
+  });
+  document.getElementById('txDiff').classList.toggle('neg-text', diff < 0);
+  document.getElementById('txOutMine').hidden = document.getElementById('txDiffMine').hidden = !two;
+  document.getElementById('txOutMine').textContent = 'seus ' + fmtMoney(mine);
+  document.getElementById('txDiffMine').textContent = fmtMoney(money(income - mine)) + ' se te devolverem';
+}
+// "Hoje", "Ontem" ou "sexta, 13 de novembro" (com o ano, quando não é este).
+var WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+export function dayTitle(iso){
+  var today = todayKey(), d = parseDate(iso), near = parseDate(today);
+  if (iso === today) return 'Hoje';
+  near.setDate(near.getDate() - 1); if (iso === toDateKey(near)) return 'Ontem';
+  near.setDate(near.getDate() + 2); if (iso === toDateKey(near)) return 'Amanhã';
+  return WEEKDAYS[d.getDay()] + ', ' + d.getDate() + ' de ' + monthNames[d.getMonth()] + (iso.slice(0, 4) === today.slice(0, 4) ? '' : ' de ' + iso.slice(0, 4));
+}
+// Título do dia; o total do que saiu só aparece quando o dia tem mais de um lançamento (com um só, repetiria a linha de baixo).
+function dayHeadHtml(iso, list){
+  var t = listTotals(list), out = money(t.expense + t.others);
+  return '<h3 class="st-day"><span>' + dayTitle(iso) + '</span>' + (list.length > 1 && out > 0 ? '<span class="tabular">- ' + fmtMoney(out) + '</span>' : '') + '</h3>';
 }
 // Devoluções de uma mesma pessoa (3 ou mais) ficam numa caixa que abre e fecha, para a lista não virar uma parede de
 // linhas iguais (ex.: 24 parcelas devolvidas). A escolha de abrir fica lembrada até recarregar.
@@ -373,7 +414,7 @@ function refundPerson(t){
   var m = /^(?:Devolução de|Recebido de)\s+(.+)$/.exec(t.description || '');
   return m ? m[1].trim() : '';
 }
-function listWithRefundGroups(sorted){
+function listWithRefundGroups(sorted, byDay){
   State.txGroupOpen = State.txGroupOpen || {};
   var groups = {};
   sorted.forEach(function(t){
@@ -381,14 +422,17 @@ function listWithRefundGroups(sorted){
     var p = refundPerson(t);
     if (p) (groups[fold(p)] = groups[fold(p)] || {name: p, list: []}).list.push(t);
   });
-  var placed = {}, out = [];
+  var placed = {}, out = [], days = {}, last = null;
+  if (byDay) sorted.forEach(function(t){ (days[t.date] = days[t.date] || []).push(t); });
+  function head(t){ if (byDay && t.date !== last){ last = t.date; out.push(dayHeadHtml(t.date, days[t.date])); } }
   sorted.forEach(function(t){
     var key = t.type === 'income' && t.refund && refundPerson(t) ? fold(refundPerson(t)) : null, g = key && groups[key];
-    if (!(g && g.list.length >= 3)){ out.push(txRowHtml(t)); return; }
+    if (!(g && g.list.length >= 3)){ head(t); out.push(txRowHtml(t)); return; }
     if (placed[key]) return;
     placed[key] = true;
+    head(t);
     var total = sumMoney(g.list, function(x){ return Number(x.amount) || 0; }), gk = 'refund:' + key;
-    out.push('<details class="tx-group" data-group-key="' + escapeHtml(gk) + '"' + (State.txGroupOpen[gk] ? ' open' : '') + '><summary><span class="tg-ico" aria-hidden="true">🤝</span>' +
+    out.push('<details class="tx-group" data-group-key="' + escapeHtml(gk) + '"' + (State.txGroupOpen[gk] ? ' open' : '') + '><summary><span class="tone" aria-hidden="true">' + icon('handshake') + '</span>' +
       '<span class="tg-main"><strong>Devoluções de ' + escapeHtml(g.name) + '</strong><small>' + g.list.length + ' recebimentos · último em ' + formatDateBr(g.list[0].date) + '</small></span>' +
       '<span class="tabular tg-total">+ ' + fmtMoney(total) + '</span></summary>' + g.list.map(txRowHtml).join('') + '</details>');
   });
@@ -408,15 +452,15 @@ function purchaseNotices(key){
   }));
   if (!list.length) return '';
   var noteTotal = sumMoney(list, function(t){ return t.installment ? Number(t.installment.totalAmount) : Number(t.amount); });
-  // Aberto por padrão na tela larga; no celular fechado (a lista vem primeiro), a menos que a pessoa tenha escolhido abrir.
-  var saved = getPrefs().txNotesOpen, narrow = !!(window.matchMedia && window.matchMedia('(max-width: 620px)').matches);
-  return '<details class="purchase-notes" data-notes-toggle' + ((saved === undefined || saved === null ? !narrow : saved !== false) ? ' open' : '') + '><summary class="tiles-group">Compras deste mês que entram em faturas seguintes <span>não somam aqui · ' +
+  // Fechado por padrão (a lista vem primeiro; a linha já diz quantas são e quanto somam). Quem abriu, encontra aberto.
+  var saved = getPrefs().txNotesOpen;
+  return '<details class="purchase-notes" data-notes-toggle' + (saved === true ? ' open' : '') + '><summary>' + icon('card') + 'Compras deste mês que entram em faturas seguintes <span>não somam aqui · ' +
     list.length + (list.length === 1 ? ' compra' : ' compras') + ' · ' + fmtMoney(noteTotal) + '</span></summary>' +
     list.map(function(t){
       var c = findById(State.cards, t.cardId), inv = Cards.invoiceFor(t.date, c), n = t.installment ? t.installment.total : 1;
       var name = t.installment ? t.installment.baseDescription : (t.description || catLabel(t.category, 'expense'));
       var total = t.installment ? Number(t.installment.totalAmount) : t.amount;
-      return '<div class="purchase-note">' + icon('card') + '<div class="tx-main"><div class="tx-desc">' + escapeHtml(name) + '</div>' +
+      return '<div class="purchase-note"><div class="tx-main"><div class="tx-desc">' + escapeHtml(name) + '</div>' +
         '<div class="tx-meta">' + formatDateBr(t.purchaseDate || t.date) + ' · ' + escapeHtml(c ? 'Cartão ' + c.name : 'Cartão') + ' · ' +
         (n > 1 ? n + 'x de ' + fmtMoney(t.amount) + ' (' + fmtMoney(total) + ') · 1ª parcela' : 'entra') + ' na fatura de ' + inv.label + ' (vence ' + formatDateBr(inv.due) + ')</div></div>' +
         '<button class="tx-del tx-edit" type="button" data-edit-tx="' + escapeHtml(t.id) + '" aria-label="Editar compra" title="Editar">' + icon('edit') + '</button></div>';
@@ -437,7 +481,9 @@ export function renderTxCalendar(mb, tx, list){
   document.getElementById('txCal').innerHTML = monthGridHtml(mb.key, days, sel);
   if (!sel){ list.innerHTML = '<p class="empty-state">Toque num dia para ver os lançamentos e o que está previsto.</p>'; return; }
   var d = days[sel] || {tx: [], events: []};
-  list.innerHTML = '<p class="tiles-group">' + formatDateFull(sel) + '</p>' +
+  list.setAttribute('data-days', '');
+  list.classList.remove('st-enter'); lastListed = null;
+  list.innerHTML = dayHeadHtml(sel, d.tx) +
     (d.tx.length ? sortTxView(d.tx).map(txRowHtml).join('') : '<p class="tx-meta">Nenhum lançamento neste dia.</p>') + dayEventsHtml(d.events);
 }
 export function renderTxYear(mb){
@@ -452,8 +498,12 @@ export function renderTxYear(mb){
     'gastos ' + fmtMoney(totExp + totOth) + (totOth > 0.004 ? ' (seus ' + fmtMoney(totExp) + ' · de outras pessoas ' + fmtMoney(totOth) + ')' : ''),
     'saldo ' + fmtMoney(totInc - totExp) + (totOth > 0.004 ? ' (só com os seus gastos)' : '')];
   document.getElementById('txSummary').innerHTML = yb.map(function(x){ return '<span>' + escapeHtml(x) + '</span>'; }).join(' ');
+  renderSums(totInc, totExp, totOth);
+  var found = document.getElementById('txFound');
+  found.hidden = !isFiltering();
+  found.firstElementChild.textContent = 'O ano mostra só o que passa no filtro';
   document.getElementById('txCal').innerHTML = yearHtml(year, months, monthBounds(0).key);
-  document.getElementById('txList').innerHTML = '<p class="tx-meta">Toque num mês para ver o calendário dele.</p>';
+  document.getElementById('txList').innerHTML = '<p class="tx-meta">Escolha um mês para ver o calendário dele.</p>';
 }
 
 // Busca sem diferenciar acentos e maiúsculas ("almoco" encontra "Almoço").
@@ -491,7 +541,7 @@ export function isFiltering(){
   return !!document.getElementById('txSearch').value.trim() || document.getElementById('txFilterType').value !== 'all' || document.getElementById('txFilterPay').value !== 'all' ||
     document.getElementById('txFilterCat').value !== 'all';
 }
-// Ordem da lista de "Ganhos e gastos" (lembrada por pessoa): data, ordem de cadastro ou valor.
+// Ordem da lista de "Extrato" (lembrada por pessoa): data, ordem de cadastro ou valor.
 export var TX_SORTS = {
   recent: function(a, b){ return (b.date||'').localeCompare(a.date||'') || (b.createdAt||0) - (a.createdAt||0); },
   added: function(a, b){ return (a.createdAt||0) - (b.createdAt||0) || (a.date||'').localeCompare(b.date||''); },
@@ -525,7 +575,7 @@ export function filterTransactions(list){
   });
 }
 
-// A mesma lista de categorias serve para “Ganhos e gastos” e “Planejar gastos”.
+// A mesma lista de categorias serve para “Extrato” e “Orçamento”.
 export async function addCategory(name, type, look){
   name = String(name || '').trim();
   var problem = categoryNameProblem(name, type);
@@ -540,7 +590,7 @@ export async function createCategory(type){
   var r = await openModal({
     title: 'Nova categoria de ' + (type === 'income' ? 'ganho' : 'gasto'),
     body: '<div class="field"><label for="newCatName">Nome</label><input id="newCatName" name="name" type="text" maxlength="30" placeholder="Ex: Pets, Academia"></div>' +
-      '<p class="field-hint">A categoria aparece em “Ganhos e gastos”' + (type === 'income' ? '.' : ' e em “Planejar gastos”.') + '</p>',
+      '<p class="field-hint">A categoria aparece no “Extrato”' + (type === 'income' ? '.' : ' e no “Orçamento”.') + '</p>',
     submitLabel: 'Criar categoria',
     onSubmit: function(form){ return addCategory(form.name.value, type); }
   });
@@ -548,7 +598,7 @@ export async function createCategory(type){
   return null;
 }
 
-// Eventos de Ganhos e gastos: formulário, filtros, parcelas, divisão, calendário e CSV.
+// Eventos do Extrato: formulário, filtros, parcelas, divisão, calendário e CSV.
 export function wireTransactions(){
   // Os botões − e + funcionam em qualquer seletor de parcelas, inclusive dentro dos popups.
   document.addEventListener('click', function(e){
@@ -616,6 +666,12 @@ export function wireTransactions(){
   ['txSearch','txFilterType','txFilterPay','txSort','txFilterCat'].forEach(function(id){
     document.getElementById(id).addEventListener(id === 'txSearch' ? 'input' : 'change', renderTransactionsTab);
   });
+  document.getElementById('txClear').addEventListener('click', function(){
+    document.getElementById('txSearch').value = '';
+    setQuickFilter('all');
+  });
+  // Os números curtos do calendário não têm "R$": quem esconde os valores precisa que eles sejam redesenhados.
+  document.addEventListener('click', function(e){ if (e.target.closest('[data-hide-values]') && State.txView === 'cal') setTimeout(renderTransactionsTab, 0); });
   document.getElementById('manageCatsBtn').addEventListener('click', manageCategories);
 
   document.getElementById('fabAdd').addEventListener('click', function(){ openTxModal(); });
@@ -641,7 +697,7 @@ export function wireTransactions(){
     var desc = document.getElementById('txDesc').value.trim();
     if (!(amount > 0)){ toast('Informe um valor válido.'); return; }
     if (!validDateStr(date)){ toast('Use uma data entre 1900 e 3000.'); return; }
-    if (category === '__new'){ toast('Escolha uma categoria.'); return; }
+    if (!category || category === '__new'){ toast('Escolha a categoria.'); document.getElementById('txCategory').focus(); return; }
     var tx = {type:type, amount:amount, category:category, categoryLabel: catLabel(category, type), date:date, description:desc, paymentMethod:null, accountId:null, createdAt: Date.now()};
     if (type === 'income') tx.accountId = document.getElementById('txAccount').value || null;
     var forOther = null;
@@ -678,13 +734,14 @@ export function wireTransactions(){
       }
     }
     var savedParts = await saveTransactions(parts);
-  document.getElementById('txForOtherField').open = false;
-  qs('input[name=txPrior][value=paid]').checked = true;
+    document.getElementById('txForOtherField').open = false;
+    qs('input[name=txPrior][value=paid]').checked = true;
     resetInstallExtras(document, 'txIx');
     document.getElementById('txAmount').value = '';
     document.getElementById('txDesc').value = '';
     document.getElementById('txInstall').value = '1';
     populateInstallSelect();
+    markFresh(savedParts[0].id);
     renderAll();
     if (!shares && !forOther) savedToast(type, tx, n, ex.start, savedParts);
     else toast(othersToast(type, tx, n, ex.start, shares, forOther));

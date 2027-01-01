@@ -196,6 +196,23 @@ textos sem valores; `safeAppUrl` só aceita `./#/rota`). `js/ui/push.js`: `enabl
 `pushRemoveSubscription(endpoint)`, `pushSyncReminders(lista)`. Banco: `push_subscriptions` (gravação só por `save_push_subscription`) e
 `push_reminders` (RLS própria, no máximo 200 pendentes, até 45 dias). Envio: `supabase/functions/send-push`. Tudo em `docs/avisos-push.md`.
 
+## Conexões
+- **Compartilhar** (Android, app instalado): `share_target` no manifesto → `receiveShare` em `sw.js` guarda no cache `grana-leve-share` e abre
+  `#/compartilhado`; `js/data/share.js` (`takeShare` lê uma vez e apaga, vale 1 hora; `clearShare` ao sair). Arquivo → importação; texto → prévia.
+- **Sem internet** (`js/data/outbox.js`): `withOutbox(base, env)` envolve o Store online. Falha de rede → a mudança entra na fila
+  (`granaleve_fila_v1:<uid>`) e na cópia (IndexedDB `granaleve`); `flush` envia em ordem; recusa do servidor → `dropFirst` só com a pessoa
+  sabendo. Sair da conta com fila avisa antes e apaga a cópia. Tela: `js/ui/offline.js`.
+- **Agenda** (`js/domain/agenda.js`): `dueDates({today, months, cards, transactions, bills, paidOk})` → `[{uid, date, title}]`, **sem valores**;
+  `buildIcs(lista, agora)`. O `uid` é fixo: baixar de novo atualiza em vez de repetir.
+- **Siri e Telegram** (`js/ui/inbox.js`, `supabase/functions/{inbox,telegram}`, regras em `_shared/inbox.js`, migração
+  `20270101000000_anotar_de_fora.sql`): o texto cai em `inbox_notes` e só vira lançamento depois de conferido no chat. O banco guarda só o
+  resumo (SHA-256) da chave e do código. Store: `inboxStatus` (null = banco sem a novidade, e a tela não oferece), `inboxList`,
+  `inboxRemove(ids)`, `inboxKeyCreate/Revoke`, `telegramCode`, `telegramUnlink`. Ativar: `docs/conexoes.md`.
+
+## Resumo da semana e repetir
+`js/domain/habits.js`: `weekSummary(lista, hoje)` → `{mode, from, to, total, mine, prev, gap, top}` ou null (linha no Início);
+`frequentEntries(lista, hoje)` → até 3 `{description, category, amount, count, last}` (botões “Repetir” no novo lançamento).
+
 ## Lembrete de primeiros passos (e-mail)
 Só no banco (`supabase/migrations/20261202000000_lembrete_primeiros_passos.sql`), sem tela. `profiles` ganha `nudge_sent_at`, `nudge_kind`
 (`comecar` | `confirmar`) e `no_emails`. `onboarding_nudge_candidates(p_days = 3)` lista quem receberia (conta com `p_days` dias ou mais, não
@@ -227,11 +244,10 @@ assinados (compra positiva). `openTxModal(t)` aceita `t.pay` (forma de pagamento
 “quanto posso gastar por dia”: botão `[data-daily-hide]` no quadro e caixa em Perfil → Preferências (`#pfDaily`).
 
 ## Celular: o conteúdo primeiro (até 620 px)
-Só CSS e um bloco de HTML, sem mudar regra: no **Início**, `#monthKpis` (`monthKpisHtml`, home-tab.js) mostra a sobra em destaque e, embaixo, nas
-contas e falta pagar; o parágrafo (`.ms-numbers`, dentro de `#monthStatus`) segue no HTML e some só na tela estreita (os avisos depois dele
-ficam). Em **Ganhos e gastos** somem o texto de ajuda e o cartão “Novo lançamento” (o + do rodapé faz o lançamento) e “Compras que entram em
+Só CSS, sem mudar regra: no **Início**, o topo fica verde e emenda no painel do saldo; os avisos (`#monthStatus`, backup, fechamento) vêm
+depois do cartão “Livre para gastar”. No **Extrato** somem o texto de ajuda e o cartão “Novo lançamento” (o + do rodapé faz o lançamento) e “Compras que entram em
 faturas seguintes” abre fechado, a menos que a pessoa tenha escolhido abrir. Em **Contas e cartões**, “nas contas − faturas = sobra” fica numa
-linha (só quando é a versão simples, sem `.tr`) e os dois PDFs ficam lado a lado. No fim do `style.css` há o **piso de 12 px** para rótulos, dicas e etiquetas
+linha (só quando é a versão simples, sem `.tr`) e os dois PDFs ficam lado a lado. No fim do `base.css` há o **piso de 12 px** para rótulos, dicas e etiquetas
 no celular (só o número do selinho do sino fica menor); ao criar um rótulo novo, use pelo menos `.75rem`.
 
 ## Compromissos: linha compacta (celular)
@@ -280,7 +296,7 @@ parsePdfLines(linhas, {today}) -> {items, skipped, looksCard, refDate}   // PDF 
 //   ficam fora; com 2 valores na linha vale o primeiro (o segundo é saldo). Leitura APROXIMADA: sempre conferida na tela.
 learnCategories(transactions) / descriptionKey(texto)  // categoria que a pessoa já usou para cada estabelecimento
 ```
-Tela (`js/ui/import-statement.js`, botão “Importar extrato” em Ganhos e gastos): escolhe o arquivo e onde entram os
+Tela (`js/ui/import-statement.js`, botão “Importar extrato” no Extrato): escolhe o arquivo e onde entram os
 lançamentos (conta ou cartão), ajusta as colunas do CSV, confere (marcar, trocar categoria) e importa. Cada lançamento
 grava `source: 'import'`, `externalId` (OFX) e `importBatch`; “Importações anteriores” desfaz uma importação inteira.
 Limites: 2 MB (OFX/CSV; 10 MB e 30 páginas no PDF) e 800 lançamentos por vez. A tela recomenda OFX ou CSV gerados no banco (leitura exata)
@@ -354,7 +370,7 @@ deste mês” preenche `net` uma vez só (e desmarca “Repete todo mês” em P
 
 ## Dia em que o vale cai (`voucher.creditDay`)
 - Campo opcional (1 a 31) no cadastro e na edição do vale-alimentação/refeição (Contas e cartões). `creditDay`, `creditDate` (mês curto cai no último dia) e `nextCredit` ficam em `js/domain/vouchers.js`. **Muda o saldo** (ver abaixo); vale sem o dia e sem marcação segue como antes (crédito desde o dia 1).
-- Aparece no cartão do vale (“Cai todo dia 5 · próximo em 05/12/2026 (em 18 dias)”), no calendário de Ganhos e gastos (tipo `vale`, ponto dourado, conta como entrada no filtro) e nos avisos: tipo `voucher` (liga/desliga e antecedência em Perfil, no dia por padrão). No banco o aviso do vale vai como tipo `custom` (`reminderRows` converte), então não precisa de migração nova.
+- Aparece no cartão do vale (“Cai todo dia 5 · próximo em 05/12/2026 (em 18 dias)”), no calendário do Extrato (tipo `vale`, ponto dourado, conta como entrada no filtro) e nos avisos: tipo `voucher` (liga/desliga e antecedência em Perfil, no dia por padrão). No banco o aviso do vale vai como tipo `custom` (`reminderRows` converte), então não precisa de migração nova.
 - Teste: `tests/unit/vale-dia.test.js` e `tests/e2e/82-vale-dia.e2e.js`.
 
 ## Tutorial e configuração rápida (primeiro uso)

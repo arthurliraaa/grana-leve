@@ -1,5 +1,5 @@
 /*
- * Busca em “Ganhos e gastos”: cada palavra digitada precisa bater em algo do lançamento (todas, em qualquer ordem). Uma palavra
+ * Busca no “Extrato”: cada palavra digitada precisa bater em algo do lançamento (todas, em qualquer ordem). Uma palavra
  * pode ser: parte de um nome (descrição, categoria, cartão, conta, pessoa), uma data (10, 10/12, 12/2026, 10/12/2026,
  * 2026-12-10, dez ou dezembro, 2026) ou um valor (150, 150,5, 150,50, 1.234,56, R$ 150). Valor sem centavos acha qualquer
  * centavo daquele real (150 acha 150,00 e 150,75); com centavos, o valor exato. Também vale o total de uma compra parcelada.

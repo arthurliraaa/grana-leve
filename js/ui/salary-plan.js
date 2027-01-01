@@ -251,7 +251,7 @@ function paidNotice(list){
   if (!list.length) return '';
   return '<div class="sc-paid-notice" role="note"><strong>Você já disse que recebeu antes:</strong><ul>' +
     list.map(function(p){ return '<li>' + escapeHtml(p.label) + ' · <strong>' + fmtMoney(p.received) + '</strong>' + (p.date ? ' em ' + formatDateBr(p.date) : '') + '</li>'; }).join('') +
-    '</ul><p>' + (list.length === 1 ? 'Esse valor <strong>não entra de novo</strong>' : 'Esses valores (' + fmtMoney(paidTotal(list)) + ') <strong>não entram de novo</strong>') + ' neste salário: o valor a registrar abaixo já está sem ' + (list.length === 1 ? 'ele' : 'eles') + '. Marcou por engano? Apague o lançamento em “Ganhos e gastos” e o valor volta a somar.</p></div>';
+    '</ul><p>' + (list.length === 1 ? 'Esse valor <strong>não entra de novo</strong>' : 'Esses valores (' + fmtMoney(paidTotal(list)) + ') <strong>não entram de novo</strong>') + ' neste salário: o valor a registrar abaixo já está sem ' + (list.length === 1 ? 'ele' : 'eles') + '. Marcou por engano? Apague o lançamento no “Extrato” e o valor volta a somar.</p></div>';
 }
 // Os ganhos extras que normalmente entram no salário do mês (os que não caem separado), com a situação no mês key.
 function extraItems(f, key){

@@ -49,24 +49,26 @@ export var TIPS_GROW = [
 // Primeiros passos, na ordem em que fazem sentido: [título, explicação, área do app].
 export var HOW_TO_STEPS = [
   ['Cadastre seus bancos e cartões', 'Em “Contas e cartões”, informe o saldo de hoje de cada conta e, se tiver, o cartão de crédito com limite, dia de fechamento e de vencimento. Assim o app sabe quanto você tem e em qual fatura cada compra cai.', 'cartoes'],
-  ['Anote o que entra e o que sai', 'Toque no + (ou escreva no chat, como “gastei 30 no mercado”). Digite o valor como no banco (1.500,00), diga o que foi — a categoria vem sugerida — e como pagou. Comprou parcelado no cartão? Escolha o número de parcelas.', 'lancamentos'],
-  ['Cadastre as contas de todo mês', 'Em “Ganhos e gastos → Contas fixas”, coloque luz, água, internet, aluguel e assinaturas. No dia de cada uma, o gasto entra sozinho; se o valor mudar (luz, água), é só ajustar naquele mês.', 'fixas'],
-  ['Planeje e guarde', 'Em “Planejar gastos”, diga quanto quer gastar por categoria. Em “Metas”, crie objetivos e use “Guardar” sempre que separar dinheiro: o app mostra quanto guardar por mês e quando você chega lá.', 'limites'],
+  ['Anote o que entra e o que sai', 'Toque no + (ou escreva no chat, como “gastei 30 no mercado”). Digite o valor como no banco (1.500,00), diga o que foi (a categoria vem sugerida) e como pagou. Comprou parcelado no cartão? Escolha o número de parcelas.', 'lancamentos'],
+  ['Cadastre as contas de todo mês', 'Em “Contas fixas”, coloque luz, água, internet, aluguel e assinaturas. No dia de cada uma, o gasto entra sozinho; se o valor mudar (luz, água), é só ajustar naquele mês.', 'fixas'],
+  ['Planeje e guarde', 'No “Orçamento”, diga quanto quer gastar por categoria. Em “Metas”, crie objetivos e use “Guardar” sempre que separar dinheiro: o app mostra quanto guardar por mês e quando você chega lá.', 'limites'],
   ['Acompanhe pelo Início', 'A primeira tela resume o mês numa frase, mostra os próximos pagamentos e quantas parcelas já foram pagas e quantas faltam. Toque em um item para ir direto à área dele.', 'dashboard']
 ];
 // Cada área do app: [nome, ícone, o que dá para fazer].
 export var HOW_TO_AREAS = [
-  ['Início', 'home', 'Resumo do mês: quanto tem, quanto gastou (e quanto do planejado), próximos pagamentos e parcelas. “Ver todos os detalhes do mês” abre gráficos, comparação com o mês passado e o relatório em PDF.'],
-  ['Ganhos e gastos', 'list', 'Todos os lançamentos, com busca e filtros, em lista, calendário ou ano. Toque no lápis para corrigir; num gasto, dá para registrar um estorno. “Previstas” guarda o que você ainda vai receber.'],
-  ['Contas fixas', 'calendar', 'Dentro de Ganhos e gastos: contas que se repetem (mensais, bimestrais, anuais), que são gastos do mês. Mostra o que vence, o que já foi lançado e o que está atrasado.'],
+  ['Início', 'home', 'Resumo do mês: quanto tem, quanto gastou (e quanto do planejado), cartões, próximos pagamentos (com “Pagar” em cada um), últimas movimentações e metas.'],
+  ['Extrato', 'list', 'Todos os lançamentos, com busca e filtros, em lista, calendário ou ano. Toque no lápis para corrigir; num gasto, dá para registrar um estorno. “Previstas” guarda o que você ainda vai receber.'],
+  ['Contas fixas', 'calendar', 'Dentro do Extrato: contas que se repetem (mensais, bimestrais, anuais), que são gastos do mês. Mostra o que vence, o que já foi lançado e o que está atrasado.'],
   ['Contas e cartões', 'wallet', 'Saldo de cada conta, faturas dos cartões (com pagamento parcial ou parcelado) e vale-alimentação. “Transferir” move dinheiro entre contas sem contar como gasto.'],
+  ['Simular compra', 'calc', 'Antes de comprar, veja como a compra (à vista ou parcelada) deixaria os próximos meses.'],
+  ['Relatórios', 'bars', 'Números do mês, gráficos, comparação com o mês passado, parcelas em andamento e o relatório em PDF.'],
   ['Conselhos', 'bulb', 'Ideias gentis feitas a partir dos seus próprios gastos: o que passou do limite, o que está acima do seu costume, quanto dá para guardar. Aparecem no Início (os 3 principais) e aqui, todos. Dá para dispensar e, em alguns, aplicar a sugestão com um toque. São só sugestões de organização.'],
   ['Conferir fatura', 'card', 'Em Contas e cartões, no cartão: compare com a fatura do banco. Digite o total e marque o que achou, ou escolha o arquivo (PDF, OFX ou CSV) para o app apontar o que falta, o que está a mais e o que tem outro valor.'],
   ['Compromissos', 'handshake', 'Em Planejar: dinheiro entre você e outras pessoas. Em “Eu devo”, as dívidas agrupadas por quem cobra; em “Me devem”, quem te deve, com “Cobrar” (mensagem pronta no WhatsApp, com Pix, ou um PDF para enviar) e “Compartilhar” (a pessoa acompanha no Grana Leve dela).'],
-  ['Planejar gastos', 'pie', 'Limite por categoria em cada mês. A barra fica amarela perto do limite e vermelha quando passa. Categorias que você não usa ficam recolhidas.'],
-  ['Metas', 'target', 'Objetivos com valor e prazo. Diga onde o dinheiro está (poupança, caixinha, CDB, Tesouro…) para a taxa ser calculada — e, se quiser, atualizada pelo Banco Central. Registre o que guardar, o rendimento e as retiradas; a meta mostra o ritmo, a previsão de conclusão e quanto guardar por mês.'],
+  ['Orçamento', 'pie', 'Limite por categoria em cada mês. A barra fica amarela perto do limite e vermelha quando passa. Categorias que você não usa ficam recolhidas.'],
+  ['Metas', 'target', 'Objetivos com valor e prazo. Diga onde o dinheiro está (poupança, caixinha, CDB, Tesouro…) para a taxa ser calculada e, se quiser, atualizada pelo Banco Central. Registre o que guardar, o rendimento e as retiradas; a meta mostra o ritmo, a previsão de conclusão e quanto guardar por mês.'],
   ['Aprenda', 'book', 'Dicas para organizar o dinheiro e fazer ele render, e este guia.'],
-  ['Conexões', 'plug', 'Instalar o Grana Leve como app no celular e lembretes no Google Agenda. WhatsApp e Open Finance estão em preparação.'],
+  ['Conexões', 'plug', 'Instalar como app no celular, receber extratos pelo Compartilhar, pôr os vencimentos na agenda e anotar pela Siri ou pelo Telegram. WhatsApp e Open Finance estão em preparação.'],
   ['Perfil e conta', 'user', 'Nome, e-mail, senha (com “Esqueci minha senha” por e-mail), tema, pesquisa, backup e exclusão da conta.']
 ];
 // Dicas rápidas.
@@ -103,7 +105,7 @@ export var INFO_PAGES = {
 export var ONLINE_PAGES = {
   'privacidade': {title: 'Política de privacidade', body:
     '<div class="term">' +
-    '<p class="term-meta">Atualizada em 27/12/2026</p>' +
+    '<p class="term-meta">Atualizada em 01/01/2027</p>' +
     '<p>O Grana Leve guarda sua conta e seus dados num servidor no Brasil, para você usar o app em qualquer aparelho. Esta página explica o que guardamos, quem vê e como você controla seus dados.</p>' +
     '<h4>Quem é responsável</h4>' +
     '<p>O Grana Leve é um projeto de extensão do curso de Engenharia de Software, mantido por Arthur Lira, que é o controlador dos dados e o encarregado (LGPD, art. 41). ' +
@@ -113,7 +115,9 @@ export var ONLINE_PAGES = {
       '<li><strong>Conta:</strong> nome, e-mail e senha. A senha é protegida pelo serviço de login: ninguém consegue lê-la, nem a administração do app.</li>' +
       '<li><strong>Entrar com o Google:</strong> o Google nos informa só o seu nome, e-mail e foto de perfil; não temos acesso à sua senha do Google, aos seus e-mails nem a outros dados da conta.</li>' +
       '<li><strong>O que você registra:</strong> lançamentos, contas, cartões, metas, dívidas, valores a receber (com o nome e, se você informar, o WhatsApp de quem te deve), compras divididas, contas fixas, histórico de pagamentos, previsões, planejamento e categorias.</li>' +
-      '<li><strong>Neste aparelho:</strong> preferências como o tema ficam só no seu navegador. O que você preenche na calculadora do salário (empregos, descontos e ganhos) e as regras dos seus avisos ficam na sua conta, para aparecerem no celular e no computador.</li></ul>' +
+      '<li><strong>Neste aparelho:</strong> preferências como o tema ficam só no seu navegador. O que você preenche na calculadora do salário (empregos, descontos e ganhos) e as regras dos seus avisos ficam na sua conta, para aparecerem no celular e no computador.</li>' +
+      '<li><strong>Para usar sem internet:</strong> enquanto você está na conta, fica neste aparelho uma cópia dos seus dados e do que ainda não foi enviado. Ela é apagada quando você sai da conta.</li>' +
+      '<li><strong>Anotações pela Siri e pelo Telegram, se você ligar:</strong> o texto que você ditou ou mandou, até você conferir (no máximo 60 dias), e o número da conversa no Telegram. Você desliga quando quiser em Conexões. As mensagens do Telegram também ficam no Telegram, com as regras dele.</li></ul>' +
     '<h4>Para que usamos</h4>' +
     '<p>Só para o app funcionar para você (LGPD, art. 7º, V: execução do serviço que você pediu). Não vendemos, não usamos para propaganda e não compartilhamos seus dados.</p>' +
     '<h4>Quem pode ver</h4>' +

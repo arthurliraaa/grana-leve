@@ -82,3 +82,36 @@ test('"dia 31"/"dia 30" quando o mês passado não tem esse dia: último mês qu
   const two = parse('gastei 30 no mercado e 20 no uber dia 31', {today: mar5}).items;
   assert.deepEqual(two.map(i => [i.date, i.recognized.date]), [['2026-01-31', false], ['2026-01-31', false]]);
 });
+
+/* ---------- Texto copiado do banco (aviso de compra, Pix) ---------- */
+test('aviso de compra: vale o número depois de R$, não o final do cartão', () => {
+  const um = t => parse(t, {today}).items;
+  let r = um('Compra aprovada no cartão final 1234 R$ 58,90 PADARIA SOL');
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].type, r[0].amount, r[0].category, r[0].paymentMethod, r[0].description], ['expense', 58.9, 'alimentacao', 'cartao', 'Padaria sol']);
+  r = um('Compra de R$ 1.258,90 aprovada no cartão final 1234, LOJA DO ZE, em 05/10 às 14:22');
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].amount, r[0].date, r[0].description], [1258.9, '2026-10-05', 'Loja ze']);
+  assert.equal(um('compra no cartão **** 4321 de 40 reais na farmácia')[0].amount, 40);
+  assert.equal(um('Compra cartao final 9876 valor 35,00 UBER')[0].amount, 35);
+});
+test('Pix recebido é ganho; Pix enviado é gasto', () => {
+  const um = t => parse(t, {today}).items[0];
+  let r = um('Você recebeu um Pix de R$ 200,00 de Maria');
+  assert.deepEqual([r.type, r.amount, r.description, r.recognized.type], ['income', 200, 'Maria', true]);
+  assert.equal(um('Pix recebido: R$ 75,50 de João Silva').type, 'income');
+  assert.equal(um('Transferência recebida no valor de R$ 300,00').type, 'income');
+  r = um('Pix enviado no valor de R$ 45,00 para Carlos');
+  assert.deepEqual([r.type, r.amount, r.paymentMethod, r.recognized.type], ['expense', 45, 'conta', true]);
+  assert.equal(um('Você pagou R$ 20,00 para Mercado Bom').type, 'expense');
+  assert.equal(um('João me pagou 50').type, 'income');
+});
+test('data escrita 05/10 vale; CPF, CNPJ e hora não viram valor', () => {
+  const um = t => parse(t, {today}).items[0];
+  assert.equal(um('gastei 30 no mercado em 05/10').date, '2026-10-05');
+  assert.equal(um('gastei 30 no mercado em 25/12').date, '2025-12-25');
+  assert.equal(um('paguei em 05/10 30 reais de luz').amount, 30);
+  assert.equal(um('Pix enviado para 12.345.678/0001-90 R$ 80,00').amount, 80);
+  assert.equal(um('pix enviado 123.456.789-00 de 80 reais').amount, 80);
+  assert.equal(um('gastei 30 no mercado em 31/02').recognized.date, false);
+});

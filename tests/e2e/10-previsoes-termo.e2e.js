@@ -33,10 +33,10 @@ L.run(async ({page}) => {
   const p = await page.evaluate((key) => JSON.parse(localStorage.getItem('granaleve_local_db_v1')).users[key].profile.research, email);
   L.ok(p.consent === true, 'passou a participar');
 
-  L.section('Previsões recolhidas no card de novo lançamento');
+  L.section('Previsões recolhidas no Extrato');
   await L.tab(page, 'lancamentos');
   L.ok(await page.$eval('#forecastPanel', el => el.hidden) && await page.$eval('#forecastToggle', el => el.getAttribute('aria-expanded')) === 'false', 'previsões começam recolhidas');
-  L.ok(await page.$eval('#forecastPanel', el => !!el.closest('.card') && el.closest('.card').querySelector('h3').textContent === 'Novo lançamento'), 'ficam dentro do card de novo lançamento');
+  L.ok(await page.evaluate(() => { const p = document.getElementById('forecastPanel'), b = document.getElementById('forecastToggle'); return !!p.closest('#tab-lancamentos') && b.getAttribute('aria-controls') === p.id && b.getBoundingClientRect().width > 0 && !!p.querySelector('#forecastTitle'); }), 'ficam no Extrato, atrás do botão “Previstas”');
   L.ok(await page.$eval('#forecastCount', el => el.hidden), 'sem previsões, sem contador');
   await page.click('#forecastToggle'); await L.sleep(80);
   L.ok(!(await page.$eval('#forecastPanel', el => el.hidden)) && await page.evaluate(() => document.activeElement.id) === 'fcDesc', 'ícone abre o painel com foco na descrição');
@@ -54,11 +54,11 @@ L.run(async ({page}) => {
   L.section('Transições ao trocar de área');
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'no-preference'}]);
   await L.tab(page, 'metas');
-  L.ok(await page.$eval('#tab-metas', el => getComputedStyle(el).animationName) === 'panelIn', 'área nova entra com animação');
+  L.ok(await page.$eval('#tab-metas > :not([hidden])', el => getComputedStyle(el).animationName) === 'rise', 'área nova entra com animação');
   await page.click('#fabAdd'); await L.sleep(50);
-  L.ok(await page.$eval('#modalRoot .modal', el => getComputedStyle(el).animationName) === 'modalIn', 'popup abre com animação');
+  L.ok(await page.$eval('#modalRoot .modal', el => getComputedStyle(el).animationName) === 'pop', 'popup abre com animação');
   await L.closeModal(page);
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
   await L.tab(page, 'dashboard');
-  L.ok(await page.$eval('#tab-dashboard', el => getComputedStyle(el).animationName) === 'none', 'quem pede menos movimento não vê animação');
+  L.ok(await page.$$eval('#tab-dashboard, #tab-dashboard > *', els => els.every(el => getComputedStyle(el).animationName === 'none')), 'quem pede menos movimento não vê animação');
 });

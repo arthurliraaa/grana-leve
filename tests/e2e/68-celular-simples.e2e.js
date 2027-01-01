@@ -1,4 +1,4 @@
-// Celular mais simples: o lançamento fica à vista em Ganhos e gastos e não há “Sair” solto no topo (fica em Perfil).
+// Celular mais simples: o lançamento fica à vista no Extrato e não há “Sair” solto no topo (fica em Perfil).
 import * as L from './lib.js';
 
 L.run(async ({page}) => {
@@ -11,7 +11,7 @@ L.run(async ({page}) => {
   await page.setViewport({width: 390, height: 844, isMobile: true}); await L.sleep(200);
   L.ok(await page.$eval('#logoutBtn', e => e.getBoundingClientRect().width === 0), 'no celular o topo não tem “Sair” (evita sair sem querer)');
   await L.tab(page, 'lancamentos'); await L.sleep(200);
-  L.ok(await page.$eval('.tx-mobile-open', e => e.getBoundingClientRect().width === 0), 'em Ganhos e gastos não há botão repetido na página: a lista vem primeiro');
+  L.ok(await page.$eval('.tx-mobile-open', e => e.getBoundingClientRect().width === 0), 'no Extrato não há botão repetido na página: a lista vem primeiro');
   L.ok(await page.$eval('#fabAdd', e => e.getBoundingClientRect().width > 0), 'o + do menu de baixo continua à vista');
   await page.$eval('#fabAdd', e => e.click()); await L.sleep(300);
   L.ok(await page.$eval('#modalRoot', e => !e.hidden), 'o + abre o lançamento');

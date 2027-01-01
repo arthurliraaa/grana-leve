@@ -44,13 +44,13 @@ L.run(async ({page}) => {
       const cards = [...g.querySelectorAll('.debt-card')];
       return cards.map(c => {
         const a = c.querySelector(':scope > .card-actions'), r = a.getBoundingClientRect();
-        return {fromBottom: Math.round(c.getBoundingClientRect().bottom - r.bottom), maxBtn: Math.max(...[...a.querySelectorAll('.btn')].map(b => b.getBoundingClientRect().height))};
+        return {left: Math.round(r.left), right: Math.round(r.right), inside: r.bottom <= c.getBoundingClientRect().bottom + 1, maxBtn: Math.max(...[...a.querySelectorAll('.btn')].map(b => b.getBoundingClientRect().height))};
       });
     }));
   }
   let groups = await layout();
   const two = groups.find(g => g.length === 2);
-  L.ok(two && Math.abs(two[0].fromBottom - two[1].fromBottom) <= 1, 'cartões lado a lado: botões na mesma altura (no pé do cartão)');
+  L.ok(two && Math.abs(two[0].left - two[1].left) <= 1 && Math.abs(two[0].right - two[1].right) <= 1 && two.every(c => c.inside), 'um valor embaixo do outro: botões na mesma coluna, dentro da linha');
   L.ok(groups.flat().every(c => c.maxBtn <= 44), 'botões não esticam');
   await page.setViewport({width: 360, height: 760}); await L.sleep(200);
   L.ok(await L.noHorizontalScroll(page), 'cabe no celular');

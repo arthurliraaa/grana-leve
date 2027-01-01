@@ -1,0 +1,315 @@
+/*
+ * Moldura e peças comuns: cores, menu lateral, topo, barra do celular, botões, cartões, campos, listas e avisos.
+ * Quebras: 900px (menu lateral × barra de baixo, igual ao placeFab de js/ui/shell.js), 1100px (duas colunas) e 620px (celular).
+ */
+:root{
+  --bg:#f2f5f4; --surface:#fff; --surface-2:#edf2f0; --text-primary:#10201b; --text-secondary:#51625c; --text-muted:#5b6b65;
+  --border:#e1e8e5; --gridline:#e1e8e5; --baseline:#a9b8b2;
+  --brand:#0e6b5c; --brand-strong:#0a5044; --brand-tint:#e0ecea; --on-brand:#fff; --on-strong:#fff;
+  --accent:#ef8354; --accent-tint:#fdece4; --good:#0f7440; --warning:#8f5b00; --critical:#b3322a;
+  /* Painel verde do saldo (o texto em cima dele é sempre branco). */
+  --hero-1:#0a5044; --hero-2:#06382f; --hero-glow:#12806c; --hero-soft:#c5e6db; --mint:#8af0c5; --on-mint:#05281f;
+  --top-over:0px; --top-round:clamp(2.5rem, 6vw, 6rem); --top-clip:clip; --top-fade:none; --bar-solid:var(--hero-2);   /* topo da página inicial: no claro termina em curva; no escuro some no fundo */
+  /* Séries dos gráficos: entrou, saiu e o que fica ao fundo (mês passado). */
+  --in:#007a5a; --out:#ef8354; --faded:#a9b8b2;
+  --nav-on:var(--brand); --scrim:#04140fa6;   /* fundo atrás das janelas */
+  --shadow:0 1px 2px #10201b0d, 0 8px 24px -16px #10201b33; --shadow-high:0 24px 60px -18px #06382f73; --lift:0 1px 4px #10201b26;
+  --radius:16px; --radius-card:22px; --side:248px; --ease:cubic-bezier(.2,.8,.3,1); --spring:cubic-bezier(.2,1.6,.4,1);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c100f; --surface:#161b1a; --surface-2:#222a28; --text-primary:#f1f5f3; --text-secondary:#b0bab6; --text-muted:#98a39f;
+    --border:#2a3330; --gridline:#2a3330; --baseline:#68736f;
+    --brand:#4fd1a5; --brand-strong:#86e3c4; --brand-tint:#16352c; --on-brand:#06201a; --on-strong:#06201a;
+    --accent:#e8794a; --accent-tint:#35261e; --good:#5fd694; --warning:#f0b84e; --critical:#ff9288;
+    /* Fundo escuro quase neutro; o painel do saldo segue no verde da marca, como no claro e na página inicial. */
+    --hero-1:#0b4a3f; --hero-2:#072f28; --hero-glow:#116f5e; --hero-soft:#bfe0d5; --mint:#7fe8bd; --on-mint:#05281f; --top-over:22rem; --top-round:0px; --top-clip:visible; --top-fade:linear-gradient(180deg, #000 30%, #000000e0 42%, #000000a6 54%, #00000066 66%, #0000002e 78%, #0000000f 89%, transparent); --bar-solid:color-mix(in srgb, var(--bg) 88%, transparent);
+    --in:#22a884; --out:#e8794a; --faded:#68736f; --nav-on:var(--brand); --scrim:#000000b3; --float-line:#35423e; --card-line:#ffffff0d;
+    --shadow:0 0 #0000; --shadow-high:0 24px 60px -10px #000c; --lift:0 1px 4px #0006;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c100f; --surface:#161b1a; --surface-2:#222a28; --text-primary:#f1f5f3; --text-secondary:#b0bab6; --text-muted:#98a39f;
+  --border:#2a3330; --gridline:#2a3330; --baseline:#68736f;
+  --brand:#4fd1a5; --brand-strong:#86e3c4; --brand-tint:#16352c; --on-brand:#06201a; --on-strong:#06201a;
+  --accent:#e8794a; --accent-tint:#35261e; --good:#5fd694; --warning:#f0b84e; --critical:#ff9288;
+  /* Fundo escuro quase neutro; o painel do saldo segue no verde da marca, como no claro e na página inicial. */
+  --hero-1:#0b4a3f; --hero-2:#072f28; --hero-glow:#116f5e; --hero-soft:#bfe0d5; --mint:#7fe8bd; --on-mint:#05281f; --top-over:22rem; --top-round:0px; --top-clip:visible; --top-fade:linear-gradient(180deg, #000 30%, #000000e0 42%, #000000a6 54%, #00000066 66%, #0000002e 78%, #0000000f 89%, transparent); --bar-solid:color-mix(in srgb, var(--bg) 88%, transparent);
+  --in:#22a884; --out:#e8794a; --faded:#68736f; --nav-on:var(--brand); --scrim:#000000b3; --float-line:#35423e; --card-line:#ffffff0d;
+  --shadow:0 0 #0000; --shadow-high:0 24px 60px -10px #000c; --lift:0 1px 4px #0006;
+}
+
+body{ font-size:15px; line-height:1.5; }
+h1, h2, h3, h4{ font-weight:600; line-height:1.25; }
+.ico{ width:20px; height:20px; stroke-width:2; }
+a, button, summary, select, label{ -webkit-tap-highlight-color:transparent; }
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible{ outline:3px solid var(--brand); outline-offset:2px; }
+::placeholder{ color:var(--text-muted); opacity:1; }
+
+/* ---------- Movimento ---------- */
+/* Tudo aqui só usa "from": terminado o movimento, a peça fica como o estilo dela manda. Quem pede menos movimento não vê nada disso (base.css). */
+@keyframes rise{ from{ opacity:0; transform:translateY(18px); } }
+@keyframes appear{ from{ opacity:0; } }
+@keyframes pop{ from{ opacity:0; transform:translateY(26px) scale(.97); } }
+@keyframes sheet{ from{ transform:translateY(100%); } }
+@keyframes fill{ from{ width:0; } }
+@keyframes ring{ from{ stroke-dasharray:0 var(--c, 999); } }
+@keyframes draw{ from{ stroke-dashoffset:var(--c, 30); } }
+@keyframes grow{ from{ transform:scaleY(0); } }
+@keyframes fresh{ 0%, 45%{ background:color-mix(in srgb, var(--good) 20%, transparent); } }
+/* Entrada em cascata: os blocos da tela sobem um depois do outro (--i vem da posição). */
+.tab-panel:not([hidden]), .subpanel:not([hidden]){ animation:none; }
+.tab-panel > *, .subpanel > *, .cascade > *{ animation:rise .5s var(--ease) calc(var(--i, 0) * 55ms) backwards; }
+:is(.tab-panel, .subpanel, .cascade) > :nth-child(2){ --i:1; } :is(.tab-panel, .subpanel, .cascade) > :nth-child(3){ --i:2; }
+:is(.tab-panel, .subpanel, .cascade) > :nth-child(4){ --i:3; } :is(.tab-panel, .subpanel, .cascade) > :nth-child(5){ --i:4; }
+:is(.tab-panel, .subpanel, .cascade) > :nth-child(n+6){ --i:5; }
+.tab-panel > .cascade, .tab-panel > .subpanel{ animation:none; }
+
+.values-off .money-tick{ visibility:hidden; }
+
+/* ---------- Topo ---------- */
+.topbar{ border-bottom:0; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(12px); }
+.topbar .topbar-inner{ padding-block:14px; gap:6px; }
+.topbar-title, .top-search{ display:none; }
+.topbar-actions{ gap:6px; }
+.brand-mark{ width:34px; height:34px; }
+.brand-mark-leaf, .brand-mark-vein{ stroke:var(--on-brand); }
+.brand-word{ font-size:1.25rem; font-weight:600; }
+body.in-app .topbar .brand{ display:none; }
+body.in-app .topbar-title{ display:block; margin:0 auto 0 0; min-width:0; font-size:1.5rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+body:not(.in-app) .topbar .hide-values{ display:none; }
+.icon-btn{ position:relative; width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; color:inherit; }
+.icon-btn:hover{ background:var(--surface-2); }
+.icon-btn:active{ transform:scale(.92); }
+.top-search{ align-items:center; gap:8px; min-height:44px; padding:0 14px; border-radius:99px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--border); color:var(--text-secondary); }
+.top-search:focus-within{ box-shadow:inset 0 0 0 2px var(--brand); }
+.top-search input{ width:200px; min-width:0; border:0; outline:0; background:none; color:var(--text-primary); }
+.user-chip{ gap:10px; }
+.user-chip .avatar{ width:44px; height:44px; border-radius:50%; background:var(--brand); color:var(--on-brand); font-size:1rem; font-weight:600; }
+button.user-chip{ padding:0; border:0; border-radius:99px; background:none; }
+.user-chip .user-name{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+/* ---------- Menu lateral ---------- */
+.app-shell{ display:block; padding:0; }
+.sidenav{ position:fixed; inset:env(safe-area-inset-top, 0px) auto 0 0; z-index:41; width:var(--side); height:auto; display:none; flex-direction:column; justify-content:flex-start; gap:16px; padding:20px 16px 14px; background:var(--surface); border-right:1px solid var(--border); overflow:hidden; }
+body.is-offline .sidenav{ top:0; }
+.sidenav > .brand{ align-self:flex-start; padding:0 8px; }
+.sidenav-links{ flex:1; min-height:0; align-content:start; gap:0; margin-inline:-16px; padding-inline:16px; overflow-y:auto; scrollbar-width:thin; }
+.nav-group{ margin:12px 12px 4px; padding:0; font:500 .8rem/1.3 "IBM Plex Sans", system-ui, sans-serif; letter-spacing:0; text-transform:none; color:var(--text-secondary); }
+.nav-group:first-child{ margin-top:0; }
+.nav-item{ display:flex; align-items:center; gap:12px; min-height:40px; padding:0 12px; border-radius:12px; font:500 .95rem "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); text-decoration:none; }
+.nav-item .ico{ transition:transform .3s var(--spring); }
+.nav-item:hover{ background:var(--surface-2); color:var(--text-primary); }
+.nav-item:hover .ico{ transform:scale(1.12); }
+.nav-item.active{ background:var(--brand-tint); color:var(--nav-on); font-weight:600; }
+.nav-item.active .ico{ color:var(--brand); }
+.nav-sep{ height:1px; margin:10px 12px; background:var(--border); }
+.side-foot{ display:grid; gap:8px; }
+.side-ask{ display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border:0; border-radius:16px; background:var(--surface-2); color:inherit; text-align:left; transition:background .2s; }
+.side-ask:hover{ background:var(--brand-tint); }
+.side-ask .ico{ width:24px; height:24px; color:var(--brand); }
+.side-ask strong, .side-ask small{ display:block; font-weight:600; line-height:1.35; }
+.side-ask small{ font-weight:400; font-size:.82rem; color:var(--text-secondary); }
+.side-links{ display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.side-links .sync-badge, .side-links .side-out, .side-links .linklike{ min-height:34px; padding:4px 8px; border:0; border-radius:10px; background:none; font-size:.82rem; font-weight:500; color:var(--text-secondary); text-decoration:none; }
+.side-links button:hover{ background:var(--surface-2); color:var(--text-primary); }
+.side-out{ display:flex; align-items:center; gap:7px; }
+.side-out .ico{ width:16px; height:16px; }
+@media (max-height: 800px){ .sidenav{ gap:12px; padding-block:14px 10px; } .nav-item{ min-height:36px; } .nav-group{ margin-top:8px; } .side-ask{ padding-block:8px; } }
+
+/* Lançar: no computador é o botão grande do menu; no celular, o + da barra de baixo. */
+.fab{ transition:transform .2s, filter .15s; }
+.fab:active{ transform:scale(.94); }
+.side-new .fab{ position:static; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:52px; border:0; border-radius:99px; background:var(--brand); color:var(--on-brand); font-size:1.02rem; font-weight:600; box-shadow:none; }
+.side-new .fab:hover{ filter:brightness(1.07); }
+.side-new .fab .ico{ width:20px; height:20px; transition:transform .35s var(--spring); }
+.side-new .fab:hover .ico{ transform:rotate(90deg); }
+
+/* ---------- Conteúdo ---------- */
+.app-main{ padding:10px 32px 60px; }
+.app-main > .tab-panel{ max-width:1176px; margin-inline:auto; }
+.tab-panel{ gap:18px; padding-bottom:0; }
+.subpanel{ gap:18px; }
+.page-title{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }   /* o título da área fica no topo (h1#pageTitle) */
+.tab-intro{ padding:0; border:0; border-radius:0; background:none; color:var(--text-secondary); font-size:.95rem; }
+.grid12{ display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:18px; align-items:stretch; }
+.grid12 > *{ grid-column:span 12; min-width:0; }
+.stack{ display:grid; gap:18px; align-content:start; grid-template-columns:minmax(0,1fr); }
+.site-footer{ margin-top:0; }
+#main:focus-visible{ outline:0; }   /* recebe o foco só para o leitor de tela: sem isto, uma linha verde cruza a página */
+body.in-app .site-footer{ border-top:0; padding-block:0 28px; }
+body.in-app .footer-brand{ display:none; }
+body.in-app .footer-links{ justify-content:center; opacity:.9; }
+
+@media (min-width: 900px){
+  .sidenav{ display:flex; }
+  body.in-app .topbar, body.in-app .site-footer, body.in-app .offline-bar{ margin-left:var(--side); }
+  body.in-app .topbar-inner{ padding-inline:32px; }
+  body.in-app .top-search{ display:flex; }
+  body.in-app[data-tab="lancamentos"][data-sub="lanc"] .top-search{ display:none; }   /* o Extrato já tem a busca dele */
+  .app-main{ margin-left:var(--side); }
+}
+@media (min-width: 1101px){
+  .grid12 > .c4{ grid-column:span 4; } .grid12 > .c5{ grid-column:span 5; } .grid12 > .c6{ grid-column:span 6; } .grid12 > .c7{ grid-column:span 7; } .grid12 > .c8{ grid-column:span 8; }
+}
+@media (min-width: 620px) and (max-width: 1100px){ .grid12 > .m6{ grid-column:span 6; } }
+@media (min-width: 900px) and (max-width: 1100px){ body.in-app .top-search input{ width:130px; } .app-main{ padding-inline:22px; } body.in-app .topbar-inner{ padding-inline:22px; } }
+
+/* ---------- Celular ---------- */
+.fab-label{ white-space:nowrap; }
+@media (max-width: 899px){
+  .app-main{ padding:4px 18px 24px; }
+  .tab-panel, .subpanel, .grid12, .stack{ gap:14px; }
+  .topbar .topbar-inner{ padding:8px 14px 8px 18px; gap:0; }
+  .topbar-actions{ gap:0; }
+  body.in-app .topbar-title{ font-size:1.3rem; }
+  .user-chip .avatar{ width:38px; height:38px; margin-left:4px; }
+  .fab-label{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .bottomnav{ align-items:center; padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background:var(--surface); backdrop-filter:none; border-top:1px solid var(--border); }
+  .bottomnav .bn-item{ gap:2px; padding:4px 0; font:500 .76rem "IBM Plex Sans", system-ui, sans-serif; color:var(--text-secondary); }
+  .bottomnav .bn-item .ico{ box-sizing:content-box; width:20px; height:20px; padding:4px 14px; border-radius:99px; transition:background .25s, transform .3s var(--spring); }
+  .bottomnav .bn-item:active .ico{ transform:scale(.86); }
+  .bottomnav .bn-item.active{ color:var(--brand); font-weight:600; }
+  .bottomnav .bn-item.active .ico{ background:var(--brand-tint); }
+  .bottomnav .fab{ width:58px; height:58px; margin-top:-26px; border:0; background:var(--brand); color:var(--on-brand); box-shadow:0 10px 22px -8px var(--scrim), 0 0 0 5px var(--surface); }
+  .bottomnav .fab .ico{ width:28px; height:28px; stroke-width:2.2; }
+  body.in-app .site-footer{ padding-bottom:calc(100px + env(safe-area-inset-bottom, 0px)); }
+  /* No Início o topo é verde e emenda no painel do saldo (css/home.css). */
+  body.in-app[data-tab="dashboard"] .topbar{ background:var(--hero-1); color:#fff; backdrop-filter:none; }
+  body.in-app[data-tab="dashboard"] .topbar .icon-btn:hover{ background:#ffffff1f; }
+  .topbar .sync-badge{ border:0; } body.in-app[data-tab="dashboard"] .topbar .sync-badge{ background:#ffffff1f; color:#fff; }
+  body.in-app[data-tab="dashboard"] .topbar .avatar{ background:var(--mint); color:var(--on-mint); }
+}
+@media (max-width: 619px){
+  .app-main{ padding-inline:14px; }
+  /* Onde os dados ficam: aparece no Início e no Perfil; nas outras telas o título precisa do espaço. */
+  body.in-app:not([data-tab="dashboard"], [data-tab="perfil"]) .topbar .sync-badge{ display:none; }
+}
+
+/* ---------- Botões ---------- */
+.btn{ gap:8px; min-height:44px; padding:8px 18px; border:0; border-radius:99px; font-size:.95rem; font-weight:600; transition:transform .15s, filter .15s, background-color .2s, color .2s; }
+.btn:active{ transform:scale(.96); }
+.btn-primary:hover{ background:var(--brand); filter:brightness(1.08); }
+.btn-ghost{ background:var(--surface-2); color:var(--text-primary); }
+.btn-ghost:hover{ background:color-mix(in srgb, var(--surface-2) 90%, var(--text-primary)); }
+.btn-danger{ background:none; color:var(--critical); }
+.btn-danger:hover{ background:color-mix(in srgb, var(--critical) 10%, transparent); }
+.btn-sm{ min-height:40px; padding:6px 15px; border-radius:99px; font-size:.9rem; }
+.btn-lg{ min-height:54px; padding:10px 28px; border-radius:99px; font-size:1.05rem; }
+.btn-block{ min-height:52px; font-size:1.02rem; }
+/* Gravou: o botão vira um "feito" verde com o risco se desenhando (js/ui/motion.js põe a classe). */
+.btn.is-done{ background:var(--good); color:var(--on-strong); }
+.btn.is-done .ico{ width:26px; height:26px; stroke-width:3; stroke-dasharray:30; animation:draw .4s ease-out; }
+.linklike, .more-link, .sum-link, .card-head a, .card-head button.linklike{ display:inline-flex; align-items:center; gap:2px; min-height:36px; margin:0; padding:0; border:0; background:none; color:var(--brand); font-size:.9rem; font-weight:600; text-decoration:none; white-space:nowrap; }
+.linklike:hover, .sum-link:hover{ text-decoration:underline; text-underline-offset:3px; }
+.more-link .ico{ width:16px; height:16px; transition:transform .2s; }
+.more-link:hover .ico{ transform:translateX(3px); }
+p .linklike, li .linklike, span .linklike{ min-height:0; white-space:normal; }
+
+/* ---------- Cartões ---------- */
+.card{ min-width:0; padding:20px 22px; border:0; border-radius:var(--radius-card); background:var(--surface); box-shadow:var(--shadow); }
+.card-head{ min-height:44px; margin-bottom:4px; gap:12px; }
+.card-head h3{ font-size:1.14rem; }
+.card-sub{ margin-bottom:10px; font-size:.95rem; color:var(--text-secondary); text-align:left; hyphens:none; }
+@media (max-width: 619px){ .card{ padding:16px 18px; border-radius:20px; } }
+.big-num{ font:600 2rem/1.15 "Outfit", system-ui, sans-serif; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+.neg-text{ color:var(--critical); } .pos-text{ color:var(--good); }
+.empty-state{ display:grid; justify-items:center; gap:8px; padding:30px 10px; color:var(--text-secondary); font-size:.95rem; }
+.empty-state .ico{ width:34px; height:34px; color:var(--brand); }
+
+/* Bolinha do ícone: categoria, tipo de conta, aviso. A cor vem em --cat (ou --tone). */
+.cat-badge, .tone{ --cat:var(--tone, var(--text-muted)); display:inline-grid; place-items:center; flex:none; width:42px; height:42px; border:0; box-shadow:none; border-radius:14px; background:color-mix(in srgb, var(--cat) 15%, transparent); color:color-mix(in srgb, var(--cat) 82%, var(--text-primary)); font-size:20px; line-height:1; }
+.cat-badge .ico, .tone .ico{ width:20px; height:20px; }
+
+/* ---------- Listas ---------- */
+.tx-row, .list-row{ min-height:62px; gap:13px; padding:9px 0; border-bottom:1px solid var(--border); }
+.tx-desc{ font-size:.97rem; font-weight:600; line-height:1.3; }
+.tx-meta{ font-size:.84rem; color:var(--text-secondary); }
+.tx-amount{ font-size:.97rem; font-weight:600; white-space:nowrap; }
+.tx-amount.income{ color:var(--good); }
+.tx-del{ width:40px; height:40px; border:0; border-radius:50%; }
+.tx-del:hover{ background:color-mix(in srgb, var(--critical) 10%, transparent); }
+.is-fresh{ animation:fresh 1.8s ease-out; border-radius:14px; }
+
+/* ---------- Abas e botões em grupo ---------- */
+.segmented{ gap:2px; padding:3px; border:0; border-radius:99px; background:var(--surface-2); }
+.segmented button{ display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:4px 14px; border-radius:99px; font-size:.88rem; font-weight:500; color:var(--text-secondary); white-space:nowrap; }
+.segmented.seg-wide button{ padding:4px 18px; font-size:.92rem; }
+.segmented button:is(.active, [aria-pressed="true"], [aria-selected="true"]){ background:var(--surface); color:var(--text-primary); font-weight:600; box-shadow:var(--lift); }
+.tab-panel > .segmented, .dash-details > .segmented{ background:color-mix(in srgb, var(--text-primary) 7%, var(--bg)); }
+:root[data-theme="dark"] .segmented button:is(.active, [aria-pressed="true"], [aria-selected="true"]){ background:color-mix(in srgb, var(--surface) 70%, var(--text-primary) 14%); }
+.type-toggle{ gap:2px; padding:3px; border-radius:99px; background:var(--surface-2); }
+.type-toggle button{ min-height:42px; padding:4px 14px; border:0; border-radius:99px; background:none; font-size:.95rem; font-weight:500; color:var(--text-secondary); }
+.type-toggle button.active{ background:var(--surface); color:var(--text-primary); font-weight:600; box-shadow:var(--lift); }
+.month-switch, .dash-nav{ gap:4px; }
+.month-switch button, .dash-nav-btn{ width:44px; height:44px; border:0; border-radius:50%; background:var(--surface-2); color:var(--text-primary); }
+.card-menu > summary.btn{ width:44px; min-height:44px; padding:0; border-radius:50%; }
+.more-pop{ padding:8px; border:0; border-radius:18px; background:var(--surface); box-shadow:var(--shadow-high), 0 0 0 1px var(--border); }
+.more-pop > :is(button, a){ min-height:44px; border-radius:12px; font-size:.94rem; font-weight:500; }
+
+/* ---------- Etiquetas e barras ---------- */
+.pill, .status-pill{ padding:3px 11px; border:0; border-radius:99px; font-size:.8rem; font-weight:600; }
+.pill{ background:var(--surface-2); color:var(--text-secondary); }
+.pill.brand{ background:var(--brand-tint); color:var(--brand); }
+.count-badge{ font-variant-numeric:tabular-nums; }
+.progress{ height:9px; border-radius:9px; background:var(--surface-2); }
+.progress > span{ border-radius:9px; animation:fill .8s var(--ease) .25s backwards; transition:width .5s var(--ease); }
+/* Uma quantia dividida em partes (contas a pagar × livre). */
+.parts{ display:flex; gap:3px; height:16px; margin:18px 0 12px; }
+.parts i{ min-width:6px; border-radius:5px; transition:flex .5s var(--ease); }
+.parts i:first-child{ border-radius:99px 5px 5px 99px; } .parts i:last-child{ border-radius:5px 99px 99px 5px; } .parts i:only-child{ border-radius:99px; }
+.keys{ display:flex; flex-wrap:wrap; gap:6px 20px; font-size:.88rem; color:var(--text-secondary); }
+.keys > *{ display:flex; align-items:center; gap:7px; }
+.keys b{ color:var(--text-primary); font-weight:600; font-variant-numeric:tabular-nums; }
+.keys i{ flex:none; width:10px; height:10px; border-radius:3px; }
+/* Anel de progresso: <span class="ring" style="--p:35"> com o svg de js/ui/motion.js. */
+.ring{ position:relative; display:inline-grid; place-items:center; flex:none; width:46px; height:46px; }
+.ring > svg:not(.ico){ position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); }
+.ring circle{ fill:none; stroke-width:4; }
+.ring .track{ stroke:var(--surface-2); }
+.ring .value{ stroke:var(--ring, var(--brand)); stroke-linecap:round; animation:ring .9s var(--ease) .2s backwards; transition:stroke-dasharray .6s; }
+.ring .ico{ color:var(--ring, var(--brand)); }
+
+/* ---------- Campos ---------- */
+.field{ gap:6px; }
+.field label, .field legend, .field-label{ font-size:.9rem; font-weight:600; color:var(--text-primary); }
+.field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea), .select-sm{ min-height:50px; padding:10px 14px; border:1.5px solid var(--border); border-radius:14px; background:var(--surface); font-size:1rem; font-weight:400; color:var(--text-primary); }
+.field :is(input, select, textarea):focus{ outline:0; border-color:var(--brand); }
+.field .is-invalid{ border-color:var(--critical); }
+.select-sm{ min-height:40px; padding:4px 12px; border-radius:99px; font-size:.9rem; }
+.money-input{ min-height:50px; border:1.5px solid var(--border); border-radius:14px; background:var(--surface); }
+.money-input:focus-within{ outline:0; border-color:var(--brand); }
+.money-input > span{ padding:0 2px 0 14px; font-size:1rem; color:var(--text-secondary); }
+.field .money-input input, .money-input input{ min-height:46px; border:0; border-radius:0; background:none; }
+.stepper{ min-height:50px; border:1.5px solid var(--border); border-radius:99px; background:var(--surface); }
+.stepper button{ width:46px; height:46px; border-radius:50%; background:var(--surface-2); }
+.field .stepper input{ min-height:0; border:0; }
+.field-hint{ font-size:.82rem; color:var(--text-secondary); }
+.form-error{ font-size:.88rem; font-weight:600; }
+.check{ min-height:40px; font-size:.95rem; color:var(--text-primary); }
+.check input{ width:20px; height:20px; flex:none; } .check .switch{ width:52px; height:31px; }
+.option-card{ padding:14px; border:1.5px solid var(--border); border-radius:16px; background:var(--surface); font-size:.95rem; }
+.option-card small{ font-size:.86rem; }
+.chip, .chip-radio span, .jump-chips .chip{ display:inline-flex; align-items:center; min-height:40px; padding:6px 15px; border:1.5px solid transparent; border-radius:99px; background:var(--surface-2); font-size:.9rem; font-weight:500; color:var(--text-primary); }
+.chip:is(.active, [aria-pressed="true"]), .chip-radio input:checked + span{ border-color:var(--brand); background:var(--brand-tint); color:var(--brand); font-weight:600; }
+/* Caixa que liga e desliga: <input type="checkbox" class="switch"> */
+.switch{ appearance:none; position:relative; flex:none; width:52px; height:31px; margin:0; border-radius:99px; background:var(--faded); cursor:pointer; transition:background .2s; }
+.switch::after{ content:""; position:absolute; top:3px; left:3px; width:25px; height:25px; border-radius:50%; background:#fff; transition:transform .25s cubic-bezier(.2,1.4,.4,1); }
+.switch:checked{ background:var(--brand); } .switch:checked::after{ transform:translateX(21px); }
+
+/* ---------- Tabelas, dicas dos gráficos e avisos ---------- */
+.data-table{ font-variant-numeric:tabular-nums; }
+.data-table :is(th, td){ padding:9px 6px; border-bottom:1px solid var(--border); font-size:.92rem; }
+.data-table th{ font-weight:600; color:var(--text-secondary); }
+.chart-tooltip{ padding:8px 12px; border-radius:12px; font-size:.86rem; }
+.toast-wrap{ bottom:calc(28px + env(safe-area-inset-bottom, 0px)); }
+.toast{ display:flex; align-items:center; gap:11px; min-height:52px; padding:8px 20px; border-radius:99px; font-size:.95rem; box-shadow:var(--shadow-high); animation:toast .4s cubic-bezier(.2,1.2,.3,1) both; }
+@keyframes toast{ from{ opacity:0; transform:translateY(60px); } to{ opacity:1; transform:none; } }
+@media (max-width: 899px){ .toast-wrap{ width:max-content; max-width:calc(100% - 28px); bottom:calc(96px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 619px){ .toast{ border-radius:20px; } }
+
+/* ---------- Celular: alvo de toque de 44px e campo com letra de 16px (menor que isso, o iPhone dá zoom) ---------- */
+@media (max-width: 899px){
+  .btn-sm, .segmented button, .select-sm, .chip, .chip-radio span, .jump-chips .chip{ min-height:44px; }
+  .select-sm{ font-size:16px; }
+}

@@ -5,6 +5,11 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2027-01-01', title: 'O Grana Leve está de cara nova', items: [
+    {title: 'Visual novo, com tudo que já tinha', go: 'dashboard', text: 'No celular, a barra de baixo tem Início, Extrato, o + para lançar, Cartões e Mais. Em Mais ficam metas, limites, compromissos, relatórios e o resto.'},
+    {title: 'Anote até sem internet', go: 'lancamentos', text: 'Com o app já aberto uma vez no aparelho, o que você lançar sem conexão fica guardado e é enviado quando ela voltar.'},
+    {title: 'Vencimentos na agenda e extrato direto do banco', go: 'conexoes', text: 'Em Conexões, baixe os vencimentos para a agenda do celular. No Android, com o app instalado, toque em Compartilhar no app do banco e escolha o Grana Leve.'}
+  ]},
   {id: '2026-12-29', title: 'Pagamento em dois toques', items: [
     {title: 'Primeiro o jeito, depois o banco', go: 'lancamentos', text: 'Ao lançar, toque em Pix/débito, Crédito, Dinheiro ou Vale e escolha o banco. Vale também em Simular e em Contas fixas.'}
   ]},
@@ -69,7 +74,7 @@ export var CHANGELOG = [
     {title: 'Tela de carregamento e toque repetido', text: 'Uma animação rápida do Grana ao abrir o app e ao entrar. E tocar várias vezes em “Salvar” com a internet lenta não grava mais de uma vez.'}
   ]},
   {id: '2026-11-21', title: 'Importar extrato e mais leveza', items: [
-    {title: 'Importar o extrato do banco', go: 'lancamentos', text: 'Em Ganhos e gastos, leia o arquivo do banco: o OFX ou o CSV (gerados no app ou no site do banco) dão a leitura mais exata, e o PDF também funciona. Você confere tudo antes de importar, o app evita lançar duas vezes e dá para desfazer.'},
+    {title: 'Importar o extrato do banco', go: 'lancamentos', text: 'No Extrato, leia o arquivo do banco: o OFX ou o CSV (gerados no app ou no site do banco) dão a leitura mais exata, e o PDF também funciona. Você confere tudo antes de importar, o app evita lançar duas vezes e dá para desfazer.'},
     {title: 'Abre mais rápido', text: 'As letras agora vêm do próprio app e o que quase ninguém usa só é carregado quando você abre.'},
     {title: 'Celular mais simples', go: 'perfil', text: 'O “Sair” ficou em Perfil, para você não sair sem querer, e a calculadora do salário mostra só o essencial primeiro.'}
   ]},

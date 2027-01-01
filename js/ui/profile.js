@@ -1,12 +1,12 @@
 /*
- * Perfil e conta: nome, e-mail, senha, preferências, pesquisa, segurança e exclusão da conta.
+ * Perfil e conta: seus dados, preferências, avisos, segurança, dados e backup, ajuda e exclusão da conta.
  * Abre pelo nome no canto superior direito e pelo "Mais".
  */
 import {Store} from '../data/store.js';
 import {authMessage} from '../data/supabase.js';
 import {verifyPassword, makePasswordRecord, passwordProblem, validEmail} from '../data/auth.js';
 import {getPrefs, setPref} from '../data/session.js';
-import {qs, escapeHtml, icon, toast} from './dom.js';
+import {qs, qsa, escapeHtml, icon, toast} from './dom.js';
 import {formatDateFull, toDateKey} from '../domain/dates.js';
 import {passwordRulesHtml, wirePasswordRules} from './password.js';
 
@@ -16,80 +16,95 @@ var ctx = null;
 
 function online(){ return Store.mode === 'supabase'; }
 function initial(name){ return (String(name || '?').trim()[0] || '?').toUpperCase(); }
-function card(id, iconName, title, body, extraClass){
-  return '<section class="card profile-card' + (extraClass ? ' ' + extraClass : '') + '" aria-labelledby="' + id + '">' +
-    '<h3 id="' + id + '" class="profile-title">' + icon(iconName) + title + '</h3>' + body + '</section>';
+function group(id, title, body, extraClass){
+  return '<section class="card profile-card' + (extraClass ? ' ' + extraClass : '') + '" aria-labelledby="' + id + '"><h3 id="' + id + '" class="profile-title">' + title + '</h3>' + body + '</section>';
+}
+function rowText(name, hint){ return '<span class="set-txt"><span class="set-name">' + name + '</span>' + (hint ? '<small>' + hint + '</small>' : '') + '</span>'; }
+// Linha: rótulo à esquerda, controle à direita.
+function row(name, hint, control){ return '<div class="set-row">' + rowText(name, hint) + control + '</div>'; }
+function rowBtn(id, label, attrs){ return '<button class="btn btn-ghost btn-sm" type="button"' + (id ? ' id="' + id + '"' : '') + (attrs ? ' ' + attrs : '') + '>' + label + '</button>'; }
+function rowSwitch(id, name, hint, on){ return '<label class="set-row">' + rowText(name, hint) + '<input type="checkbox" class="switch" id="' + id + '"' + (on ? ' checked' : '') + '></label>'; }
+// Linha que abre um formulário embaixo (trocar e-mail, trocar senha).
+function rowForm(id, name, hint, label, form){
+  return '<details class="set-more" id="' + id + '"><summary class="set-row">' + rowText(name, hint) + '<span class="btn btn-ghost btn-sm">' + label + '</span></summary>' + form + '</details>';
 }
 function field(id, label, input){ return '<div class="field"><label for="' + id + '">' + label + '</label>' + input + '</div>'; }
 function formMsg(id){ return '<p class="form-error" id="' + id + '" role="alert"></p>'; }
 
-export function renderProfile(){
+// Ao redesenhar por causa de um toque na própria tela (again), o que estava aberto e o foco continuam, sem repetir a entrada.
+export function renderProfile(again){
+  var root = qs('#profileBody'), open = again === true ? qsa('details[open][id]', root).map(function(d){ return d.id; }) : [];
+  var focus = again === true && root.contains(document.activeElement) ? focusKey(document.activeElement) : '';
+  root.innerHTML = profileHtml(again === true ? '' : ' cascade');
+  open.forEach(function(id){ var d = qs('#' + id); if (d) d.open = true; });
+  var el = focus && qs(focus, root);
+  if (el) el.focus({preventScroll: true});
+  wirePasswordRules(qs('#pfNew'), qs('#pfPwRules'));
+}
+function focusKey(el){
+  if (el.id) return '#' + el.id;
+  var a = Array.prototype.filter.call(el.attributes, function(x){ return /^data-(push|rem)-/.test(x.name); })[0];
+  return a ? '[' + a.name + '="' + CSS.escape(a.value) + '"]' : '';
+}
+function profileHtml(enter){
   var st = ctx.state(), s = st.session;
   var skipped = Object.keys(getPrefs().skipConfirm || {}).length;
   var theme = ctx.themePref();
-  function themeOpt(v, label){ return '<label class="check"><input type="radio" name="pfTheme" value="' + v + '"' + (theme === v ? ' checked' : '') + '> ' + label + '</label>'; }
+  function themeOpt(v, label){ return '<label><input type="radio" name="pfTheme" value="' + v + '"' + (theme === v ? ' checked' : '') + '><span>' + label + '</span></label>'; }
 
-  qs('#profileBody').innerHTML =
-    '<div class="profile-hero"><span class="avatar avatar-lg" aria-hidden="true">' + escapeHtml(initial(s.name)) + '</span>' +
-      '<div><strong>' + escapeHtml(s.name) + '</strong><span class="tx-meta">' + escapeHtml(s.email) + '</span></div></div>' +
-
-    card('pfT1', 'edit', 'Seu nome',
-      '<form id="pfNameForm" class="profile-form">' + field('pfName', 'Como você quer ser chamado(a)', '<input id="pfName" type="text" maxlength="60" autocomplete="name" value="' + escapeHtml(s.name) + '">') +
-      formMsg('pfNameMsg') + '<div class="card-actions"><button class="btn btn-primary btn-sm" type="submit">Salvar nome</button></div></form>') +
-
-    card('pfT2', 'chat', 'E-mail',
-      '<p class="card-sub">E-mail atual: <strong>' + escapeHtml(s.email) + '</strong></p>' +
+  return '<div class="stack c7' + enter + '">' +
+    group('pfT1', 'Seus dados',
+      '<div class="profile-hero"><span class="avatar avatar-lg" aria-hidden="true">' + escapeHtml(initial(s.name)) + '</span>' +
+        '<div><strong>' + escapeHtml(s.name) + '</strong>' + (st.profileCreatedAt ? '<span class="tx-meta">Conta criada em ' + formatDateFull(toDateKey(new Date(st.profileCreatedAt))) + '</span>' : '') + '</div></div>' +
+      '<form id="pfNameForm" class="profile-form name-form">' + field('pfName', 'Como você quer ser chamado(a)', '<input id="pfName" type="text" maxlength="60" autocomplete="name" value="' + escapeHtml(s.name) + '">') +
+        '<button class="btn btn-ghost" type="submit">Salvar nome</button>' + formMsg('pfNameMsg') + '</form>' +
       (online() ?
-        '<form id="pfEmailForm" class="profile-form">' + field('pfEmail', 'Novo e-mail', '<input id="pfEmail" type="email" maxlength="120" autocomplete="email">') +
-        '<p class="field-hint">Por segurança, enviamos um link de confirmação para o e-mail atual e outro para o novo. A troca só vale depois de confirmar nos dois.</p>' +
-        formMsg('pfEmailMsg') + '<div class="card-actions"><button class="btn btn-primary btn-sm" type="submit">Trocar e-mail</button></div></form>' :
-        '<p class="field-hint">Nesta versão, que guarda os dados só no navegador, o e-mail não pode ser trocado.</p>')) +
+        rowForm('pfEmailBox', 'E-mail', escapeHtml(s.email), 'Trocar',
+          '<form id="pfEmailForm" class="profile-form">' + field('pfEmail', 'Novo e-mail', '<input id="pfEmail" type="email" maxlength="120" autocomplete="email">') +
+          '<p class="field-hint">Por segurança, enviamos um link de confirmação para o e-mail atual e outro para o novo. A troca só vale depois de confirmar nos dois.</p>' +
+          formMsg('pfEmailMsg') + '<button class="btn btn-primary" type="submit">Trocar e-mail</button></form>') :
+        row('E-mail', escapeHtml(s.email) + '<br>Nesta versão, que guarda os dados só no navegador, o e-mail não pode ser trocado.', ''))) +
 
-    card('pfT3', 'lock', 'Senha',
-      '<form id="pfPassForm" class="profile-form">' +
-        field('pfCurrent', 'Senha atual', '<input id="pfCurrent" type="password" autocomplete="current-password" maxlength="128">') +
-        field('pfNew', 'Nova senha', '<input id="pfNew" type="password" autocomplete="new-password" maxlength="128">') +
-        field('pfNew2', 'Repita a nova senha', '<input id="pfNew2" type="password" autocomplete="new-password" maxlength="128">') +
-        passwordRulesHtml('pfPwRules') +
-        (online() ? '<p class="field-hint">Esqueceu a senha atual? <button type="button" class="linklike" id="pfForgot">Receber um link por e-mail</button> para criar outra sem precisar dela.</p>' : '') +
-        formMsg('pfPassMsg') + '<div class="card-actions"><button class="btn btn-primary btn-sm" type="submit">Trocar senha</button></div></form>') +
+    group('pfT4', 'Preferências',
+      '<div class="set-row">' + '<span class="set-txt"><span class="set-name" id="pfThemeLbl">Tema</span><small>O automático acompanha o aparelho.</small></span>' +
+        '<div class="theme-pick" role="radiogroup" aria-labelledby="pfThemeLbl">' + themeOpt('system', 'Automático') + themeOpt('light', 'Claro') + themeOpt('dark', 'Escuro') + '</div></div>' +
+      rowSwitch('pfDaily', 'Quanto posso gastar por dia', 'Mostra no Início, até o próximo salário.', !getPrefs().dailyOff) +
+      rowSwitch('pfCorner', 'Botão de dúvidas no cantinho', 'O Grana aparece no canto da tela para ajudar.', !getPrefs().cornerOff) +
+      rowSwitch('pfWelcome', 'Perguntar dos gastos ao entrar', 'Só logo depois do login.', !getPrefs().quickEntryOff) +
+      row('Confirmações', 'Que você pediu para não mostrar mais: <strong>' + skipped + '</strong>', rowBtn('pfResetConfirm', 'Voltar a perguntar', skipped ? '' : 'disabled')) +
+      row('Configuração rápida', 'Bancos, cartões, salário e outras coisas úteis, passo a passo.', rowBtn('', 'Configurar', 'data-setup')) +
+      row('Tutorial', 'As partes principais do app e por onde começar.', rowBtn('', 'Ver o tutorial', 'data-tutorial'))) +
 
-    card('pfT4', 'sun', 'Preferências',
-      '<fieldset class="radio-group"><legend>Tema</legend>' + themeOpt('system', 'Automático (igual ao aparelho)') + themeOpt('light', 'Claro') + themeOpt('dark', 'Escuro') + '</fieldset>' +
-      '<label class="check"><input type="checkbox" id="pfCorner"' + (getPrefs().cornerOff ? '' : ' checked') + '> Mostrar o botão de dúvidas no cantinho da tela</label>' +
-      '<label class="check"><input type="checkbox" id="pfDaily"' + (getPrefs().dailyOff ? '' : ' checked') + '> Mostrar no Início “quanto posso gastar por dia” até o próximo salário</label>' +
-      '<label class="check"><input type="checkbox" id="pfWelcome"' + (getPrefs().quickEntryOff ? '' : ' checked') + '> Perguntar se tive gastos ou ganhos ao entrar na conta (só logo depois do login)</label>' +
-      '<div class="pref-row"><span>Tutorial de primeiros passos: as partes principais e por onde começar.</span><button class="btn btn-ghost btn-sm" type="button" data-tutorial>Ver o tutorial</button></div>' +
-      '<div class="pref-row"><span>Configuração rápida: bancos e cartões, salário e outras coisas úteis, passo a passo.</span><button class="btn btn-soft btn-sm" type="button" data-setup>Configurar o essencial</button></div>' +
-      '<div class="pref-row"><span>Confirmações que você pediu para não mostrar mais: <strong>' + skipped + '</strong></span>' +
-        '<button class="btn btn-ghost btn-sm" type="button" id="pfResetConfirm"' + (skipped ? '' : ' disabled') + '>Voltar a perguntar</button></div>') +
+    group('pfT10', 'Avisos no celular', ctx.pushCardHtml()) +
+    '</div><div class="stack c5' + enter + '">' +
 
-    card('pfT5', 'book', 'Pesquisa acadêmica',
-      '<p class="card-sub" id="pfResearch">' + ctx.researchStatus() + '</p>' +
-      '<div class="card-actions"><button class="btn btn-ghost btn-sm" type="button" id="pfResearchBtn">Ver termo e mudar</button></div>') +
+    group('pfT3', 'Segurança',
+      rowForm('pfPassBox', 'Senha', 'Troque quando quiser.', 'Trocar',
+        '<form id="pfPassForm" class="profile-form">' +
+          field('pfCurrent', 'Senha atual', '<input id="pfCurrent" type="password" autocomplete="current-password" maxlength="128">') +
+          field('pfNew', 'Nova senha', '<input id="pfNew" type="password" autocomplete="new-password" maxlength="128">') +
+          field('pfNew2', 'Repita a nova senha', '<input id="pfNew2" type="password" autocomplete="new-password" maxlength="128">') +
+          passwordRulesHtml('pfPwRules') +
+          (online() ? '<p class="field-hint">Esqueceu a senha atual? <button type="button" class="linklike" id="pfForgot">Receber um link por e-mail</button> para criar outra sem precisar dela.</p>' : '') +
+          formMsg('pfPassMsg') + '<button class="btn btn-primary" type="submit">Trocar senha</button></form>') +
+      (online() ? row('Outros aparelhos', 'Esqueceu a conta aberta em algum? Isto encerra todas as sessões, inclusive esta.', rowBtn('pfSignOutAll', 'Sair de todos')) : '')) +
 
-    card('pfT10', 'phone', 'Avisos no celular', ctx.pushCardHtml()) +
+    group('pfT6', 'Dados e backup',
+      row('Backup', 'Salvar uma cópia, trazer de volta e ver onde os dados ficam.', rowBtn('pfData', 'Abrir')) +
+      row('Pesquisa acadêmica', '<span id="pfResearch">' + ctx.researchStatus() + '</span>', rowBtn('pfResearchBtn', 'Ver o termo')) +
+      row('Apagar o que anotei', 'Tudo ou só uma parte, como os gastos ou os cartões. A conta continua.', rowBtn('pfClear', 'Escolher'))) +
 
-    card('pfT6', 'shield', 'Seus dados e segurança',
-      '<div class="pref-row"><span>Sair da conta neste aparelho. Seus dados continuam salvos.</span><button class="btn btn-ghost btn-sm" type="button" id="pfLogout">Sair da conta</button></div>' +
-      '<div class="pref-row"><span>Backup, onde os dados ficam e importação.</span><button class="btn btn-ghost btn-sm" type="button" id="pfData">Seus dados e backup</button></div>' +
-      (online() ? '<div class="pref-row"><span>Esqueceu a conta aberta em outro aparelho? Encerre todas as sessões, inclusive esta.</span><button class="btn btn-ghost btn-sm" type="button" id="pfSignOutAll">Sair de todos os aparelhos</button></div>' : '') +
-      (st.profileCreatedAt ? '<p class="tx-meta">Conta criada em ' + formatDateFull(toDateKey(new Date(st.profileCreatedAt))) + '.</p>' : '')) +
+    group('pfT9', 'Ajuda e sugestões',
+      row('Preciso de ajuda', 'Dúvida ou problema: a mensagem chega para a equipe.', rowBtn('pfHelp', 'Escrever')) +
+      row('Tenho uma ideia', 'Conte o que deixaria o app melhor.', rowBtn('pfIdea', 'Sugerir')) +
+      row('Novidades', 'O que mudou nas últimas atualizações.', rowBtn('pfWhatsNew', 'Ver'))) +
 
-    card('pfT9', 'chat', 'Ajuda e sugestões',
-      '<p class="card-sub">Ficou com dúvida, achou um problema ou tem uma ideia? Mande para a equipe do Grana Leve.</p>' +
-      '<div class="card-actions"><button class="btn btn-primary btn-sm" type="button" id="pfHelp">Preciso de ajuda</button>' +
-        '<button class="btn btn-ghost btn-sm" type="button" id="pfIdea">Enviar sugestão de melhoria</button></div>' +
-      '<div class="pref-row"><span>O que mudou no app nas últimas atualizações.</span><button class="btn btn-ghost btn-sm" type="button" id="pfWhatsNew">Ver as novidades</button></div>') +
-
-    card('pfT8', 'trash', 'Apagar dados',
-      '<p class="card-sub">Quer recomeçar? Apague tudo o que anotou ou só uma parte (por exemplo, só os gastos ou só os cartões). A conta continua.</p>' +
-      '<div class="card-actions"><button class="btn btn-ghost btn-sm" type="button" id="pfClear">Escolher o que apagar</button></div>') +
-
-    card('pfT7', 'trash', 'Excluir conta',
+    group('pfT7', 'Apagar conta',
       '<p class="card-sub">Apaga a conta e todos os seus dados' + (online() ? ' do servidor' : ' deste navegador') + ', inclusive a participação no estudo. Não dá para desfazer: se quiser guardar, salve um backup antes.</p>' +
-      '<div class="card-actions"><button class="btn btn-danger btn-sm" type="button" id="pfDelete">Excluir minha conta</button></div>', 'profile-danger');
-  wirePasswordRules(qs('#pfNew'), qs('#pfPwRules'));
+      '<button class="btn btn-danger" type="button" id="pfDelete">Apagar minha conta</button>', 'profile-danger') +
+
+    '<div class="profile-out"><button class="btn btn-ghost btn-block" type="button" id="pfLogout">' + icon('logout') + 'Sair da conta</button><p class="field-hint">Seus dados continuam salvos.</p></div>' +
+    '</div>';
 }
 
 function msg(id, text, ok){
@@ -105,7 +120,7 @@ async function saveName(e){
   try { await Store.updateUser(ctx.state().session.emailKey, {name: name}); }
   catch(err){ msg('pfNameMsg', err.userMessage || 'Não foi possível salvar agora.'); return; }
   ctx.onNameChange(name);
-  renderProfile();
+  renderProfile(true);
   toast('Nome atualizado.');
 }
 
@@ -160,7 +175,7 @@ export function initProfile(context){
   });
   panel.addEventListener('change', async function(e){
     var t = e.target;
-    if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-push-lead') || t.hasAttribute('data-push-hour') || t.hasAttribute('data-rem-toggle')){ await ctx.pushAction(t); if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-rem-toggle')) renderProfile(); return; }
+    if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-push-lead') || t.hasAttribute('data-push-hour') || t.hasAttribute('data-rem-toggle')){ await ctx.pushAction(t); if (t.hasAttribute('data-push-kind') || t.hasAttribute('data-rem-toggle')) renderProfile(true); return; }
     if (e.target.name === 'pfTheme') ctx.setThemePref(e.target.value, e.target);
     if (e.target.id === 'pfCorner'){ setPref('cornerOff', !e.target.checked); ctx.syncCorner(); toast(e.target.checked ? 'Botão de dúvidas de volta ao cantinho.' : 'Botão de dúvidas escondido.'); }
     if (e.target.id === 'pfDaily'){ setPref('dailyOff', !e.target.checked); ctx.renderDaily(); toast(e.target.checked ? 'O quadro “quanto posso gastar por dia” voltou ao Início.' : 'O quadro “quanto posso gastar por dia” foi ocultado.'); }
@@ -168,9 +183,9 @@ export function initProfile(context){
   });
   panel.addEventListener('click', async function(e){
     var id = e.target.closest('button') && e.target.closest('button').id;
-    if (id === 'pfPushOn' || id === 'pfPushOff'){ await ctx.pushAction(e.target); renderProfile(); return; }
-    if (e.target.closest('[data-rem-add], [data-rem-edit], [data-rem-del]')){ await ctx.pushAction(e.target); renderProfile(); return; }
-    if (id === 'pfResetConfirm'){ setPref('skipConfirm', {}); renderProfile(); toast('As confirmações voltaram a aparecer.'); }
+    if (id === 'pfPushOn' || id === 'pfPushOff'){ await ctx.pushAction(e.target); renderProfile(true); return; }
+    if (e.target.closest('[data-rem-add], [data-rem-edit], [data-rem-del]')){ await ctx.pushAction(e.target); renderProfile(true); return; }
+    if (id === 'pfResetConfirm'){ setPref('skipConfirm', {}); renderProfile(true); toast('As confirmações voltaram a aparecer.'); }
     if (id === 'pfResearchBtn') ctx.openResearch();
     if (id === 'pfLogout') ctx.logout();
     if (id === 'pfData') ctx.openData();

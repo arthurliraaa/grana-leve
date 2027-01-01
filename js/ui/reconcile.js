@@ -137,7 +137,7 @@ function manualHtml(card, key){
   if (useNet) total = net;
   var e = typed ? explainDiff(s.total, total, app) : {diff: 0, suspects: [], repeated: []};
   var done = app.filter(function(a){ return s.ticks[a.id]; });
-  return totalsHtml(typed ? fmtMoney(s.total) : '—', total) +
+  return totalsHtml(typed ? fmtMoney(s.total) : 'falta digitar', total) +
     '<p class="rc-diff" aria-live="polite">' + (typed ? diffText(e.diff) : 'Digite acima o total que o banco mostra.') + '</p>' +
     (typed && e.diff > 0.004 ? '<button type="button" class="btn btn-primary btn-sm rc-wide" data-rc-diff="' + e.diff + '">Anotar o que falta</button>' : '') +
     (carry > 0 ? '<p class="field-hint">O total no app inclui ' + fmtMoney(carry) + ' de saldo de faturas anteriores.</p>' : '') +

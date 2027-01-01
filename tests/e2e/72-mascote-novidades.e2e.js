@@ -51,7 +51,7 @@ L.run(async ({page}) => {
   await page.type('#modalRoot .gr-form input', 'como importo o extrato do banco'); await page.keyboard.press('Enter'); await L.sleep(1700);
   L.ok(/Importar extrato/.test(await L.text(page, '#modalRoot .gr-msg.bot:last-child')) && !!(await page.$('#modalRoot [data-gr-go="lancamentos"]')), 'responde para quem tem conta, com o botão que leva à tela certa');
   await page.$eval('#modalRoot [data-gr-go="lancamentos"]', e => e.click()); await L.sleep(400);
-  L.ok(!(await L.modalOpen(page)) && !(await page.$eval('#tab-lancamentos', e => e.hidden)), 'o botão fecha a conversa e abre Ganhos e gastos');
+  L.ok(!(await L.modalOpen(page)) && !(await page.$eval('#tab-lancamentos', e => e.hidden)), 'o botão fecha a conversa e abre Extrato');
   await L.tab(page, 'dashboard');
   await page.$eval('[data-news-close]', e => e.click()); await L.sleep(150);
   await L.reload(page); await L.sleep(500);

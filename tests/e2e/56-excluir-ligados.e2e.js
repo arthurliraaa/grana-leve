@@ -14,7 +14,7 @@ L.run(async ({page}) => {
     await L.tab(page, 'dashboard'); await L.sleep(150);
     return L.moneyOf(await page.evaluate(() => { const t = [...document.querySelectorAll('#statTiles .tile')].find(e => e.querySelector('.tile-lbl').firstChild.textContent.trim() === 'Gastos do mês'); return t ? t.querySelector('.tile-val').textContent : ''; }));
   };
-  // Clica na lixeira do lançamento, indo ao mês dele na lista de Ganhos e gastos.
+  // Clica na lixeira do lançamento, indo ao mês dele na lista do Extrato.
   const clickDel = async id => {
     await L.tab(page, 'lancamentos');
     const sel = '#txList [data-del-tx="' + id + '"]';

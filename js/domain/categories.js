@@ -1,5 +1,5 @@
 // Categorias padrão. As categorias criadas pela pessoa ({id, label, type, color}) somam-se a estas
-// e valem tanto em “Ganhos e gastos” quanto em “Planejar gastos”.
+// e valem tanto no “Extrato” quanto no “Orçamento”.
 export var DEFAULT_EXPENSE_CATS = [
   {id:'moradia', label:'Moradia', color:'var(--cat-1)', emoji:'🏠'},
   {id:'alimentacao', label:'Alimentação', color:'var(--cat-2)', emoji:'🍽️'},

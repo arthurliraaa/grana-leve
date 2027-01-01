@@ -31,7 +31,7 @@ L.run(async ({page}) => {
   L.ok(/passam do total/.test(await L.text(page, '#txSplitSummary')), 'avisa quando as partes passam do total');
   await page.$eval('#txSplitRows .split-row:nth-child(2) .sp-val', el => { el.value = '25'; el.dispatchEvent(new Event('input', {bubbles: true})); });
   L.ok(/Sua parte: R\$\s?150,00 de R\$\s?600,00 · Mãe R\$\s?300,00 · Irmão R\$\s?150,00/.test(await L.text(page, '#txSplitSummary')), 'por porcentagem: mãe 50%, irmão 25%, você 150');
-  await page.click('#txForm button[type=submit]'); await L.sleep(500);
+  await L.submitTxForm(page); await L.sleep(500);
 
   d = await L.db(page);
   const parts = d.transactions.filter(t => t.installment);
@@ -44,6 +44,8 @@ L.run(async ({page}) => {
   const firstMonth = invoiceFor(L.dayOffset(0), card).due.slice(0, 7), sameMonth = firstMonth === L.monthKey(0);
   if (!sameMonth){
     L.ok(/Compras deste mês que entram em faturas seguintes/.test(await L.text(page, '#txList')) && /Geladeira/.test(await L.text(page, '#txList .purchase-notes')), 'no mês da compra: aviso da compra, sem somar');
+    L.ok(await page.$eval('#txList .purchase-notes', e => !e.open), 'o aviso das compras de outras faturas começa recolhido');
+    await L.openNotes(page);
     await page.click('#txList .purchase-notes > summary'); await L.sleep(150);
     L.ok(await page.$eval('#txList .purchase-notes', e => !e.open), 'o aviso das compras que caem em outro mês pode ser fechado');
     await L.tab(page, 'dashboard'); await L.tab(page, 'lancamentos');

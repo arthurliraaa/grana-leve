@@ -6,6 +6,7 @@
  */
 import {uid} from '../domain/util.js';
 import {createSupabaseStore} from './supabase.js';
+import {idbDisk, withOutbox} from './outbox.js';
 import {SUPABASE_URL, SUPABASE_ANON_KEY, BACKEND_OVERRIDE_KEY} from '../config.js';
 import {SCHEMA_VERSION, migrateData} from './migrations.js';
 
@@ -55,7 +56,9 @@ export var Store = {
       var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}
       });
-      Object.assign(this, createSupabaseStore(client, COLLECTIONS));
+      Object.assign(this, withOutbox(createSupabaseStore(client, COLLECTIONS), {
+        lines: localStorage, disk: idbDisk('granaleve'), locks: navigator.locks, isOnline: function(){ return navigator.onLine !== false; }
+      }));
       trackWrites(this);
       return;
     }

@@ -1,4 +1,4 @@
-// Planejar gastos: aviso de 90% em qualquer tela (com "Dispensar"), aviso de primeira vez e gráfico de evolução.
+// Orçamento: aviso de 90% em qualquer tela (com "Dispensar"), aviso de primeira vez e gráfico de evolução.
 import * as L from './lib.js';
 
 L.run(async ({page}) => {
@@ -17,7 +17,7 @@ L.run(async ({page}) => {
   await L.addTx(page, {amount: 60, desc: 'Padaria', category: 'alimentacao'});
   await L.sleep(300);
   const t1 = await L.text(page, '#modalRoot');
-  L.ok(/Perto do limite do planejamento/.test(await L.modalTitle(page)) && /Alimentação/.test(t1) && /restam R\$\s?90,00 · 91%/.test(t1), 'com 91% abre um popup: perto do limite, restam R$ 90');
+  L.ok(/Perto do limite do orçamento/.test(await L.modalTitle(page)) && /Alimentação/.test(t1) && /restam R\$\s?90,00 · 91%/.test(t1), 'com 91% abre um popup: perto do limite, restam R$ 90');
   await L.closeModal(page);
   L.ok(!(await page.$('#budgetAlerts')), 'não há faixa fixa na tela');
   await L.tab(page, 'dashboard'); await L.tab(page, 'metas'); await L.sleep(300);
@@ -27,7 +27,7 @@ L.run(async ({page}) => {
   await L.addTx(page, {amount: 150, desc: 'Jantar', category: 'alimentacao'});
   await L.sleep(300);
   const t2 = await L.text(page, '#modalRoot');
-  L.ok(/Atenção ao planejamento/.test(await L.modalTitle(page)) && /passou R\$\s?60,00 · 106%/.test(t2), 'passando do limite abre outro popup (passou R$ 60)');
+  L.ok(/Você passou do orçamento/.test(await L.modalTitle(page)) && /passou R\$\s?60,00 · 106%/.test(t2), 'passando do limite abre outro popup (passou R$ 60)');
   await L.closeModal(page);
 
   L.section('Escolher a porcentagem do aviso');

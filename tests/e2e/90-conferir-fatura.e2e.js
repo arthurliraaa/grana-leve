@@ -63,7 +63,7 @@ L.run(async ({page}) => {
   L.ok(/Só no app 2/.test(txt) && /Estacionamento/.test(txt), 'o que só está no app (o streaming repetido e o estacionamento)');
   L.ok(/Conferem 2/.test(txt), 'mercado e streaming conferem, mesmo com data diferente');
   await page.setViewport({width: 390, height: 800}); await L.sleep(300);
-  L.ok(await L.noHorizontalScroll(page) && await page.$eval('#modalRoot .modal-body', f => f.scrollWidth <= f.clientWidth + 1), 'cabe no celular');
+  L.ok(await L.noHorizontalScroll(page) && await page.$eval('#modalRoot .modal-scroll', f => f.scrollWidth <= f.clientWidth + 1), 'cabe no celular');
   if (process.env.SHOT_DIR) await page.screenshot({path: process.env.SHOT_DIR + '/conferir-celular.png'});
   await page.setViewport({width: 1200, height: 900});
   await page.$eval('[data-rc-add-all]', e => e.click()); await L.sleep(800);

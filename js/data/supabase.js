@@ -158,6 +158,19 @@ export function createSupabaseStore(client, collections){
       if (list.length) check(await client.from('push_reminders').upsert(list, {onConflict: 'user_id,dedupe_key'}));
     },
 
+    /* ---------- Anotações de fora: Siri e Telegram (migração 20270101000000_anotar_de_fora.sql) ---------- */
+    // O que está ligado, ou null quando o banco ainda não tem a novidade.
+    async inboxStatus(){
+      var res = await client.rpc('inbox_status');
+      return res.error && isMissingFunction(res.error) ? null : check(res);
+    },
+    async inboxList(){ return check(await client.from('inbox_notes').select('id, source, body, created_at').order('created_at').limit(200)); },
+    async inboxRemove(ids){ check(await client.from('inbox_notes').delete().in('id', ids)); },
+    async inboxKeyCreate(){ return check(await client.rpc('inbox_key_create')); },
+    async inboxKeyRevoke(){ check(await client.rpc('inbox_key_revoke')); },
+    async telegramCode(){ return check(await client.rpc('telegram_code_create')); },
+    async telegramUnlink(){ check(await client.rpc('telegram_unlink')); },
+
     /* ---------- Dados do app ---------- */
     // Uma consulta traz tudo; list() usa o que já veio.
     async listAll(){
@@ -180,6 +193,11 @@ export function createSupabaseStore(client, collections){
       var id = uid();
       check(await client.from('user_data').insert({collection: coll, id: id, doc: docOf(obj)}));
       return Object.assign({id: id}, obj);
+    },
+    // Registros com o id já escolhido (fila de js/data/outbox.js): gravar de novo o mesmo registro não duplica.
+    async upsertMany(key, coll, list){
+      var at = new Date().toISOString(), rows = list.map(function(r){ return {collection: coll, id: r.id, doc: r.doc, updated_at: at}; });
+      for (var i = 0; i < rows.length; i += 500) check(await client.from('user_data').upsert(rows.slice(i, i + 500)));
     },
     async put(key, coll, id, obj){
       check(await client.from('user_data').upsert({collection: coll, id: id, doc: docOf(obj), updated_at: new Date().toISOString()}));

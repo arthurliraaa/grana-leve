@@ -30,11 +30,11 @@ L.run(async ({page}) => {
     await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme);
     for (const t of ['dashboard', 'lancamentos', 'cartoes', 'limites', 'metas', 'dividas', 'receber', 'fixas', 'aprenda', 'conexoes', 'perfil']){
       await L.tab(page, t);
-      if (t === 'dashboard' && await page.$eval('#dashDetails', el => el.hidden)) await page.$eval('#dashDetailsBtn', el => el.click());
       await audit((theme === 'dark' ? 'escuro' : 'claro') + ' · ' + t);
     }
+    for (const s of ['numeros', 'graficos', 'analises']){ await L.dashSection(page, s); await audit(theme + ' · relatórios (' + s + ')'); }
     await L.tab(page, 'lancamentos');
-    for (const v of ['cal', 'year']){ await page.click('[data-txview="' + v + '"]'); await L.sleep(120); await audit(theme + ' · ganhos e gastos (' + v + ')'); }
+    for (const v of ['cal', 'year']){ await page.click('[data-txview="' + v + '"]'); await L.sleep(120); await audit(theme + ' · extrato (' + v + ')'); }
     await page.click('[data-txview="list"]'); await L.sleep(80);
     await page.click('#fabAdd'); await L.sleep(150);
     await audit(theme + ' · popup de lançamento');

@@ -20,7 +20,7 @@ L.run(async ({page}) => {
   L.ok(groups.length === 2, 'um bloco por pessoa (Maria, maría e Maria juntas)');
   const maria = groups.find(g => /maria/i.test(g.name.normalize('NFD').replace(/[̀-ͯ]/g, '')));
   L.ok(maria.items === 3 && L.moneyOf(maria.total) === 170, 'Maria: 3 registros, falta 170');
-  L.ok(/3 registro\(s\) · 3 em aberto/.test(await L.text(page, '#recvGrid .person-group')), 'mostra quantos registros e quantos em aberto');
+  L.ok(/3 registros · 3 em aberto/.test(await L.text(page, '#recvGrid .person-group')), 'mostra quantos registros e quantos em aberto');
   L.ok(await page.$$eval('#recvGrid .person-group .debt-card h4', h => h.map(x => x.textContent)).then(t => t.includes('Show') && t.includes('Uber')), 'cada registro mostra a descrição como título');
   L.ok(await page.$$eval('[data-recv-charge-all]', b => b.length) === 1, '“Cobrar tudo” só para quem tem mais de uma pendência');
 

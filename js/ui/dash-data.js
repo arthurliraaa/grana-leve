@@ -14,6 +14,7 @@ import {recvInstallInfo, recvNextAmount, recvRemaining} from '../domain/receivab
 import {invoiceLeftMine, othersOwedBack} from '../domain/invoice-split.js';
 import * as MonthSummary from '../domain/month-summary.js';
 import {dailyAllowance} from '../domain/daily.js';
+import * as Series from '../domain/month-series.js';
 import {duplicateSalaryForecasts} from '../domain/forecasts.js';
 import {urgencyOf} from '../domain/urgency.js';
 import {billMonth, pendingBills} from './bills.js';
@@ -75,18 +76,18 @@ export function upcomingCommitments(){
     if (i.paid > 0) notes.push('falta, de ' + fmtMoney(i.total));
     if (mine < i.left - 0.004) notes.push('seu: ' + fmtMoney(mine));
     out.push({title: 'Fatura ' + i.card.name, amount: i.left, date: i.due, late: i.status === 'vencida' || i.due < today,
-      urgency: i.status === 'vencida' ? 'alta' : 'media', note: notes.join(' · '), go: 'cartoes'});
+      urgency: i.status === 'vencida' ? 'alta' : 'media', note: notes.join(' · '), go: 'cartoes', kind: 'invoice', card: i.card, key: i.key});
   });
   pendingBills().forEach(function(o){
     out.push({title: o.b.name, amount: o.amount, date: o.date, late: o.status === 'atrasada', urgency: o.status === 'atrasada' ? 'alta' : o.status === 'logo' ? 'media' : 'baixa',
-      note: 'conta fixa', go: 'fixas'});
+      note: 'conta fixa', go: 'fixas', kind: 'bill', id: o.b.id, key: o.key, category: o.b.category});
   });
   State.debts.forEach(function(d){
     var left = debtLeft(d);
     if (left <= 0) return;
     var p = debtParcels(d);
     out.push({title: d.name + (d.creditor ? ' · ' + d.creditor : ''), amount: p ? Math.min(Number(d.monthlyPayment), left) : left, date: null, late: false,
-      urgency: urgencyOf(d), note: p ? 'parcela ' + (p.done + 1) + ' de ' + p.total : 'falta pagar', go: 'dividas'});
+      urgency: urgencyOf(d), note: p ? 'parcela ' + (p.done + 1) + ' de ' + p.total : 'falta pagar', go: 'dividas', kind: 'debt', id: d.id});
   });
   return out.sort(function(a, b){
     return (b.late - a.late) || (URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]) || String(a.date || '9999').localeCompare(String(b.date || '9999'));
@@ -144,6 +145,37 @@ export function dailyFigures(){
   var owed = money(othersOwedBack(State.transactions, State.receivables, pending, later) + scheduledOthers);
   var r = dailyAllowance({today: today, until: until, available: totalAccountsBalance(), due: due, owed: owed});
   return Object.assign(r, {hasSalary: !!salary, incoming: money(incoming)});
+}
+// Gastos do mês dia a dia, deste mês e do passado, e a diferença no mesmo dia (null sem mês passado para comparar).
+export function spendLines(){
+  var cur = monthBounds(0).key, prev = shiftMonthKey(cur, -1), today = todayKey();
+  var now = Series.spendSeries(State.transactions, cur, today), before = Series.spendSeries(State.transactions, prev, today);
+  return {now: now, before: before, gap: before.values.length && before.values[before.values.length - 1] > 0 ? Series.sameDayGap(now, before) : null};
+}
+// Gastos do mês por categoria até hoje (a mesma soma de “Gastos do mês”): {categoria: valor}.
+export function spentCats(mine){ return Series.spentByCategory(State.transactions, monthBounds(0).key, todayKey(), mine); }
+// Saldo das contas dia a dia até hoje e, daí até o fim do mês, com o que ainda vai sair (faturas, contas fixas e gastos
+// agendados) e entrar (previsões): termina no “previsto para o fim do mês” de spendFigures(). null sem contas.
+export function balanceLine(){
+  if (!State.accounts.length) return null;
+  var cur = monthBounds(0).key, today = todayKey(), ahead = [], moves = [];
+  State.accounts.forEach(function(a){ accountMoves(a).forEach(function(m){ if (m.kind !== 'Transferência') moves.push({date: m.date, amount: m.amount}); }); });
+  State.cards.forEach(function(c){
+    Cards.invoiceKeys(State.transactions, c).forEach(function(key){
+      var due = Cards.invoiceDates(key, c).due;
+      if (due.slice(0, 7) > cur || Cards.invoiceStatus(c, key, today, State.transactions) === 'paga') return;
+      ahead.push({date: due, amount: -Cards.invoiceLeft(State.transactions, c, key)});
+    });
+  });
+  pendingBills().forEach(function(o){ var pay = String(o.b.pay || ''); if (o.key === cur && pay.indexOf('card:') && pay.indexOf('vale')) ahead.push({date: o.date, amount: -o.amount}); });
+  State.transactions.forEach(function(t){
+    if (t.date <= today || t.date.slice(0, 7) !== cur || t.reversal) return;
+    if (t.type === 'income' && !t.refund) ahead.push({date: t.date, amount: Number(t.amount) || 0});
+    else if (t.type === 'expense' && t.paymentMethod !== 'cartao') ahead.push({date: t.date, amount: -(Number(t.amount) || 0)});
+  });
+  forecastOccurrences(cur).forEach(function(o){ if (o.received === undefined && o.date > today) ahead.push({date: o.date, amount: o.f.amount}); });
+  var since = State.accounts.map(function(a){ return String(a.baseDate || cur + '-01'); }).sort()[0];
+  return Series.balanceSeries({moves: moves, balance: totalAccountsBalance(), key: cur, today: today, ahead: ahead, end: spendFigures().endAll, since: since});
 }
 // Faturas que vencem no mês seguinte (o que falta pagar delas) e a parte que é minha. Para ver, em
 // "Contas e cartões", como o mês que vem começa.

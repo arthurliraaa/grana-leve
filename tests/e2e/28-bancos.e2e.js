@@ -5,7 +5,7 @@ L.run(async ({page}) => {
   await L.signup(page);
   await L.tab(page, 'cartoes');
   const blocks = () => page.$$eval('#bankList .bank-block', bs => bs.map(b => ({
-    name: b.getAttribute('aria-label'), acc: !!b.querySelector('.account-card'), cards: b.querySelectorAll('.credit-card').length, text: b.textContent.replace(/\s+/g, ' ') })));
+    name: b.getAttribute('aria-label'), acc: !!b.querySelector('.account-card'), cards: [...b.querySelectorAll('.bank-card')].filter(c => document.getElementById('cc-' + c.dataset.cardPick)).length, text: b.textContent.replace(/\s+/g, ' ') })));
   const check = async (sel, on) => page.$eval(sel, (el, on) => { if (el.checked !== on) el.click(); }, on);
   L.ok(/Nenhum banco cadastrado/.test(await L.text(page, '#bankList')), 'começa sem bancos');
   L.ok(await page.$('#cardForm') === null && await page.$$eval('#tab-cartoes form', f => f.filter(x => x.id !== 'voucherForm').length) === 1, 'um formulário só para conta e cartão');
@@ -20,8 +20,11 @@ L.run(async ({page}) => {
   let d = await L.db(page);
   L.ok(d.accounts.length === 1 && d.cards.length === 1 && d.cards[0].accountId === d.accounts[0].id && d.cards[0].name === 'Nubank', 'cria a conta e o cartão, ligados');
   let b = await blocks();
-  L.ok(b.length === 1 && b[0].acc && b[0].cards === 1 && /Saldo hoje\s?R\$\s?1\.000,00/.test(b[0].text) && /Limite disponível\s?R\$\s?3\.000,00/.test(b[0].text), 'um bloco: saldo da conta e limite do cartão');
-  L.ok(/paga com Nubank/i.test(b[0].text), 'a fatura é paga pela conta do mesmo banco');
+  L.ok(b.length === 1 && b[0].acc && b[0].cards === 1 && /Saldo hoje\s?R\$\s?1\.000,00/.test(b[0].text), 'um bloco: saldo da conta e o cartão');
+  await page.click('#bankList .bank-block [data-card-pick="' + d.cards[0].id + '"]'); await L.sleep(150);
+  const panel = await L.text(page, '#cc-' + d.cards[0].id);
+  L.ok(await page.$eval('#cc-' + d.cards[0].id, e => e.getBoundingClientRect().height > 0) && /Limite disponível\s?R\$\s?3\.000,00/.test(panel), 'tocar no cartão do banco mostra a fatura dele, com o limite');
+  L.ok(/paga com Nubank/i.test(panel), 'a fatura é paga pela conta do mesmo banco');
   L.ok(await page.$eval('#bankHasAcc', el => el.checked) && !(await page.$eval('#bankHasCard', el => el.checked)) && await page.$eval('[data-bank-part="card"]', el => el.hidden), 'formulário volta ao padrão');
 
   L.section('Só conta, e depois o cartão do mesmo banco');
@@ -29,7 +32,7 @@ L.run(async ({page}) => {
   await page.click('#accountForm button[type=submit]'); await L.sleep(300);
   d = await L.db(page);
   const itau = d.accounts.find(a => a.name === 'Itaú');
-  await page.click('[data-bank-addcard="' + itau.id + '"]'); await L.sleep(200);
+  await L.menuAction(page, '[data-bank-addcard="' + itau.id + '"]'); await L.sleep(200);
   L.ok(await L.modalTitle(page) === 'Cartão de crédito · Itaú', 'botão “Adicionar cartão de crédito deste banco”');
   await page.type('#bcLimit', '1500'); await page.type('#bcClosing', '20'); await page.type('#bcDue', '28');
   await L.submitModal(page); await L.sleep(300);

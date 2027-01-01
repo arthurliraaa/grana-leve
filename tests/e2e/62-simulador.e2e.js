@@ -1,4 +1,4 @@
-// Simulador em Ganhos e gastos: compra à vista e parcelada, dinheiro da meta (com aviso), empréstimo e gasto fixo.
+// Simulador no Extrato: compra à vista e parcelada, dinheiro da meta (com aviso), empréstimo e gasto fixo.
 import * as L from './lib.js';
 
 L.run(async ({page}) => {
@@ -14,7 +14,7 @@ L.run(async ({page}) => {
 
   L.section('Compra à vista');
   await open();
-  L.ok(!(await page.$eval('#tab-simular', e => e.hidden)) && /Simular/.test(await L.text(page, '#segbtn-simular')), 'a guia “Simular” fica em Ganhos e gastos, ao lado de Lançamentos e Contas fixas');
+  L.ok(!(await page.$eval('#tab-simular', e => e.hidden)) && /Simular/.test(await L.text(page, '#segbtn-simular')), 'a guia “Simular” fica no Extrato, ao lado de Lançamentos e Contas fixas');
   await page.type('#simName', 'Geladeira'); await page.type('#simAmount', '400');
   await L.setVal(page, '#simPay', 'acc:' + (await L.db(page)).accounts[0].id); await L.sleep(250);
   L.ok(/Cabe nas contas/.test(await result()) && /Simulação/.test(await result()) && /Sobra com/.test(await result()), 'R$ 400 com R$ 1.000 nas contas: cabe, com a tabela por mês');
@@ -53,7 +53,7 @@ L.run(async ({page}) => {
   const goal = d.goals.find(g => g.id === 'gv'), last = goal.moves[goal.moves.length - 1];
   L.ok(goal.currentAmount === 1200 && last.kind === 'withdraw' && last.purpose === 'outro' && last.txId, 'tirou 800 da meta, marcado como “outra coisa” e ligado ao lançamento');
   const gasto = d.transactions.find(t => t.id === last.txId);
-  L.ok(gasto && gasto.goalId === 'gv' && gasto.accountId === null && /da meta Viagem/.test(gasto.description), 'e entrou em Ganhos e gastos sem mexer no saldo das contas');
+  L.ok(gasto && gasto.goalId === 'gv' && gasto.accountId === null && /da meta Viagem/.test(gasto.description), 'e entrou no Extrato sem mexer no saldo das contas');
 
   await L.tab(page, 'conselhos'); await L.sleep(300);
   L.ok(/usou dinheiro da meta “Viagem” para outra coisa/.test(await L.text(page, '#adviceList')), 'o uso da meta para outra coisa vira um conselho de atenção');

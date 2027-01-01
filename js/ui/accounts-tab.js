@@ -8,18 +8,19 @@ import {money, fmtMoney, splitAmount, sumMoney} from '../domain/money.js';
 import {findById, uid} from '../domain/util.js';
 import * as Cards from '../domain/cards.js';
 import {invoiceLeftMine} from '../domain/invoice-split.js';
-import {invoiceLabel} from '../domain/cards.js';
+import {invoiceDates, invoiceKeyFor, invoiceLabel} from '../domain/cards.js';
 
 import {badgeHtml, pickerHtml, readPicker, wirePicker} from './brand-picker.js';
 import {lookOf, detectBank} from '../domain/brands.js';
 import {Store} from '../data/store.js';
 import {escapeHtml, icon, optionsHtml, qs, qsa, toast} from './dom.js';
 import {confirmAction, openModal} from './modal.js';
-import {cardHtml, readCardFields, renderCards, renderWalletSummary} from './cards-tab.js';
+import {cardDeskHtml, centerDeck, editCard, payKeyOf, pickCard, readCardFields, renderCards, renderWalletSummary, stepCard} from './cards-tab.js';
+import {calm, countMoney} from './motion.js';
 import {moreMenu} from './commitments-tab.js';
 import {renderStatTiles, txRowHtml} from './home-tab.js';
 import {renderAll} from './shell.js';
-import {State, accountBalance, accountMoves, accountName, k, voucherBalance, voucherTx} from './state.js';
+import {State, accountBalance, accountMoves, accountName, cardUsed, invoiceStatus, k, voucherBalance, voucherTx} from './state.js';
 import {fold, populatePaymentSelect} from './tx-list.js';
 
 /* ---------- Contas bancárias ---------- */
@@ -56,45 +57,68 @@ export function bankGroups(){
   State.cards.forEach(function(c){ if (!used[c.id]) out.push({acc: null, cards: [c]}); });
   return out;
 }
-// Seção da conta dentro do bloco do banco: saldo, entradas e saídas do mês numa linha; ações no cabeçalho
-// da seção; movimentações recolhidas.
+// A conta dentro do bloco do banco: saldo grande e, embaixo, o que entrou e saiu no mês; movimentações recolhidas.
 export function accountHtml(a){
-  var cur = monthBounds(0).key, bal = accountBalance(a), moves = accountMoves(a).map(function(m){ return Object.assign({accId: a.id}, m); });
+  var cur = monthBounds(0).key, bal = accountBalance(a), moves = accountMoves(a);
   var month = moves.filter(function(m){ return monthKeyOf(m.date) === cur && m.kind !== 'Ajuste de saldo'; });
   var inM = sumMoney(month.filter(function(m){ return m.amount > 0; }), function(m){ return m.amount; });
   var outM = -sumMoney(month.filter(function(m){ return m.amount < 0; }), function(m){ return m.amount; });
-  return '<div class="bank-sec account-card" aria-label="Conta ' + escapeHtml(a.name) + '">' +
-    '<div class="sec-head"><span class="sec-title">' + icon('bank') + 'Conta</span>' +
-      '<span class="sec-actions">' + (State.accounts.length > 1 ? '<button class="btn btn-ghost btn-sm" type="button" data-acc-transfer="' + a.id + '">' + icon('swap') + 'Transferir</button>' : '') +
-        moreMenu(['<button type="button" data-acc-edit="' + a.id + '">' + icon('edit') + 'Editar conta</button>',
-          '<button type="button" class="danger" data-acc-del="' + a.id + '">' + icon('trash') + 'Excluir conta</button>']) + '</span></div>' +
-    '<div class="sec-kpis acc-kpis">' +
-      '<div class="kpi"><span class="kpi-lbl">Saldo hoje</span><strong class="tabular kpi-val account-balance ' + (bal < 0 ? 'neg-text' : '') + '">' + fmtMoney(bal) + '</strong></div>' +
-      '<div class="kpi"><span class="kpi-lbl">Entrou no mês</span><strong class="tabular pos-text">' + fmtMoney(inM) + '</strong></div>' +
-      '<div class="kpi"><span class="kpi-lbl">Saiu no mês</span><strong class="tabular">' + fmtMoney(outM) + '</strong></div>' +
-    '</div>' +
-    (moves.length ? '<details class="budget-details"><summary>Ver movimentações (' + moves.length + ')</summary>' + moves.slice(0, 40).map(moveRowHtml).join('') + '</details>' : '') +
-    '</div>';
+  return '<div class="account-card" role="group" aria-label="Conta ' + escapeHtml(a.name) + '">' +
+    '<span class="acc-lbl">Saldo hoje</span><strong class="big-num account-balance' + (bal < 0 ? ' neg-text' : '') + '" data-bal="' + escapeHtml(a.id) + '">' + fmtMoney(bal) + '</strong>' +
+    '<div class="keys acc-month"><span>Entrou no mês <b class="pos-text">' + fmtMoney(inM) + '</b></span><span>Saiu <b>' + fmtMoney(outM) + '</b></span></div></div>';
 }
+function movesHtml(a){
+  var moves = accountMoves(a).map(function(m){ return Object.assign({accId: a.id}, m); });
+  return moves.length ? '<details class="budget-details acc-moves"><summary>Ver movimentações (' + moves.length + ')</summary>' + moves.slice(0, 40).map(moveRowHtml).join('') + '</details>' : '';
+}
+// O cartão do banco numa linha: fatura e vencimento. Tocar leva para a fatura dele, mais abaixo.
+function cardLineHtml(c){
+  var key = payKeyOf(c) || invoiceKeyFor(todayKey(), c), left = invoiceStatus(c, key) === 'paga' ? 0 : Cards.invoiceLeft(State.transactions, c, key), due = invoiceDates(key, c).due;
+  return '<button type="button" class="bank-card" data-card-pick="' + escapeHtml(c.id) + '">' + icon('card') +
+    '<span><strong>Cartão de crédito</strong><small>' + (left > 0.004 ? 'Fatura de <span class="tabular">' + fmtMoney(left) + '</span>, ' + (due < todayKey() ? '<span class="neg-text">venceu ' : '<span>vence ') + formatDateBr(due).slice(0, 5) + '</span>' : 'Nada a pagar agora') + '</small></span>' + icon('chevron-right') + '</button>';
+}
+// Um bloco por banco: nome, saldo, cartão numa linha e as duas ações do dia a dia; o resto no menu ⋯.
+function bankHtml(g){
+  var a = g.acc, first = a || g.cards[0], look = lookOf(first), many = g.cards.length > 1;
+  // "Pagar fatura": a do cartão deste banco ou, sem cartão aqui, a de um cartão que é pago com esta conta.
+  var pay = (g.cards.length ? g.cards : State.cards.filter(function(c){ return c.payAccountId === a.id; })).filter(payKeyOf)[0];
+  var menu = [];
+  function act(attr, id, ic, text, danger){ menu.push('<button type="button"' + (danger ? ' class="danger"' : '') + ' ' + attr + '="' + escapeHtml(id) + '">' + icon(ic) + text + '</button>'); }
+  if (a) act('data-acc-edit', a.id, 'edit', 'Editar conta');
+  g.cards.forEach(function(c){ act('data-card-edit', c.id, 'card', 'Editar cartão' + (many ? ' ' + escapeHtml(c.name) : '')); });
+  if (a && !g.cards.length) act('data-bank-addcard', a.id, 'plus', 'Adicionar cartão de crédito');
+  if (a) act('data-acc-del', a.id, 'trash', 'Excluir conta', true);
+  g.cards.forEach(function(c){ act('data-card-del', c.id, 'trash', 'Excluir cartão' + (many ? ' ' + escapeHtml(c.name) : ''), true); });
+  return '<section class="card bank-block" aria-label="' + escapeHtml(first.name) + '"' + (look.color ? ' style="--bank-color:' + look.color + '"' : '') + '>' +
+    '<header class="bank-head">' + badgeHtml(first) + '<div class="bank-name"><h4><span class="acc-name">' + escapeHtml(first.name) + '</span></h4>' +
+      '<span class="tx-meta">' + (a && g.cards.length ? 'Conta e cartão' : a ? 'Conta' : 'Só cartão') + '</span></div>' + moreMenu(menu) + '</header>' +
+    (a ? accountHtml(a) : '') + g.cards.map(cardLineHtml).join('') +
+    '<div class="bank-acts">' +
+      (a && State.accounts.length > 1 ? '<button class="btn btn-ghost btn-sm" type="button" data-acc-transfer="' + escapeHtml(a.id) + '">' + icon('swap') + 'Transferir</button>' : '') +
+      (pay ? '<button class="btn btn-ghost btn-sm" type="button" data-bank-pay="' + escapeHtml(pay.id) + '" aria-label="Pagar fatura do cartão ' + escapeHtml(pay.name) + '">' + icon('check') + 'Pagar fatura</button>' : '') +
+      (!a ? '<button class="btn btn-ghost btn-sm" type="button" data-bank-addacc="' + escapeHtml(g.cards[0].id) + '">' + icon('plus') + 'Adicionar a conta</button>' : '') + '</div>' +
+    (a ? movesHtml(a) : '') + '</section>';
+}
+// Redesenhar a lista não pode tirar o foco de quem usa o teclado: acha o mesmo botão pelos data-* dele.
+function focusMark(wrap){
+  var el = document.activeElement;
+  if (!el || !wrap.contains(el)) return '';
+  return el.tagName.toLowerCase() + Array.prototype.filter.call(el.attributes, function(x){ return x.name.indexOf('data-') === 0; }).map(function(x){ return '[' + x.name + '="' + CSS.escape(x.value) + '"]'; }).join('');
+}
+var limitSeen = {};   // % do limite já mostrado de cada cartão: a barra anda do valor antigo até o novo
 export function renderBanks(){
   document.getElementById('transferBtn').hidden = State.accounts.length < 2;
-  var wrap = document.getElementById('bankList');
-  var groups = bankGroups();
-  if (!groups.length){ wrap.innerHTML = '<p class="empty-state">Nenhum banco cadastrado. Toque em “Novo banco ou cartão” para começar.</p>'; return; }
-  // Um bloco por banco: nome e ícone uma vez no cabeçalho; a cor da marca é só uma faixa fina na lateral;
-  // conta e cartão em seções compactas separadas por uma linha.
-  wrap.innerHTML = groups.map(function(g){
-    var first = g.acc || g.cards[0], look = lookOf(first);
-    return '<section class="bank-block" aria-label="' + escapeHtml(first.name) + '"' + (look.color ? ' style="--bank-color:' + look.color + '"' : '') + '>' +
-      '<header class="bank-head">' + badgeHtml(first) + '<h4><span class="acc-name">' + escapeHtml(first.name) + '</span></h4>' +
-        '<span class="tx-meta">' + (g.acc && g.cards.length ? 'Conta e cartão' : g.acc ? 'Conta' : 'Só cartão') + '</span>' +
-        (g.acc && !g.cards.length ? '<button class="btn btn-ghost btn-sm" type="button" data-bank-addcard="' + g.acc.id + '">' + icon('plus') + 'Adicionar cartão de crédito</button>' : '') +
-        (!g.acc ? '<button class="btn btn-ghost btn-sm" type="button" data-bank-addacc="' + g.cards[0].id + '">' + icon('plus') + 'Adicionar a conta</button>' : '') +
-      '</header>' +
-      (g.acc ? accountHtml(g.acc) : '') +
-      g.cards.map(cardHtml).join('') +
-      '</section>';
-  }).join('');
+  var wrap = document.getElementById('bankList'), groups = bankGroups(), cards = [].concat.apply([], groups.map(function(g){ return g.cards; }));
+  document.getElementById('jumpCards').hidden = !cards.length;
+  if (!groups.length){ wrap.innerHTML = '<p class="card empty-state">' + icon('bank') + 'Nenhum banco cadastrado. Toque em “Adicionar banco ou cartão” para começar.</p>'; return; }
+  var focus = focusMark(wrap);
+  wrap.innerHTML = '<div class="bank-grid">' + groups.map(bankHtml).join('') + '</div>' + cardDeskHtml(cards, function(c){ return limitSeen[c.id] || 0; });
+  qsa('[data-bal]', wrap).forEach(function(el){ var a = findById(State.accounts, el.getAttribute('data-bal')); countMoney(el, 'bal-' + a.id, accountBalance(a)); });
+  if (wrap.offsetParent){
+    cards.forEach(function(c){ var limit = Number(c.limit) || 0; limitSeen[c.id] = limit > 0 ? Math.round(100 * Math.min(1, cardUsed(c) / limit)) : 0; });
+    centerDeck(false);
+  }
+  if (focus && focus.indexOf('[') > 0 && qs(focus, wrap)) qs(focus, wrap).focus({preventScroll: true});
 }
 // Cartão novo num banco que já tem conta: mesmo nome, mesmo visual e ligado à conta.
 export async function addCardToBank(accId){
@@ -493,26 +517,26 @@ async function saveCredit(v, month, value){
 
 export function renderVouchers(){
   var wrap = document.getElementById('voucherList');
-  if (!State.vouchers.length){ wrap.innerHTML = ''; return; }
+  if (!State.vouchers.length){ wrap.innerHTML = '<p class="card empty-state">' + icon('food') + 'Tem vale-alimentação ou refeição? Adicione para saber quanto ainda tem de saldo.</p>'; return; }
   var cur = monthBounds(0).key;
   wrap.innerHTML = State.vouchers.map(function(v){
     var monthTx = voucherTx(v).filter(function(t){ return monthKeyOf(t.date) === cur; });
     var spent = sumMoney(monthTx, function(t){ return t.amount; });
     var bal = voucherBalance(v);
     var pct = Number(v.amount) > 0 ? Math.min(1, spent / Number(v.amount)) : 0;
-    return '<div class="goal-card">' +
-      '<div class="budget-top"><h4>' + escapeHtml(v.name) + '</h4><span class="pill">' + (v.carryOver ? 'saldo acumula' : 'saldo zera todo mês') + '</span></div>' +
-      '<div class="goal-figs"><span>Saldo disponível</span><strong class="tabular ' + (bal < 0 ? 'neg-text' : '') + '">' + fmtMoney(bal) + '</strong></div>' +
-      '<div class="progress" title="Gasto do crédito deste mês"><span style="width:' + (pct*100) + '%; background:' + (pct >= 1 ? 'var(--critical)' : pct >= 0.8 ? 'var(--warning)' : 'var(--brand)') + '"></span></div>' +
-      '<div class="meta-line"><span>Cai por mês: ' + fmtMoney(v.amount) + '</span><span>Gasto em ' + monthLabelOf(cur) + ': ' + fmtMoney(spent) + '</span></div>' +
+    return '<div class="card goal-card voucher-card">' +
+      '<div class="bank-head"><span class="tone" style="--tone:var(--accent)">' + icon('food') + '</span><div class="bank-name"><h4>' + escapeHtml(v.name) + '</h4><span class="tx-meta">' + (v.carryOver ? 'saldo acumula' : 'saldo zera todo mês') + '</span></div>' +
+        moreMenu(['<button type="button" data-voucher-edit="' + v.id + '">' + icon('edit') + 'Editar</button>',
+          '<button type="button" class="danger" data-voucher-del="' + v.id + '">' + icon('trash') + 'Excluir</button>']) + '</div>' +
+      '<div class="goal-figs"><span class="acc-lbl">Saldo disponível</span><strong class="big-num' + (bal < 0 ? ' neg-text' : '') + '" data-voucher-bal="' + v.id + '">' + fmtMoney(bal) + '</strong></div>' +
+      '<div class="progress" role="img" aria-label="Gasto do crédito deste mês: ' + Math.round(pct * 100) + '%"><span style="width:' + (pct*100) + '%; background:' + (pct >= 1 ? 'var(--critical)' : pct >= 0.8 ? 'var(--warning)' : 'var(--brand)') + '"></span></div>' +
+      '<div class="keys"><span>Gasto em ' + monthLabelOf(cur) + ': <b>' + fmtMoney(spent) + '</b></span><span>Cai por mês: <b>' + fmtMoney(v.amount) + '</b></span></div>' +
       creditLine(v) +
       creditStatus(v) +
       (monthTx.length ? '<details class="budget-details"><summary>Ver ' + monthTx.length + ' gasto(s) deste mês</summary>' + monthTx.map(txRowHtml).join('') + '</details>' : '') +
-      '<div class="card-actions">' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-voucher-edit="' + v.id + '">Editar</button>' +
-        '<button class="btn btn-danger btn-sm" type="button" data-voucher-del="' + v.id + '">Excluir</button>' +
-      '</div></div>';
+      '</div>';
   }).join('');
+  qsa('[data-voucher-bal]', wrap).forEach(function(el){ var v = findById(State.vouchers, el.getAttribute('data-voucher-bal')); countMoney(el, 'vale-' + v.id, voucherBalance(v)); });
 }
 
 export async function editVoucher(id){
@@ -589,7 +613,39 @@ export function wireWallet(){
     var b;
     if ((b = e.target.closest('[data-bank-addcard]'))) addCardToBank(b.getAttribute('data-bank-addcard'));
     else if ((b = e.target.closest('[data-bank-addacc]'))) addAccountToBank(b.getAttribute('data-bank-addacc'));
+    else if ((b = e.target.closest('[data-bank-pay]'))){ var c = findById(State.cards, b.getAttribute('data-bank-pay')); toggleInvoicePaid(c.id, payKeyOf(c)); }
+    else if ((b = e.target.closest('[data-card-limit]'))) editCard(b.getAttribute('data-card-limit'));
+    else if ((b = e.target.closest('[data-card-step]'))) stepCard(Number(b.getAttribute('data-card-step')));
+    else if ((b = e.target.closest('[data-inv-go]'))){ State.invoiceOffsets[b.getAttribute('data-inv-go')] = Number(b.getAttribute('data-off')); renderCards(); }
+    else if ((b = e.target.closest('[data-card-pick]'))){
+      pickCard(b.getAttribute('data-card-pick'));
+      if (b.classList.contains('bank-card')) document.getElementById('cardDesk').scrollIntoView({behavior: calm() ? 'auto' : 'smooth', block: 'start'});
+    }
   });
+  // Cartões pelo teclado: setas andam, Home e End vão às pontas.
+  document.getElementById('bankList').addEventListener('keydown', function(e){
+    if (!e.target.closest('.card-deck [data-card-pick]')) return;
+    var dir = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key], arts = qsa('#cardDesk [data-card-pick]');
+    if (dir) stepCard(dir, true);
+    else if (e.key === 'Home' || e.key === 'End') pickCard(arts[e.key === 'Home' ? 0 : arts.length - 1].getAttribute('data-card-pick'), {focus: true});
+    else return;
+    e.preventDefault();
+  });
+  // No celular a fila de cartões rola de lado: o que parar no meio é o escolhido. (scroll não sobe na árvore, por isso a captura.)
+  var settle;
+  document.getElementById('bankList').addEventListener('scroll', function(e){
+    var deck = e.target;
+    if (!deck.classList || !deck.classList.contains('card-deck')) return;
+    clearTimeout(settle);
+    settle = setTimeout(function(){
+      if (!deck.isConnected || deck.scrollWidth <= deck.clientWidth + 1) return;
+      var mid = deck.scrollLeft + deck.clientWidth / 2, far = function(a){ return Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid); };
+      var near = qsa('[data-card-pick]', deck).sort(function(x, y){ return far(x) - far(y); })[0];
+      if (near) pickCard(near.getAttribute('data-card-pick'), {still: true});
+    }, 140);
+  }, true);
+  // As barras dos meses têm número sem "R$", que o olho não alcança sozinho: redesenha quando a pessoa esconde ou mostra os valores.
+  document.addEventListener('click', function(e){ if (e.target.closest('[data-hide-values]')) setTimeout(renderBanks, 0); });
 
   document.getElementById('voucherForm').addEventListener('submit', async function(e){
     e.preventDefault();

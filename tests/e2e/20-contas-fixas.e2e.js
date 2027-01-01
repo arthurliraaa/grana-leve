@@ -15,8 +15,8 @@ L.run(async ({page}) => {
 
   L.section('Cadastro');
   await goBills();
-  L.ok(!(await page.$eval('#tab-fixas', el => el.hidden)) && await page.$eval('#segbtn-fixas', el => el.getAttribute('aria-selected')) === 'true', 'Ganhos e gastos tem a parte “Contas fixas” (são gastos do mês)');
-  L.ok(await page.$eval('.sidenav [data-tab="lancamentos"]', el => el.classList.contains('active')), 'menu marca “Ganhos e gastos”');
+  L.ok(!(await page.$eval('#tab-fixas', el => el.hidden)) && await page.$eval('#segbtn-fixas', el => el.getAttribute('aria-selected')) === 'true', 'Extrato tem a parte “Contas fixas” (são gastos do mês)');
+  L.ok(await page.$eval('.sidenav [data-tab="fixas"]', el => el.classList.contains('active') && el.getAttribute('aria-current') === 'page') && await page.$$eval('.sidenav .active', e => e.length) === 1 && await page.$eval('#bottomnav [data-tab="lancamentos"]', el => el.classList.contains('active')), 'menu lateral marca “Contas fixas” (só ele); a barra do celular marca “Extrato”');
   L.ok(await page.$('#billGrid') === null, 'um painel só (sem a segunda lista de contas)');
   L.ok(await page.$eval('#billName', el => !el.getAttribute('list')) && /Digite o nome/.test(await page.$eval('#billName', el => el.placeholder)), 'nome livre, sem lista para escolher');
   L.ok(await L.text(page, '#billDayLabel') === 'Dia do pagamento', 'com Pix/débito, o campo é “Dia do pagamento”');
@@ -57,7 +57,7 @@ L.run(async ({page}) => {
     await L.setVal(page, '#mAmount', '140');
     await L.submitModal(page); await L.sleep(300);
     L.ok(/R\$\s?140,00/.test(await row('Luz')), 'linha mostra o valor mudado (140)');
-    await page.click('[data-bill-undo="' + luz.id + '"]'); await L.sleep(150);
+    await L.menuAction(page, '#billMonth [data-bill-undo="' + luz.id + '"]'); await L.sleep(150);
     await L.submitModal(page); await L.sleep(300);
     d = await L.db(page);
     L.ok(!d.transactions.some(t => t.billId === luz.id) && d.bills.find(b => b.id === luz.id).paid[cur].skipped, 'desfazer tira o gasto e marca como desfeito');
@@ -82,17 +82,17 @@ L.run(async ({page}) => {
 
   L.section('Todas as contas: editar, encerrar e excluir no mesmo painel');
   await page.click('#billAll summary'); await L.sleep(100);
-  await page.click('#billAll [data-bill-edit="alug"]'); await L.sleep(150);
+  await L.menuAction(page, '#billAll [data-bill-edit="alug"]'); await L.sleep(150);
   await L.setVal(page, '#beAmount', '850');
   await L.submitModal(page); await L.sleep(250);
   L.ok((await L.db(page)).bills.find(b => b.id === 'alug').amounts.some(a => a.amount === 850), 'mudar o valor a partir de um mês');
   await page.click('#billAll summary').catch(() => {});
   if (!(await page.$eval('#billAll', el => el.open))) await page.click('#billAll summary');
-  await page.click('#billAll [data-bill-end="alug"]'); await L.sleep(150);
+  await L.menuAction(page, '#billAll [data-bill-end="alug"]'); await L.sleep(150);
   await L.submitModal(page); await L.sleep(250);
   L.ok((await L.db(page)).bills.find(b => b.id === 'alug').endMonth === cur, 'encerrar');
   if (!(await page.$eval('#billAll', el => el.open))) await page.click('#billAll summary');
-  await page.click('#billAll [data-bill-del="' + luz.id + '"]'); await L.sleep(150);
+  await L.menuAction(page, '#billAll [data-bill-del="' + luz.id + '"]'); await L.sleep(150);
   await L.submitModal(page); await L.sleep(250);
   L.ok(!(await L.db(page)).bills.some(b => b.id === luz.id), 'excluir');
 

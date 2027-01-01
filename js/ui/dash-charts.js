@@ -7,6 +7,7 @@ import {sum} from '../domain/util.js';
 import {setPref} from '../data/session.js';
 import {inkOn, qs, qsa, escapeHtml, icon, resolveVar} from './dom.js';
 import {wireTooltips} from './charts.js';
+import {categoryIcon} from './icons.js';
 import {State, expenseCats, monthOthers} from './state.js';
 import {compactMoney, creditDebitData, dashMonth, invoiceSplitData, monthName, monthProjection, pctOf, projectCats} from './dash-data.js';
 
@@ -24,12 +25,12 @@ export function toggleDashView(key){
 // Parte comum dos dois quadros: total em destaque, uma barra com as duas partes e a legenda com valores.
 // a e b = {cls, label, value}. Os segmentos têm dica por mouse e teclado.
 function splitSummary(totalLabel, total, a, b, openId){
-  function seg(p){ return p.value > 0 ? '<span class="inv-seg ' + p.cls + '" style="width:' + (100 * p.value / total).toFixed(2) + '%" tabindex="0" data-tip="' + escapeHtml([totalLabel, a.label + ': ' + fmtMoney(a.value) + ' (' + pctOf(a.value, total) + '%)', b.label + ': ' + fmtMoney(b.value) + ' (' + pctOf(b.value, total) + '%)', 'Total: ' + fmtMoney(total)].join('||')) + '"></span>' : ''; }
+  function seg(p){ return p.value > 0 ? '<span class="inv-seg ' + p.cls + '" style="width:' + (100 * p.value / total).toFixed(2) + '%"' + (openId ? '' : ' tabindex="0"') + ' data-tip="' + escapeHtml([totalLabel, a.label + ': ' + fmtMoney(a.value) + ' (' + pctOf(a.value, total) + '%)', b.label + ': ' + fmtMoney(b.value) + ' (' + pctOf(b.value, total) + '%)', 'Total: ' + fmtMoney(total)].join('||')) + '"></span>' : ''; }
   function key(p){ return '<span class="split-key"><i class="inv-key ' + p.cls + '" aria-hidden="true"></i><span>' + p.label + '</span><strong class="tabular">' + fmtMoney(p.value) + '</strong><small>' + pctOf(p.value, total) + '%</small></span>'; }
   var inner = '<div class="split-kpi"><span class="kpi-lbl">' + totalLabel + '</span><strong class="tabular">' + fmtMoney(total) + '</strong></div>' +
     '<div class="inv-track thick">' + seg(a) + seg(b) + '</div>' +
     '<div class="split-keys">' + key(a) + key(b) + '</div>';
-  return openId ? '<div class=\"split-total clickable\" role=\"button\" tabindex=\"0\" data-open-detail=\"' + openId + '\" aria-label=\"Ver todos os itens: ' + totalLabel + '\">' + inner + '<span class=\"split-more\">Toque para ver tudo</span></div>' : inner;
+  return openId ? '<div class=\"split-total clickable\" role=\"button\" tabindex=\"0\" data-open-detail=\"' + openId + '\">' + inner + '<span class=\"split-more\">Ver tudo' + icon('chevron-right') + '</span></div>' : inner;
 }
 // Uma linha por cartão/banco: nome, total e a barra das duas partes (largura relativa à maior).
 // A dica (mouse, teclado ou toque) mostra o detalhe da linha inteira, não só do pedaço tocado.
@@ -37,11 +38,11 @@ function splitRows(rows, max, a, b, meta, tipFn, openFn){
   function tipOf(r){ return escapeHtml(tipFn(r).join('||')); }
   function seg(cls, v, r){
     if (!(v > 0) || !(max > 0)) return '';
-    return '<span class="inv-seg ' + cls + '" style="width:' + (100 * v / max).toFixed(2) + '%" tabindex="0" data-tip="' + tipOf(r) + '"></span>';
+    return '<span class="inv-seg ' + cls + '" style="width:' + (100 * v / max).toFixed(2) + '%"' + (openFn ? '' : ' tabindex="0"') + ' data-tip="' + tipOf(r) + '"></span>';
   }
-  return '<div class="inv-rows" role="img" aria-label="' + escapeHtml(rows.map(function(r){ return r.name + ': ' + a.label.toLowerCase() + ' ' + fmtMoney(r[a.field]) + ', ' + b.label.toLowerCase() + ' ' + fmtMoney(r[b.field]); }).join('; ')) + '">' +
+  return '<div class="inv-rows" role="' + (openFn ? 'group' : 'img') + '" aria-label="' + escapeHtml(rows.map(function(r){ return r.name + ': ' + a.label.toLowerCase() + ' ' + fmtMoney(r[a.field]) + ', ' + b.label.toLowerCase() + ' ' + fmtMoney(r[b.field]); }).join('; ')) + '">' +
     rows.map(function(r){
-      return '<div class="inv-row' + (openFn ? ' clickable' : '') + '"' + (openFn ? ' role="button" tabindex="0" data-open-detail="' + escapeHtml(openFn(r)) + '" aria-label="Ver o que tem em ' + escapeHtml(r.name) + '"' : '') + ' data-tip="' + tipOf(r) + '"><div class="inv-row-head"><strong>' + escapeHtml(r.name) + '</strong>' + (meta ? '<span class="tx-meta">' + meta(r) + '</span>' : '') + '<strong class="tabular inv-row-total">' + fmtMoney(r.total) + '</strong></div>' +
+      return '<div class="inv-row' + (openFn ? ' clickable' : '') + '"' + (openFn ? ' role="button" tabindex="0" data-open-detail="' + escapeHtml(openFn(r)) + '"' : '') + ' data-tip="' + tipOf(r) + '"><div class="inv-row-head"><strong>' + escapeHtml(r.name) + '</strong>' + (meta ? '<span class="tx-meta">' + meta(r) + '</span>' : '') + '<strong class="tabular inv-row-total">' + fmtMoney(r.total) + '</strong></div>' +
         '<div class="inv-track">' + seg(a.cls, r[a.field], r) + seg(b.cls, r[b.field], r) + '</div></div>';
     }).join('') + '</div>';
 }
@@ -109,7 +110,7 @@ export function renderDonut(){
   var scope = State.donutScope === 'mine' ? 'mine' : 'all';
   qsa('[data-donut-scope]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-donut-scope') === scope ? 'true' : 'false'); });
   var allCats = projectCats(key, true), mineCats = projectCats(key, false), byCat = scope === 'all' ? allCats : mineCats, proj = monthProjection(key);
-  var entries = expenseCats().map(function(c){ return {id:c.id, label:c.label, emoji:c.emoji, color:c.color, value: byCat[c.id]||0, all: allCats[c.id]||0, mine: mineCats[c.id]||0}; })
+  var entries = expenseCats().map(function(c){ return {id:c.id, label:c.label, cat:c, color:c.color, value: byCat[c.id]||0, all: allCats[c.id]||0, mine: mineCats[c.id]||0}; })
     .filter(function(e){ return e.value>0; }).sort(function(a, b){ return b.value - a.value; });
   var total = sum(entries, function(e){ return e.value; });
   if (!total){
@@ -126,7 +127,7 @@ export function renderDonut(){
   var style = DONUT_STYLES.indexOf(State.donutStyle) >= 0 ? State.donutStyle : 'rosca';
   qsa('[data-donut-style]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-donut-style') === style ? 'true' : 'false'); });
   entries.forEach(function(e){
-    var lines = [e.emoji + ' ' + e.label, 'Total: ' + fmtMoney(e.all) + ' (' + Math.round(100 * e.value / total) + '% ' + (scope === 'all' ? 'do total' : 'dos seus gastos') + ')'];
+    var lines = [e.label, 'Total: ' + fmtMoney(e.all) + ' (' + Math.round(100 * e.value / total) + '% ' + (scope === 'all' ? 'do total' : 'dos seus gastos') + ')'];
     if (e.all - e.mine > 0.004) lines.push('Seus: ' + fmtMoney(e.mine), 'De outras pessoas: ' + fmtMoney(money(e.all - e.mine)));
     if (scope === 'mine') lines[1] = 'Seus: ' + fmtMoney(e.mine) + ' (' + Math.round(100 * e.value / total) + '% dos seus gastos)';
     e.tip = escapeHtml(lines.join('||'));
@@ -134,8 +135,8 @@ export function renderDonut(){
   var figure = style === 'blocos' ? donutBlocks(entries, total, wrap) : donutSvg(entries, total, style, m.label, wrap);
   var rows = '<ol class="cat-rank">' + entries.slice(0, 7).map(function(e){
     var pct = Math.round(100 * e.value / total);
-    return '<li class="cat-click" tabindex="0" data-cat-id="' + e.id + '"><span class="cat-rank-top"><span class="cat-rank-name"><span class="legend-swatch" style="background:' + resolveVar(e.color, wrap) + '"></span>' + escapeHtml(e.emoji + ' ' + e.label) + '</span>' +
-      '<span class="tabular">' + fmtMoney(e.value) + ' <small>' + pct + '%</small></span></span>' +
+    return '<li class="cat-click" tabindex="0" data-cat-id="' + e.id + '"><span class="cat-rank-top"><span class="cat-rank-name"><span class="legend-swatch" style="background:' + resolveVar(e.color, wrap) + '"></span>' + escapeHtml(e.label) + '</span>' +
+      '<span class="cat-rank-val tabular">' + fmtMoney(e.value) + ' <small>' + pct + '%</small></span></span>' +
       '<span class="cat-rank-bar"><span style="width:' + pct + '%; background:' + resolveVar(e.color, wrap) + '"></span></span></li>';
   }).join('') + (entries.length > 7 ? '<li class="tx-meta">+ ' + (entries.length - 7) + ' categorias menores (veja na tabela)</li>' : '') + '</ol>';
   wrap.innerHTML = '<div class="donut-layout is-' + style + '">' + figure + rows + '</div>' +
@@ -143,7 +144,6 @@ export function renderDonut(){
       'Inclui ' + fmtMoney(proj.expExtra) + ' de contas fixas que ainda vão cair neste mês (' + proj.bills.map(function(o){ return escapeHtml(o.b.name) + ' ' + fmtMoney(o.amount); }).join(', ') + '), mesmo sem estarem lançadas. ' : 'Contas fixas já lançadas estão incluídas; não há nenhuma pendente neste mês. ') +
       'Compras no cartão entram no mês em que a fatura vence.</p>';
   wireTooltips(wrap, '.donut-seg, .tm-block');
-  if (wrap.closest('.card').offsetHeight) renderBarChart();
 }
 // Três jeitos de ver os gastos por categoria: rosca (com o total no meio), pizza e blocos (tamanho = valor).
 var DONUT_STYLES = ['rosca', 'pizza', 'blocos'];
@@ -228,26 +228,25 @@ function donutBlocks(entries, total, wrap){
     var q = rects[i], pct = Math.round(100 * e.value / total), big = q.w > 22 && q.h > 22, mid = q.w > 13 && q.h > 13;
     return '<div class="tm-block' + (big ? ' big' : mid ? ' mid' : '') + '" tabindex="0" style="color:' + inkOn(resolveVar(e.color, wrap)) + ';left:' + q.x.toFixed(2) + '%;top:' + (q.y / H * 100).toFixed(2) + '%;width:' + q.w.toFixed(2) + '%;height:' + (q.h / H * 100).toFixed(2) +
       '%;background:' + resolveVar(e.color, wrap) + '" data-cat-id="' + e.id + '" data-tip="' + e.tip + '">' +
-      '<span class="tm-emoji" aria-hidden="true">' + escapeHtml(e.emoji) + '</span>' + (big ? '<span class="tm-name">' + escapeHtml(e.label) + '</span>' : '') + (mid || big ? '<span class="tm-pct">' + pct + '%</span>' : '') + '</div>';
+      '<span class="tm-emoji" aria-hidden="true">' + categoryIcon(e.cat) + '</span>' + (big ? '<span class="tm-name">' + escapeHtml(e.label) + '</span>' : '') + (mid || big ? '<span class="tm-pct">' + pct + '%</span>' : '') + '</div>';
   }).join('') + '</div>';
 }
 
-// O gráfico de barras cresce para o cartão ficar da altura do vizinho (rosca), sem espaço vazio dentro.
+// O gráfico é desenhado na largura real do cartão (1 unidade = 1px), para o texto ter sempre o mesmo tamanho.
 export function renderBarChart(){
-  drawBars(0);
-  var wrap = document.getElementById('barWrap'), card = wrap.closest('.card'), sib = document.getElementById('donutWrap').closest('.card');
-  var svg = wrap.querySelector('.bar-svg');
-  if (!svg || !card.offsetHeight || !sib.offsetHeight) return;
-  card.style.alignSelf = 'start';   // altura natural do cartão, sem o esticar da grade
-  var a = card.getBoundingClientRect(), b = sib.getBoundingClientRect();
-  card.style.alignSelf = '';
-  if (Math.abs(a.top - b.top) > 6 || Math.abs(a.left - b.left) < 40) return;   // uma coluna só (celular)
-  var extra = b.height - a.height;
-  if (extra < 10) return;
-  var scale = svg.getBoundingClientRect().width / 340;
-  drawBars(Math.min(320, extra / scale));
+  var wrap = document.getElementById('barWrap');
+  if (!wrap._watch && typeof ResizeObserver === 'function'){
+    wrap._watch = new ResizeObserver(function(){ if (State.barView !== 'table' && wrap.clientWidth && Math.abs(wrap.clientWidth - (wrap._w || 0)) > 2) drawBars(); });
+    wrap._watch.observe(wrap);
+  }
+  drawBars();
 }
-function drawBars(extraH){
+// Passo redondo do eixo (1, 2, 2,5 ou 5 vezes uma potência de 10), com até 4 linhas.
+function niceStep(max){
+  var p = Math.pow(10, Math.floor(Math.log10(max / 4)));
+  return [1, 2, 2.5, 5, 10].map(function(k){ return k * p; }).filter(function(st){ return max / st <= 4; })[0];
+}
+function drawBars(){
   var wrap = document.getElementById('barWrap');
   setToggleLabel('bar');
   var n = State.barMonths, off = State.dashOffset || 0;
@@ -264,17 +263,19 @@ function drawBars(extraH){
       '</tbody></table>';
     return;
   }
-  var max = Math.max(1, Math.max.apply(null, data.map(function(d){ return Math.max(d.p.inc, d.p.exp); })));
-  var W = 340, H = 220 + (extraH || 0), padL = 40, padB = 34, padT = 16, padR = 6;
-  var plotW = W - padL - padR, plotH = H - padT - padB, groupW = plotW / data.length, barW = Math.min(22, groupW / 2.7);
-  var incColor = resolveVar('var(--cat-3)', wrap), expColor = resolveVar('var(--cat-8)', wrap), selColor = resolveVar('var(--brand)', wrap);
+  var step = niceStep(Math.max(1, Math.max.apply(null, data.map(function(d){ return Math.max(d.p.inc, d.p.exp); }))));
+  var max = step * Math.ceil(Math.max.apply(null, data.map(function(d){ return Math.max(d.p.inc, d.p.exp, step); })) / step - 1e-9);
+  var W = wrap._w = wrap.clientWidth || 640, small = W < 520, H = small ? 236 : 290, padL = small ? 44 : 54, padB = 44, padT = 10, padR = 2;
+  var plotW = W - padL - padR, plotH = H - padT - padB, groupW = plotW / data.length, barW = Math.min(26, groupW / 3);
+  var incColor = resolveVar('var(--in)', wrap), expColor = resolveVar('var(--out)', wrap), selColor = resolveVar('var(--text-primary)', wrap);
   var defs = '<defs>' +
     '<pattern id="hInc" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + incColor + '" opacity=".18"/><rect width="2" height="5" fill="' + incColor + '" opacity=".75"/></pattern>' +
     '<pattern id="hExp" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + expColor + '" opacity=".18"/><rect width="2" height="5" fill="' + expColor + '" opacity=".75"/></pattern></defs>';
-  var grid = [0, 0.5, 1].map(function(f){
+  var ticks = []; for (var v = 0; v <= max + step / 2; v += step) ticks.push(v / max);
+  var grid = ticks.map(function(f){
     var y = padT + plotH * (1 - f);
     return '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="var(--gridline)" stroke-width="1"></line>' +
-      '<text x="' + (padL - 6) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" style="fill:var(--text-muted)">' + compactMoney(max * f) + '</text>';
+      '<text class="money-tick" x="' + (padL - 10) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" style="fill:var(--text-muted)">' + compactMoney(max * f) + '</text>';
   }).join('');
   // Coluna com a ponta de cima arredondada (4px) e a base reta, apoiada na linha de base.
   function colPath(x, y, w, h, roundTop){
@@ -288,33 +289,32 @@ function drawBars(extraH){
     // O previsto fica em cima, com 2px de folga (a cor da superfície separa as partes).
     if (hExtra > 0.4) out += '<path class="bar-seg bar-forecast" style="--i:' + idx + '" data-label="' + escapeHtml(label + ' previsto · ' + d.full) + '" data-value="' + fmtMoney(extra) + '" d="' + colPath(x, y0 - hTot, barW, Math.max(0.5, hExtra - (hReg > 0.4 ? 2 : 0)), true) + '" fill="url(#' + hatch + ')"></path>';
     if (hTot <= 0.4) out += '<rect x="' + x + '" y="' + (y0 - 1.5) + '" width="' + barW + '" height="1.5" rx="1" fill="' + color + '" opacity=".4"></rect>';
-    // Rótulo só no mês escolhido (o resto fica nos eixos e nas dicas).
-    if (d.sel && val > 0) out += '<text class="bar-val" x="' + (x + barW / 2) + '" y="' + Math.max(padT + 8, y0 - hTot - 4) + '" text-anchor="middle" font-size="8.5" font-weight="600" style="fill:var(--text-secondary)">' + compactMoney(val) + '</text>';
     return out;
   }
   var groups = data.map(function(d, idx){
     var gx = padL + idx * groupW, cx = gx + groupW / 2, x1 = cx - barW - 1, x2 = cx + 1;
     var sub = d.now ? 'hoje' : d.p.forecast ? 'previsão' : "'" + d.year;
     return '<g class="bar-group' + (d.sel ? ' sel' : '') + '" data-off="' + d.off + '" >' +
-      '<rect class="bar-hit" x="' + gx + '" y="' + padT + '" width="' + groupW + '" height="' + (plotH + padB - 2) + '" rx="8" fill="' + (d.sel ? selColor : 'transparent') + '" fill-opacity="' + (d.sel ? '.08' : '0') + '"></rect>' +
+      '<rect class="bar-hit" x="' + gx + '" y="' + padT + '" width="' + groupW + '" height="' + (plotH + padB - 2) + '" rx="8" fill="' + (d.sel ? selColor : 'transparent') + '" fill-opacity="' + (d.sel ? '.06' : '0') + '"></rect>' +
       bar(x1, d.p.inc, d.p.incExtra, 'Ganhos', 'hInc', idx, incColor, d) + bar(x2, d.p.exp, d.p.expExtra, 'Seus gastos', 'hExp', idx, expColor, d) +
-      '<text x="' + cx + '" y="' + (H - 18) + '" text-anchor="middle" font-size="' + (n > 6 ? 8 : 10) + '" font-weight="' + (d.sel ? 700 : 500) + '" style="fill:' + (d.sel ? 'var(--text-primary)' : 'var(--text-secondary)') + '">' + d.label + '</text>' +
-      '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7.5" style="fill:var(--text-muted)">' + sub + '</text></g>';
+      '<text x="' + cx + '" y="' + (H - 23) + '" text-anchor="middle" font-size="' + (n > 6 && small ? 11 : 13) + '" font-weight="' + (d.sel ? 600 : 400) + '" style="fill:' + (d.sel ? 'var(--text-primary)' : 'var(--text-secondary)') + '">' + d.label + '</text>' +
+      (n > 6 && small && !d.now ? '' : '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" style="fill:var(--text-muted)">' + sub + '</text>') + '</g>';
   }).join('');
   var svg = '<svg class="bar-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Ganhos e gastos por mês. Para trocar de mês, use os botões de mês anterior e próximo.">' + defs + grid +
     '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="var(--baseline)" stroke-width="1"></line>' + groups + '</svg>';
   var legend = '<div class="legend">' +
     '<span class="legend-item"><span class="legend-swatch" style="background:' + incColor + '"></span>Ganhos</span>' +
     '<span class="legend-item"><span class="legend-swatch" style="background:' + expColor + '"></span>Seus gastos</span>' +
-    '<span class="legend-item"><span class="legend-swatch hatch"></span>Previsto (contas fixas e entradas esperadas)</span></div>';
+    '<span class="legend-item"><span class="legend-swatch hatch"></span>Previsto</span></div>';
   var sel = data.filter(function(d){ return d.sel; })[0];
   var cap = '';
   if (sel){
     var oth = monthOthers(sel.p.key), tot = money(sel.p.exp + oth), sMine = money(sel.p.inc - sel.p.exp), sAll = money(sel.p.inc - tot);
     function sv(v){ return '<strong class="' + (v < 0 ? 'neg-text' : 'pos-text') + '">' + fmtMoney(v) + '</strong>'; }
-    cap = '<p class="chart-note"><strong>' + escapeHtml(sel.full) + '</strong>: ganhos ' + fmtMoney(sel.p.inc) + ' · gastos ' + fmtMoney(tot) + (oth > 0.004 ? ' (seus ' + fmtMoney(sel.p.exp) + ')' : '') +
-      ' · saldo ' + sv(oth > 0.004 ? sAll : sMine) + (oth > 0.004 ? ' (se te devolverem: ' + sv(sMine) + ')' : '') + (sel.p.forecast ? ' · previsão' : '') + '</p>';
+    function fig(label, value, note){ return '<span class="fig"><span>' + label + '</span> ' + value + (note ? ' <small>' + note + '</small>' : '') + '</span>'; }
+    cap = '<p class="chart-note figs">' + fig('Ganhos', '<strong>' + fmtMoney(sel.p.inc) + '</strong>') + ' ' + fig('Gastos', '<strong>' + fmtMoney(tot) + '</strong>', oth > 0.004 ? 'seus ' + fmtMoney(sel.p.exp) : '') + ' ' +
+      fig('Saldo', sv(oth > 0.004 ? sAll : sMine), oth > 0.004 ? 'se te devolverem: ' + fmtMoney(sMine) : '') + ' <span class="figs-when">' + escapeHtml(sel.full) + (sel.p.forecast ? ', com a previsão' : '') + '</span></p>';
   }
-  wrap.innerHTML = svg + legend + cap;
+  wrap.innerHTML = cap + svg + legend;
   wireTooltips(wrap, '.bar-seg');
 }

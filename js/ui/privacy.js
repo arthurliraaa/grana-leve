@@ -54,6 +54,7 @@ export function valuesHidden(){ return !!getPrefs().hideValues; }
 export function syncPrivacy(){
   var on = valuesHidden();
   if (on) start(); else stop();
+  document.documentElement.classList.toggle('values-off', on);   // a escala dos gráficos (sem “R$”) some pelo estilo (frame.css)
   qsa('[data-hide-values]').forEach(function(b){
     var label = on ? 'Mostrar valores' : 'Esconder valores';
     b.innerHTML = icon(on ? 'eye-off' : 'eye'); b.setAttribute('aria-label', label); b.title = label;

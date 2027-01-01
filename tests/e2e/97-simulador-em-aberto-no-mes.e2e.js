@@ -37,7 +37,7 @@ L.run(async ({page}) => {
     u.cards[0].invoicePayments = {'2026-10': {amount: 900, date: '2026-11-02', accountId: 'a1'}};`, {card});
   await L.reload(page); await L.tab(page, 'dashboard'); await L.sleep(600);
   if (await L.modalOpen(page)) await L.closeModal(page);
-  const card1 = await L.text(page, '#summaryCards .sum-card:nth-child(2)');
+  const card1 = await L.text(page, '#sumCard2');
   const falta = Number((card1.match(/dos quais R\$\s*([\d.]+,\d{2}) são seus/) || [])[1].replace('.', '').replace(',', '.'));
   await L.tab(page, 'lancamentos'); await page.$eval('#segbtn-simular', e => e.click()); await L.sleep(300);
   await page.type('#simName', 'Teste'); await page.type('#simAmount', '10');

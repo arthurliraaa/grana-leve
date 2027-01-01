@@ -8,7 +8,8 @@ L.run(async ({page}) => {
   const small = () => page.evaluate(() => {
     const out = [];
     document.querySelectorAll('.btn, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea, .modal-x, .segmented button, .month-switch button').forEach(e => {
-      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      // Campo dentro de um rótulo ou de uma caixa de valor: o alvo do dedo é a caixa inteira.
+      const r = (e.closest('label, .money-input') || e).getBoundingClientRect(), cs = getComputedStyle(e);
       if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || e.closest('[hidden]') || e.offsetParent === null) return;
       if (r.height < 43.5) out.push((e.id || e.className || e.tagName) + ' ' + Math.round(r.height) + 'px');
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && parseFloat(cs.fontSize) < 16) out.push((e.id || e.tagName) + ' fonte ' + cs.fontSize);
@@ -16,7 +17,7 @@ L.run(async ({page}) => {
     return out;
   });
   L.section('Alvos de toque e fonte dos campos');
-  for (const t of ['dashboard', 'lancamentos', 'cartoes', 'limites', 'metas', 'dividas', 'receber', 'perfil']){
+  for (const t of ['dashboard', 'lancamentos', 'cartoes', 'limites', 'metas', 'dividas', 'receber', 'relatorios', 'perfil']){
     await L.tab(page, t); await L.sleep(200);
     const s = await small();
     L.ok(s.length === 0, t + ': botões e campos com 44 px e fonte 16 px' + (s.length ? ' → ' + s.slice(0, 5).join(', ') : ''));

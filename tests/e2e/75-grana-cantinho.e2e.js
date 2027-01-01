@@ -18,7 +18,7 @@ L.run(async ({page}) => {
     await L.tab(page, tab); await L.sleep(150);
     if (await hiddenNow()){ L.ok(false, 'o Grana some em ' + tab); }
   }
-  L.ok(!(await hiddenNow()), 'e continua no cantinho em Ganhos e gastos, Contas, Planejar, Metas e Perfil');
+  L.ok(!(await hiddenNow()), 'e continua no cantinho no Extrato, Contas, Planejar, Metas e Perfil');
   await L.tab(page, 'lancamentos');
   await page.waitForFunction(() => { const b = document.getElementById('granaCornerBubble'); return b && !b.hidden && b.textContent.length > 10; }, {timeout: 9000}).catch(() => {});
   const dica = await L.text(page, '#granaCornerBubble');

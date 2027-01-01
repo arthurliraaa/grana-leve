@@ -3,8 +3,9 @@
  * Parte da interface separada do app.js (veja o comentário no topo do app.js).
  */
 import {purchaseDateOf} from '../domain/transactions.js';
-import {todayKey, formatDateBr, formatDateFull, validDateStr, monthBounds, shiftMonthKey, addMonthsIso} from '../domain/dates.js';
-import {money, sumMoney, fmtMoney, splitAmount} from '../domain/money.js';
+import {todayKey, toDateKey, parseDate, formatDateBr, formatDateFull, validDateStr, monthBounds, shiftMonthKey, addMonthsIso} from '../domain/dates.js';
+import {money, sumMoney, fmtMoney, formatMoneyInput, splitAmount} from '../domain/money.js';
+import {frequentEntries} from '../domain/habits.js';
 import {findById} from '../domain/util.js';
 import * as Cats from '../domain/categories.js';
 import {CUSTOM_COLORS} from '../domain/categories.js';
@@ -24,6 +25,9 @@ import {renderAll, showTab, withPart} from './shell.js';
 import {State, accountName, budgetLimit, catBadge, catLabel, catOptions, categoryNameProblem, categorySelectHtml, wireCategorySuggestion, expandInstallments, expenseCategoryTotals, expenseCats, incomeCats, installmentGroups, invoiceStatus, k, sortTransactions} from './state.js';
 import {accountSelectHtml, addCategory, applyPayment, attachOthers, cardIdOf, fillSplitPair, splitHint, installExtrasHtml, installStepperHtml, installSummary, othersToast, paymentOptions, paymentValue, populateCategorySelect, readInstallExtras} from './tx-list.js';
 import {payPicker} from './pay-picker.js';
+import {catPicker} from './cat-picker.js';
+import {categoryIcon} from './icons.js';
+import {markFresh, showDone} from './motion.js';
 import {othersHtml, readOthers, wireOthers} from './tx-others.js';
 
 /* ---------- Popup de lançamento (botão + e edição) ---------- */
@@ -31,28 +35,42 @@ export function txModalBody(t, isEdit){
   var inst = isEdit && t.installment;
   var type = t.type || 'expense';
   function typeBtn(id, label){ return '<button type="button" data-type="' + id + '"' + (type === id ? ' class="active"' : '') + (inst ? ' disabled' : '') + '>' + label + '</button>'; }
-  return '<div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
-    '<div class="field"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (t.amount || '') + '"></span>' +
+  var today = todayKey(), date = t.date || today;
+  function dayBtn(iso, label){ return '<button type="button" class="chip" data-m-day="' + iso + '" aria-pressed="' + (date === iso) + '">' + label + '</button>'; }
+  return '<div class="lq-top"><div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
+      (isEdit ? '' : '<button type="button" class="btn btn-ghost lq-write" data-m-chat title="Escreva do seu jeito, como “gastei 30 no mercado”">' + icon('chat') + 'Escrever</button>') + '</div>' +
+    (isEdit || t.amount || t.description ? '' : againHtml()) +
+    '<div class="field lq-value"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00" value="' + (t.amount || '') + '"></span>' +
       (isEdit ? '' : '<button type="button" class="linklike sal-link" id="mSalaryLink" data-m-salary hidden>É salário? Calcular o líquido</button>') + '</div>' +
-    '<div class="field"><label for="mDesc">O que foi? (opcional)</label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
-    '<div class="field"><label for="mCategory">Categoria</label><select id="mCategory" name="category"></select><span class="field-hint" id="mCatHint" hidden></span></div>' +
+    '<div class="field"><label for="mDesc">O que foi? <span class="opt">(opcional)</span></label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" autocomplete="off" enterkeyhint="done" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
+    '<div class="field"><label for="mCategory">Categoria</label><select id="mCategory" name="category"></select><span class="field-hint" id="mCatHint" aria-live="polite" hidden></span></div>' +
     '<div class="field" id="mNewCatField" hidden><label for="mNewCat">Nome da nova categoria</label><input id="mNewCat" name="newCat" type="text" maxlength="30" placeholder="Ex: Pets, Academia"></div>' +
-    '<div class="field" id="mPayField"><label for="mPay">Forma de pagamento</label><select id="mPay" name="pay"' + (inst ? ' disabled' : '') + '></select></div>' +
+    '<div class="field" id="mPayField"><label for="mPay">Como pagou</label><select id="mPay" name="pay"' + (inst ? ' disabled' : '') + '></select></div>' +
     accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : undefined) +
-    (isEdit ? '' : '<div class="field" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
-    '<div class="field"><label for="mDate">Data</label><input id="mDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(t.date || todayKey()) + '"' + (inst ? ' disabled' : '') + '></div>' +
+    (isEdit ? '' : '<div class="field lq-install" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
+    '<div class="field"><label for="mDate">Quando</label><div class="lq-days">' + (inst ? '' : dayBtn(today, 'Hoje') + dayBtn(dayBefore(today), 'Ontem')) +
+      '<input id="mDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(date) + '"' + (inst ? ' disabled' : '') + '></div></div>' +
     // O que quase ninguém usa em todo lançamento fica junto, recolhido.
-    (isEdit ? '' : '<details class="more-options" id="mMore"><summary><span>Mais opções</span><span class="opt">dividir, pagar por alguém, duas formas</span></summary>') +
-    (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma (ex.: dois cartões)</span><span class="opt">opcional</span></summary>' +
+    (isEdit ? '' : '<details class="more-options" id="mMore"><summary><span>Mais opções</span><span class="opt">dividir, pagar por alguém</span></summary>') +
+    (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma</span><span class="opt">ex.: dois cartões</span></summary>' +
       '<div class="field"><label for="mAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="mAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
       '<div class="field"><label for="mPay2">Segunda forma de pagamento</label><select id="mPay2" name="pay2"></select></div>' +
       '<div class="field"><label for="mAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
       '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>' + othersHtml() + '</details>') +
-    (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, use o botão abaixo.</p>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-m-group style="justify-self:start">' + icon('edit') + 'Editar a compra inteira</button>' : '') +
-    (isEdit && t.type === 'expense' && !t.writeOff ? '<button type="button" class="btn btn-ghost btn-sm" data-m-reversal style="justify-self:start">' + icon('swap') + 'Registrar estorno</button>' : '') +
-    (isEdit ? '' : '<button type="button" class="linklike" data-m-chat style="justify-self:start">Prefere escrever? Lance pelo chat</button>');
+    (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, edite a compra inteira.</p>' : '') +
+    (inst || (isEdit && t.type === 'expense' && !t.writeOff) ? '<div class="lq-tools">' +
+      (inst ? '<button type="button" class="btn btn-ghost btn-sm" data-m-group>' + icon('edit') + 'Editar a compra inteira</button>' : '') +
+      (isEdit && t.type === 'expense' && !t.writeOff ? '<button type="button" class="btn btn-ghost btn-sm" data-m-reversal>' + icon('undo') + 'Registrar estorno</button>' : '') + '</div>' : '');
 }
+// Gastos que a pessoa costuma repetir: um toque preenche tudo e ela só confere e salva.
+function againHtml(){
+  var list = frequentEntries(State.transactions, todayKey());
+  if (!list.length) return '';
+  return '<div class="lq-again" id="mAgain" role="group" aria-label="Repetir um gasto de sempre"><span class="opt">Repetir</span>' + list.map(function(x){
+    return '<button type="button" class="chip" data-m-again="' + escapeHtml(x.last.id) + '"><span>' + escapeHtml(x.description || catLabel(x.category, 'expense')) + '</span> <span class="tabular">' + fmtMoney(x.amount) + '</span></button>';
+  }).join('') + '</div>';
+}
+function dayBefore(iso){ var d = parseDate(iso); d.setDate(d.getDate() - 1); return toDateKey(d); }
 
 export async function openTxModal(t){
   var isEdit = !!(t && t.id);
@@ -60,20 +78,27 @@ export async function openTxModal(t){
   var inst = isEdit && t.installment;
   var mType = t.type || 'expense';
   await openModal({
-    title: isEdit ? 'Editar lançamento' : 'Novo lançamento',
+    title: isEdit ? 'Editar lançamento' : 'Novo lançamento', cls: 'modal-entry',
     body: txModalBody(t, isEdit),
-    submitLabel: isEdit ? 'Salvar alterações' : 'Adicionar lançamento',
+    submitLabel: isEdit ? 'Salvar alterações' : 'Salvar gasto',
     onOpen: function(modal, close){
       var catSel = qs('#mCategory', modal), paySel = qs('#mPay', modal), instSel = qs('#mInstall', modal);
-      function syncNewCat(){ qs('#mNewCatField', modal).hidden = catSel.value !== '__new'; }
+      var cats = null, dateEl = qs('#mDate', modal), saveBtn = qs('.modal-actions [type=submit]', modal);
+      function syncNewCat(){ qs('#mNewCatField', modal).hidden = catSel.value !== '__new'; if (cats) cats.draw(); }
+      // O botão diz o que vai ser salvo ("Salvar gasto de R$ 30,00"): dá para conferir sem subir a tela.
+      function syncSave(){
+        if (isEdit || saveBtn.classList.contains('is-done')) return;
+        var v = money(qs('#mAmount', modal).value);
+        saveBtn.textContent = 'Salvar ' + (mType === 'income' ? 'ganho' : 'gasto') + (v > 0 ? ' de ' + fmtMoney(v) : '');
+      }
+      function syncDay(){ qsa('[data-m-day]', modal).forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-m-day') === dateEl.value)); }); }
       function fillCats(selected){
-        var list = mType === 'income' ? incomeCats() : expenseCats(), c = categorySelectHtml(mType, selected, true);
-        catSel.innerHTML = c.html;
-        if (!findById(list, selected)) catSel.value = c.first;
+        catSel.innerHTML = categorySelectHtml(mType, selected, true);
         syncNewCat();
       }
       // Lançamento novo: a categoria acompanha a descrição até a pessoa escolher outra.
       var resetSuggestion = isEdit ? null : wireCategorySuggestion(qs('#mDesc', modal), catSel, qs('#mCatHint', modal), function(){ return mType; });
+      if (!isEdit) qs('#mDesc', modal).addEventListener('input', syncNewCat);   // a sugestão troca o valor sem avisar: os botões acompanham
       function fillInstall(){
         if (instSel) qs('#mInstallHint', modal).textContent = installSummary(modal, 'mIx', clampInstall(instSel.value), money(qs('#mAmount', modal).value),
           qs('#mDate', modal).value, cardIdOf(paySel.value));
@@ -96,7 +121,9 @@ export async function openTxModal(t){
       }
       function sync(){
         var isExp = mType === 'expense';
+        syncSave();
         if (others) others.sync();
+        if (qs('#mAgain', modal)) qs('#mAgain', modal).hidden = !isExp;
         if (qs('#mSalaryLink', modal)) qs('#mSalaryLink', modal).hidden = isExp;   // ganho: calcular o líquido do salário (como no formulário da aba)
         qs('#mPayField', modal).hidden = !isExp;
         if (pay2Box) pay2Box.hidden = !isExp;
@@ -120,7 +147,13 @@ export async function openTxModal(t){
         pay2Sel.addEventListener('change', syncPay2);
       }
       payPicker(paySel); payPicker(pay2Sel);
-      fillCats(t.category); fillInstall(); sync();
+      fillCats(t.category); cats = catPicker(catSel, function(){ return mType; }); fillInstall(); sync();
+      qs('#mAmount', modal).addEventListener('input', syncSave);
+      dateEl.addEventListener('input', syncDay); dateEl.addEventListener('change', syncDay);
+      qsa('[data-m-day]', modal).forEach(function(b){ b.addEventListener('click', function(){
+        dateEl.value = b.getAttribute('data-m-day');
+        dateEl.dispatchEvent(new Event('input', {bubbles: true})); dateEl.dispatchEvent(new Event('change', {bubbles: true}));
+      }); });
       qs('#mType', modal).addEventListener('click', function(e){
         var b = e.target.closest('button[data-type]');
         if (!b || b.disabled) return;
@@ -130,6 +163,17 @@ export async function openTxModal(t){
         if (resetSuggestion){ resetSuggestion(); qs('#mDesc', modal).dispatchEvent(new Event('input')); }
       });
       catSel.addEventListener('change', syncNewCat);
+      var again = qs('#mAgain', modal);
+      if (again) again.addEventListener('click', function(e){
+        var b = e.target.closest('[data-m-again]'), last = b && findById(State.transactions, b.getAttribute('data-m-again'));
+        if (!last) return;
+        qsa('button', again).forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+        var amountEl = qs('#mAmount', modal), pay = paymentValue(last);
+        amountEl.value = formatMoneyInput(last.amount); qs('#mDesc', modal).value = last.description || '';
+        if (findById(payOpts, pay)){ paySel.value = pay; paySel.dispatchEvent(new Event('change', {bubbles: true})); }
+        if (findById(expenseCats(), last.category)){ catSel.value = last.category; catSel.dispatchEvent(new Event('change', {bubbles: true})); }
+        amountEl.dispatchEvent(new Event('input', {bubbles: true}));
+      });
       paySel.addEventListener('change', function(){
         if (paySel.value.indexOf('vale') === 0 && mType === 'expense') catSel.value = 'alimentacao';
         syncNewCat(); sync();
@@ -161,6 +205,7 @@ export async function openTxModal(t){
       var date = inst ? t.date : (form.date.value || todayKey());
       if (!validDateStr(date)) return {error:'Use uma data entre 1900 e 3000.'};
       var category = form.category.value;
+      if (!category){ var firstCat = qs('.cat-pick button', form); if (firstCat) firstCat.focus(); return {error: 'Escolha a categoria.'}; }
       if (category === '__new'){
         var made = await addCategory(form.newCat.value, mType);
         if (made.error) return made;
@@ -172,7 +217,8 @@ export async function openTxModal(t){
         if (form.pay.value === 'card:none') return {error:'Cadastre um cartão em “Contas e cartões” primeiro.'};
         applyPayment(tx, form.pay.value);
       }
-      if (isEdit){ await saveTxEdit(t, tx); return true; }
+      var btn = qs('.modal-actions [type=submit]', form);
+      if (isEdit){ await saveTxEdit(t, tx, btn); return true; }
       tx.createdAt = Date.now();
       var n = tx.paymentMethod === 'cartao' ? clampInstall(form.install.value) : 1;
       var ex = readInstallExtras(form, 'mIx', n, date, tx.cardId);
@@ -203,6 +249,8 @@ export async function openTxModal(t){
         shares = linked.shares;
       }
       var savedNow = await saveTransactions(parts);
+      await showDone(btn);
+      if (savedNow[0]) markFresh(savedNow[0].id);
       renderAll();
       if (shares || o.forOther) toast(othersToast(mType, tx, n, ex.start, shares, o.forOther));
       else if (tx2) toast('Gasto de ' + fmtMoney(money(amount + amount2)) + ' registrado em duas formas: ' + fmtMoney(amount) + ' + ' + fmtMoney(amount2) + '.');
@@ -369,7 +417,7 @@ export function splitAmountEqual(total, n, items){
 }
 
 // Na compra parcelada, categoria e descrição mudam em todas as parcelas; o valor muda só na parcela editada.
-export async function saveTxEdit(t, patch){
+export async function saveTxEdit(t, patch, btn){
   if (t.installment){
     var base = patch.description || catLabel(patch.category, 'expense');
     var group = State.transactions.filter(function(x){ return x.installment && x.installment.group === t.installment.group; });
@@ -387,6 +435,8 @@ export async function saveTxEdit(t, patch){
     Object.assign(t, patch);
   }
   sortTransactions();
+  await showDone(btn);
+  markFresh(t.id);
   renderAll();
   toast('Lançamento atualizado.');
 }
@@ -417,7 +467,7 @@ export async function manageCategories(){
   function editorHtml(){
     var e = editing;
     return '<div class="cat-editor" role="group" aria-label="' + (e.isNew ? 'Nova categoria' : 'Personalizar ' + escapeHtml(e.label)) + '">' +
-      '<div class="cat-editor-head"><span class="cat-badge cat-badge-lg" id="cePreview" style="--cat:' + escapeHtml(e.color) + '" aria-hidden="true">' + escapeHtml(e.emoji) + '</span>' +
+      '<div class="cat-editor-head"><span class="cat-badge cat-badge-lg" id="cePreview" style="--cat:' + escapeHtml(e.color) + '" aria-hidden="true">' + categoryIcon(e) + '</span>' +
         '<div class="field"><label for="ceName">Nome</label><input id="ceName" type="text" maxlength="30" value="' + escapeHtml(e.label) + '" placeholder="Ex: Pets, Academia"></div></div>' +
       '<fieldset class="picker"><legend>Emoji</legend><div class="emoji-grid">' + Cats.PICKER_EMOJIS.map(function(em){
           return '<button type="button" class="emoji-opt" data-emoji="' + em + '" aria-pressed="' + (em === e.emoji) + '" aria-label="Usar ' + em + '">' + em + '</button>';
@@ -442,7 +492,7 @@ export async function manageCategories(){
   }
   function bodyHtml(){
     return section('expense', 'Gastos') + section('income', 'Ganhos') +
-      '<p class="field-hint">A mesma categoria vale em “Ganhos e gastos” e em “Planejar gastos”. Ao excluir uma categoria criada por você, os lançamentos continuam guardados com o nome dela.</p>';
+      '<p class="field-hint">A mesma categoria vale no “Extrato” e no “Orçamento”. Ao excluir uma categoria criada por você, os lançamentos continuam guardados com o nome dela.</p>';
   }
   await openModal({
     title: 'Personalizar categorias', wide: true,
@@ -459,7 +509,7 @@ export async function manageCategories(){
       function setLook(patch){
         Object.assign(editing, patch);
         var prev = qs('#cePreview', body);
-        prev.textContent = editing.emoji;
+        prev.innerHTML = categoryIcon(editing);
         prev.style.setProperty('--cat', editing.color);
         qsa('.emoji-opt', body).forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-emoji') === editing.emoji)); });
         qsa('.color-opt', body).forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-color') === toHex(editing.color))); });
@@ -571,6 +621,8 @@ export function checkBudgetAlerts(newTx){
 export function showBudgetPopup(only, tries){
   var root = document.getElementById('modalRoot');
   if (!State.session || !root) return;
+  // No meio do tutorial, o aviso abriria por baixo dele: espera terminar.
+  if (document.body.classList.contains('tut-open')){ setTimeout(function(){ showBudgetPopup(only, tries); }, 1000); return; }
   // Já tem um popup aberto: espera um pouco em vez de fechar o outro.
   if (!root.hidden){ if ((tries || 0) < 20) setTimeout(function(){ showBudgetPopup(only, (tries || 0) + 1); }, 400); return; }
   var cur = monthBounds(0).key, prefs = getPrefs().budgetAlertSeen || {}, seen = prefs[cur] || {};
@@ -586,11 +638,11 @@ export function showBudgetPopup(only, tries){
   setPref('budgetAlertSeen', next);
   var over = alerts.filter(function(x){ return x.level === 'over'; }).length;
   openModal({
-    title: over ? 'Atenção ao planejamento' : 'Perto do limite do planejamento',
-    submitLabel: 'Ver planejamento', cancelLabel: 'Fechar',
-    body: '<p class="field-hint">Categorias deste mês que chegaram a ' + pctSet + '% do planejado ou passaram dele:</p><ul class="ba-list">' + alerts.map(function(x){
+    title: over ? 'Você passou do orçamento' : 'Perto do limite do orçamento',
+    submitLabel: 'Ver orçamento', cancelLabel: 'Fechar',
+    body: '<p class="field-hint">Categorias deste mês que chegaram a ' + pctSet + '% do limite ou passaram dele:</p><ul class="ba-list">' + alerts.map(function(x){
       var pct = Math.round(x.pct * 100);
-      return '<li class="ba-row ' + x.level + '"><span class="ba-name">' + icon('gauge') + escapeHtml(catLabel(x.cat, 'expense')) + '</span>' +
+      return '<li class="ba-row ' + x.level + '"><span class="ba-name">' + catBadge(x.cat, 'expense') + escapeHtml(catLabel(x.cat, 'expense')) + '</span>' +
         '<span class="tabular ba-val">' + (x.level === 'over' ? 'passou ' + fmtMoney(x.spent - x.limit) : 'restam ' + fmtMoney(x.limit - x.spent)) + ' · ' + pct + '%</span>' +
         '<span class="ba-bar"><span style="width:' + Math.min(100, pct) + '%"></span></span></li>';
     }).join('') + '</ul>',

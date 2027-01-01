@@ -31,7 +31,7 @@ L.run(async ({page}) => {
   L.ok(!d.cards[0].invoiceAdvances[key][0].covers, 'o padrão fica gravado sem marca');
   L.ok(/Do que falta, seu:\s*R\$\s?0,00/.test(await L.text(page, '#bankList .cc-invoice')) && /1\.813,40/.test(await L.text(page, '#bankList .cc-invoice .cc-left')), 'falta 1.813,40 e nada é seu');
   await L.tab(page, 'dashboard'); await L.sleep(300);
-  const card2 = await L.text(page, '#summaryCards .sum-card:nth-child(2)');
+  const card2 = await L.text(page, '#sumCard2');
   L.ok(/Falta pagar R\$\s?1\.813,40 neste mês, dos quais R\$\s?0,00 são seus/.test(card2), 'o Início se atualiza: nada do que falta é seu');
   const st = await L.text(page, '#monthStatus');
   L.ok(/sobram R\$\s?1\.953,02, ou R\$\s?3\.766,42 se te devolverem/.test(st), 'saldo: 5.000 − 1.233,58 − 1.813,40; com a devolução, 5.000 − 1.233,58');

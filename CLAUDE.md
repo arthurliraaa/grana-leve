@@ -35,11 +35,21 @@ desenvolvimento. Detalhes do produto no [README.md](README.md); regras de dinhei
   (rosca, pizza, blocos, barras, faturas, crédito × débito) + `dash-details.js` (popups de detalhe).
   `home-tab.js` reexporta os três, então `import ... from './home-tab.js'` continua valendo.
 - Conselhos: regras em `js/domain/advice.js`, tela em `js/ui/advice-tab.js` (card no Início e aba própria).
-- Simular (guia em Ganhos e gastos): conta em `js/domain/simulate.js`, tela em `js/ui/simulator.js`.
+- Simular (guia no Extrato): conta em `js/domain/simulate.js`, tela em `js/ui/simulator.js`.
 - Alertas do planejamento: `js/domain/budgets.js` (`budgetAlerts`, `monthBurn`, `alertPercent`) e o popup em
   `js/ui/tx-edit.js` (`showBudgetPopup`).
 - Os contratos das funções novas do domínio estão em `docs/CONTRATOS.md`; as regras de dinheiro, em
   `docs/regras-financeiras.md`.
+
+## Estilo (`css/`)
+- `css/style.css` só importa. `css/base.css` é o estilo antigo, numa camada (`layer(base)`): qualquer regra dos
+  outros arquivos ganha dele, inclusive das media queries dele. Componente refeito precisa das próprias regras
+  de celular. Não crescer o `base.css`: regra nova vai em `frame.css` (peças comuns e cores) ou no arquivo da parte
+  (`home`, `reports`, `statement`, `accounts`, `plan`, `more`, `windows`, `landing`).
+- Quebras: 900 px (menu lateral × barra de baixo), 1100 px (duas colunas) e 620 px (celular).
+- Ícones: desenhos em linha no começo do `index.html`, usados por `icon('nome')` e `js/ui/icons.js`. Nada de emoji
+  na interface, fora o que a pessoa escolheu numa categoria.
+- Movimento: `js/ui/motion.js`. Curto, com sentido e desligado para quem pede menos movimento.
 
 ## Como trabalhamos com vários agentes
 1. As tarefas ficam nos planos de `docs/auditorias/` (`auditoria-1.md`, `auditoria-2.md`): cada uma tem
@@ -47,7 +57,7 @@ desenvolvimento. Detalhes do produto no [README.md](README.md); regras de dinhei
 2. Contratos entre camadas ficam escritos antes da implementação (funções do `domain`, colunas
    do banco), em `docs/CONTRATOS.md`.
 3. Edição em paralelo só entre tarefas sem arquivo em comum, cada agente em seu worktree.
-   `js/ui/home-tab.js`, `commitments-tab.js`, `shell.js` e `css/style.css` são grandes e disputados:
+   `js/ui/home-tab.js`, `commitments-tab.js`, `shell.js` e `css/frame.css` são grandes ou disputados:
    **um agente por vez** neles.
 4. Fluxo: planner → (aprovação do usuário) → donos das camadas → reviewer → qa.
 5. Estado entre sessões: lista `work_state` do claude-mem + status nos planos de `docs/auditorias/`.
