@@ -13,9 +13,9 @@
 // tem conta (visitor) e para quem já usa (member); go: para onde o botão leva quem já usa (nome aceito por showTab).
 export var KB = [
   {id: 'lancar', topic: 'Lançar gastos e ganhos', go: {label: 'Lançar agora', screen: 'lancamentos'},
-    q: ['como lanço um gasto', 'como anoto uma despesa', 'registrar um ganho', 'adicionar uma compra', 'escrever gastei 30 no mercado', 'anotar o que eu paguei', 'cadastrar uma entrada de dinheiro', 'botão de mais para lançar'],
+    q: ['como lanço um gasto', 'como anoto uma despesa', 'registrar um ganho', 'adicionar uma compra', 'escrever gastei 30 no mercado', 'anotar o que eu paguei', 'cadastrar uma entrada de dinheiro', 'botão de mais para lançar', 'digitar os centavos'],
     visitor: 'É bem rápido: você escreve do seu jeito, como “gastei 30 no mercado”, e eu entendo o valor, a categoria e a data. Você só confere e salva. Também dá para preencher o formulário.',
-    member: 'Toque no + (ou em “Lançar gasto ou ganho”). Dá para escrever do seu jeito, como “gastei 30 no mercado”: o app entende e você confere antes de salvar.'},
+    member: 'Toque no + (ou em “Lançar gasto ou ganho”). No valor, digite só os números, como no app do banco: 1250 vira 12,50. Também dá para escrever do seu jeito, como “gastei 30 no mercado”: o app entende e você confere antes de salvar.'},
   {id: 'cartoes', topic: 'Cartões e faturas', go: {label: 'Ver cartões', screen: 'cartoes'},
     q: ['como funciona o cartão de crédito', 'fatura do cartão', 'dia de fechamento e vencimento', 'limite do cartão', 'compra parcelada no cartão', 'pagar a fatura', 'quanto falta pagar da fatura', 'minha parte da fatura', 'compras parceladas no cartão', 'parcelas do cartão de crédito', 'o app entende o fechamento do cartão'],
     visitor: 'Você cadastra o cartão com o dia de fechamento e de vencimento, e o app separa cada compra na fatura certa, controla as parcelas, o limite usado e quanto falta pagar. Dá até para ver só a sua parte quando alguém usa o seu cartão.',

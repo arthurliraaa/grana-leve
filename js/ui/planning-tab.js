@@ -184,7 +184,7 @@ export function renderBudgets(){
           avg3 > 0 && !locked ? '<button type="button" class="linklike" data-budget-suggest="' + escapeHtml(c.id) + '" data-amount="' + sug + '">Usar ' + fmtMoney(sug) + '</button>' : '') + '</div>' +
       (limit > 0 ? '<div class="br-bar" role="img" aria-label="' + pctTxt + ' do limite usado, ' + statusLabel[status] + '"><span class="progress"><span class="' + status + '" style="width:' + Math.min(100, pct * 100) + '%"></span></span><em>' + pctTxt + '</em></div>' : '') +
       '<div class="br-figs"><span><strong class="tabular">' + fmtMoney(spent) + '</strong> ' + (limit > 0 ? 'de' : locked ? 'gastos, limite:' : 'gastos, limite de') + '</span>' +
-        '<span class="money-input sm"><span>R$</span><input class="tabular" type="text" data-money autocomplete="off" inputmode="decimal" data-budget-cat="' + escapeHtml(c.id) + '" value="' + (limit || '') + '" placeholder="' + (locked ? 'nenhum' : 'sem limite') + '"' + (locked ? ' disabled' : '') + ' aria-label="Quanto quero gastar com ' + escapeHtml(c.label) + '"></span></div>' +
+        '<span class="money-input sm"><span>R$</span><input class="tabular" type="text" data-money autocomplete="off" inputmode="numeric" data-budget-cat="' + escapeHtml(c.id) + '" value="' + (limit || '') + '" placeholder="' + (locked ? 'nenhum' : 'sem limite') + '"' + (locked ? ' disabled' : '') + ' aria-label="Quanto quero gastar com ' + escapeHtml(c.label) + '"></span></div>' +
       (catTx.length ? '<details class="bc-details"><summary><span>Ver ' + catTx.length + (catTx.length === 1 ? ' lançamento' : ' lançamentos') + icon('chevron-right') + '</span><small>' + avgTxt + '</small></summary><div class="bc-list">' + catTx.map(txRowHtml).join('') + '</div></details>' :
         '<p class="bc-empty">Nenhum lançamento neste mês' + (avgTxt ? ', ' + avgTxt : '') + '.</p>') +
       '</div></div>';
@@ -392,7 +392,7 @@ function goalCardHtml(g){
     if (remindDate) menu.push('<button type="button" data-goal-calendar="'+g.id+'">' + icon('calendar') + 'Lembrete no Google Agenda</button>');
     menu.push('<button type="button" class="danger" data-goal-del="'+g.id+'">' + icon('trash') + 'Excluir</button>');
     actions = (status === 'concluidas' ? '<span class="status-pill good">' + icon('check') + 'Meta concluída</span>' :
-        '<form class="deposit-form" data-goal-deposit="'+g.id+'"><span class="money-input sm"><span>R$</span><input type="text" data-money autocomplete="off" inputmode="decimal" name="amount" placeholder="0,00" aria-label="Valor para guardar em ' + escapeHtml(g.name) + '"></span><button class="btn btn-primary btn-sm" type="submit">Guardar</button></form>') +
+        '<form class="deposit-form" data-goal-deposit="'+g.id+'"><span class="money-input sm"><span>R$</span><input type="text" data-money autocomplete="off" inputmode="numeric" name="amount" placeholder="0,00" aria-label="Valor para guardar em ' + escapeHtml(g.name) + '"></span><button class="btn btn-primary btn-sm" type="submit">Guardar</button></form>') +
       moreMenu(menu);
   }
   var hasMoves = Array.isArray(g.moves) && g.moves.length, done = status === 'concluidas', pctTxt = Math.floor(pct * 100) + '%';
@@ -515,8 +515,8 @@ function wireNoTarget(box, field){
 export function goalFormBody(g){
   return '<div class="field"><label for="egName">Nome da meta</label><input id="egName" name="name" type="text" maxlength="50" value="' + escapeHtml(g.name) + '"></div>' +
     '<label class="check"><input type="checkbox" id="egNoTarget" name="noTarget"' + (Goals.hasTarget(g) ? '' : ' checked') + '> Sem valor alvo (só ir juntando o que der)</label>' +
-    '<div class="field" id="egTargetField"' + (Goals.hasTarget(g) ? '' : ' hidden') + '><label for="egTarget">Valor alvo</label><span class="money-input"><span>R$</span><input id="egTarget" name="target" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (Goals.hasTarget(g) ? g.targetAmount : '') + '"></span></div>' +
-    '<div class="field"><label for="egCurrent">Já guardado</label><span class="money-input"><span>R$</span><input id="egCurrent" name="current" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (g.currentAmount||0) + '"></span>' +
+    '<div class="field" id="egTargetField"' + (Goals.hasTarget(g) ? '' : ' hidden') + '><label for="egTarget">Valor alvo</label><span class="money-input"><span>R$</span><input id="egTarget" name="target" type="text" data-money autocomplete="off" inputmode="numeric" value="' + (Goals.hasTarget(g) ? g.targetAmount : '') + '"></span></div>' +
+    '<div class="field"><label for="egCurrent">Já guardado</label><span class="money-input"><span>R$</span><input id="egCurrent" name="current" type="text" data-money autocomplete="off" inputmode="numeric" value="' + (g.currentAmount||0) + '"></span>' +
       '<span class="field-hint">Para registrar o que guardou ou rendeu, prefira “Guardar” e “Registrar rendimento”: com as datas, a previsão fica certa.</span></div>' +
     investmentFieldsHtml('eg', g) +
     '<label class="check"><input type="checkbox" id="egNoDate" name="noDate"' + (g.targetDate ? '' : ' checked') + '> Sem prazo (sem data para chegar)</label>' +
@@ -591,7 +591,7 @@ async function askGoalMove(id, kind){
   var a = await openModal({
     title: 'Retirar dinheiro da meta', submitLabel: 'Retirar',
     body: '<p>Quanto você tirou de “' + escapeHtml(g.name) + '”? Hoje ela tem ' + fmtMoney(g.currentAmount || 0) + '.</p>' +
-      '<div class="field"><label for="gwAmount">Valor retirado</label><span class="money-input"><span>R$</span><input id="gwAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
+      '<div class="field"><label for="gwAmount">Valor retirado</label><span class="money-input"><span>R$</span><input id="gwAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric"></span></div>' +
       '<fieldset class="radio-group"><legend>Para que foi?</legend>' +
         '<label class="check"><input type="radio" name="purpose" value="meta" checked> Para o objetivo da meta (por exemplo, pagar a viagem)</label>' +
         '<label class="check"><input type="radio" name="purpose" value="outro"> Para outra coisa (fora do objetivo)</label></fieldset>' +

@@ -40,7 +40,7 @@ export function txModalBody(t, isEdit){
   return '<div class="lq-top"><div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
       (isEdit ? '' : '<button type="button" class="btn btn-ghost lq-write" data-m-chat title="Escreva do seu jeito, como “gastei 30 no mercado”">' + icon('chat') + 'Escrever</button>') + '</div>' +
     (isEdit || t.amount || t.description ? '' : againHtml()) +
-    '<div class="field lq-value"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00" value="' + (t.amount || '') + '"></span>' +
+    '<div class="field lq-value"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00" value="' + (t.amount || '') + '"></span>' +
       (isEdit ? '' : '<button type="button" class="linklike sal-link" id="mSalaryLink" data-m-salary hidden>É salário? Calcular o líquido</button>') + '</div>' +
     '<div class="field"><label for="mDesc">O que foi? <span class="opt">(opcional)</span></label><input id="mDesc" name="desc" type="text" maxlength="80" placeholder="Ex: mercado da semana" autocomplete="off" enterkeyhint="done" value="' + escapeHtml(inst ? t.installment.baseDescription : (t.description || '')) + '"></div>' +
     '<div class="field"><label for="mCategory">Categoria</label><select id="mCategory" name="category"></select><span class="field-hint" id="mCatHint" aria-live="polite" hidden></span></div>' +
@@ -53,9 +53,9 @@ export function txModalBody(t, isEdit){
     // O que quase ninguém usa em todo lançamento fica junto, recolhido.
     (isEdit ? '' : '<details class="more-options" id="mMore"><summary><span>Mais opções</span><span class="opt">dividir, pagar por alguém</span></summary>') +
     (isEdit ? '' : '<details class="more-options" id="mPay2Box"><summary><span>Pagar com mais de uma forma</span><span class="opt">ex.: dois cartões</span></summary>' +
-      '<div class="field"><label for="mAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="mAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
+      '<div class="field"><label for="mAmount1">Quanto vai na primeira forma</label><span class="money-input"><span>R$</span><input id="mAmount1" name="amount1" type="text" data-money autocomplete="off" inputmode="numeric"></span></div>' +
       '<div class="field"><label for="mPay2">Segunda forma de pagamento</label><select id="mPay2" name="pay2"></select></div>' +
-      '<div class="field"><label for="mAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="decimal"></span><span class="field-hint tabular" id="mPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
+      '<div class="field"><label for="mAmount2">Quanto vai na segunda forma</label><span class="money-input"><span>R$</span><input id="mAmount2" name="amount2" type="text" data-money autocomplete="off" inputmode="numeric"></span><span class="field-hint tabular" id="mPay2Hint">Informe quanto vai em uma das formas: a outra recebe o que sobrar do total.</span></div>' +
       '<div class="field" id="mInstall2Field" hidden><label for="mInstall2">Parcelas na segunda</label>' + installStepperHtml('mInstall2', 'install2') + '</div></details>' + othersHtml() + '</details>') +
     (inst ? '<p class="field-hint">Parcela ' + t.installment.n + ' de ' + t.installment.total + '. Categoria e descrição mudam em todas as parcelas; o valor muda só nesta (ex.: juros). Para mudar o total, o número de parcelas, o cartão ou a data, ou para dividir os valores igualmente de novo, edite a compra inteira.</p>' : '') +
     (inst || (isEdit && t.type === 'expense' && !t.writeOff) ? '<div class="lq-tools">' +
@@ -296,7 +296,7 @@ export async function reverseTx(id){
         (hasWhole ? '' : '<label class="check"><input type="radio" name="how" value="each" checked> Parcela por parcela: só o que já foi cobrado</label>') +
         '<label class="check"><input type="radio" name="how" value="once"' + (hasWhole ? ' checked' : '') + '> A compra toda de uma vez, numa fatura só: as parcelas que faltam continuam sendo cobradas</label></fieldset>' +
         '<p class="field-hint rv-once-hint" hidden>O crédito de <strong>' + fmtMoney(toGo) + '</strong> entra na fatura escolhida. O que passar do valor dela abate as próximas, e as ' + future.length + ' parcela(s) que faltam (' + fmtMoney(futureTotal) + ') continuam aparecendo nas faturas, como o banco mostra.</p>' : '') +
-      '<div class="field"><label for="rvAmount" id="rvAmountLbl">Valor estornado' + (t.installment ? ' das parcelas já cobradas' : '') + '</label><span class="money-input"><span>R$</span><input id="rvAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + money(Math.max(0, base)) + '"></span>' +
+      '<div class="field"><label for="rvAmount" id="rvAmountLbl">Valor estornado' + (t.installment ? ' das parcelas já cobradas' : '') + '</label><span class="money-input"><span>R$</span><input id="rvAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + money(Math.max(0, base)) + '"></span>' +
         '<span class="field-hint">Estorno parcial? Informe só o que voltou.</span></div>' +
       '<div class="field"><label for="rvDate">Data do estorno</label><input id="rvDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + today + '"></div>' +
       (card ? '<div class="field"><label for="rvInv">Em qual fatura o estorno aparece?</label><select id="rvInv" name="inv">' + optionsHtml(keys, invoiceKeyFor(today, card)) + '</select>' +
@@ -370,7 +370,7 @@ export async function editInstallmentGroup(groupId){
     body: '<div class="field"><label for="gDesc">Descrição</label><input id="gDesc" name="desc" type="text" maxlength="80" value="' + escapeHtml(g.name) + '"></div>' +
       '<div class="field"><label for="gCat">Categoria</label><select id="gCat" name="cat">' + optionsHtml(catOptions(expenseCats()), g.category) + '</select></div>' +
       '<div class="field"><label for="gCard">Cartão</label><select id="gCard" name="card">' + optionsHtml(cards, g.cardId) + '</select></div>' +
-      '<div class="field"><label for="gAmount">Valor</label><span class="money-input"><span>R$</span><input id="gAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + g.totalAmount + '"></span></div>' +
+      '<div class="field"><label for="gAmount">Valor</label><span class="money-input"><span>R$</span><input id="gAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + g.totalAmount + '"></span></div>' +
       '<div class="field"><label for="gInstall">Parcelas</label>' + installStepperHtml('gInstall', 'install') + '<span class="field-hint tabular" id="gHint"></span>' + installExtrasHtml('gIx') + '</div>' +
       '<div class="field"><label for="gDate">Data da compra</label><input id="gDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(purchaseDate) + '">' +
         '<span class="field-hint">As parcelas que já venceram contam como pagas, pela data da compra e pelo cartão.</span></div>' +
@@ -676,7 +676,7 @@ export async function advanceInstallments(groupId){
         '<label class="check"><input type="radio" name="disc" value="sim"> Sim</label>' +
         '<label class="check"><input type="radio" name="disc" value="nao" checked> Não</label>' +
       '</fieldset>' +
-      '<div class="field" id="advPaidField" hidden><label for="advPaid">Quanto você pagou?</label><span class="money-input"><span>R$</span><input id="advPaid" name="paid" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
+      '<div class="field" id="advPaidField" hidden><label for="advPaid">Quanto você pagou?</label><span class="money-input"><span>R$</span><input id="advPaid" name="paid" type="text" data-money autocomplete="off" inputmode="numeric"></span></div>' +
       '<div class="tip-box" id="advTip"><strong>Dica: veja se compensa.</strong> Sem desconto, adiantar não gera economia: o dinheiro sai antes e deixa de render até a data das parcelas. Costuma valer a pena só se você precisa liberar limite do cartão. Se a compra tem juros, peça o abatimento: o Código de Defesa do Consumidor (art. 52, §2º) garante a redução proporcional dos juros para quem antecipa o pagamento.</div>' +
       '<p class="field-hint">O valor pago entra na fatura atual do cartão' + (g.card ? ' ' + escapeHtml(g.card.name) : '') + '.</p>',
     submitLabel: 'Adiantar',

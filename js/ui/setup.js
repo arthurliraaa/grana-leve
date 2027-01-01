@@ -29,9 +29,9 @@ function bankBody(){
     '<p class="field-hint">Cadastre cada banco onde você tem conta ou cartão de crédito. Com o cartão, o app monta as faturas sozinho e mostra quanto sobra depois de pagá-las. Dá para adicionar vários e editar tudo depois em Contas e cartões.</p>' +
     '<div class="field"><label for="sbName">Nome do banco</label><input id="sbName" name="name" type="text" maxlength="30" autocomplete="off" placeholder="Ex: Nubank, Itaú, Caixa"></div>' +
     '<label class="check setup-switch"><span>Tenho conta neste banco</span><input type="checkbox" class="switch" name="hasAcc" checked></label>' +
-    '<div class="field" data-sb="acc"><label for="sbBalance">Saldo atual da conta</label><span class="money-input"><span>R$</span><input id="sbBalance" name="balance" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
+    '<div class="field" data-sb="acc"><label for="sbBalance">Saldo atual da conta</label><span class="money-input"><span>R$</span><input id="sbBalance" name="balance" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span></div>' +
     '<label class="check setup-switch"><span>Tenho cartão de crédito neste banco</span><input type="checkbox" class="switch" name="hasCard"></label>' +
-    '<div data-sb="card" hidden><div class="field"><label for="sbLimit">Limite do cartão</label><span class="money-input"><span>R$</span><input id="sbLimit" name="limit" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
+    '<div data-sb="card" hidden><div class="field"><label for="sbLimit">Limite do cartão</label><span class="money-input"><span>R$</span><input id="sbLimit" name="limit" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span></div>' +
       '<div class="sc-grid"><div class="field"><label for="sbClosing">Dia em que a fatura fecha</label><input id="sbClosing" name="closing" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 3"></div>' +
       '<div class="field"><label for="sbDue">Dia em que vence</label><input id="sbDue" name="due" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 10"></div></div>' +
       '<span class="field-hint">Os dias estão na fatura ou no app do banco.</span></div>' +

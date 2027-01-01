@@ -49,7 +49,7 @@ export var TIPS_GROW = [
 // Primeiros passos, na ordem em que fazem sentido: [título, explicação, área do app].
 export var HOW_TO_STEPS = [
   ['Cadastre seus bancos e cartões', 'Em “Contas e cartões”, informe o saldo de hoje de cada conta e, se tiver, o cartão de crédito com limite, dia de fechamento e de vencimento. Assim o app sabe quanto você tem e em qual fatura cada compra cai.', 'cartoes'],
-  ['Anote o que entra e o que sai', 'Toque no + (ou escreva no chat, como “gastei 30 no mercado”). Digite o valor como no banco (1.500,00), diga o que foi (a categoria vem sugerida) e como pagou. Comprou parcelado no cartão? Escolha o número de parcelas.', 'lancamentos'],
+  ['Anote o que entra e o que sai', 'Toque no + (ou escreva no chat, como “gastei 30 no mercado”). Digite só os números do valor, como no app do banco (1250 vira 12,50), diga o que foi (a categoria vem sugerida) e como pagou. Comprou parcelado no cartão? Escolha o número de parcelas.', 'lancamentos'],
   ['Cadastre as contas de todo mês', 'Em “Contas fixas”, coloque luz, água, internet, aluguel e assinaturas. No dia de cada uma, o gasto entra sozinho; se o valor mudar (luz, água), é só ajustar naquele mês.', 'fixas'],
   ['Planeje e guarde', 'No “Orçamento”, diga quanto quer gastar por categoria. Em “Metas”, crie objetivos e use “Guardar” sempre que separar dinheiro: o app mostra quanto guardar por mês e quando você chega lá.', 'limites'],
   ['Acompanhe pelo Início', 'A primeira tela resume o mês numa frase, mostra os próximos pagamentos e quantas parcelas já foram pagas e quantas faltam. Toque em um item para ir direto à área dele.', 'dashboard']

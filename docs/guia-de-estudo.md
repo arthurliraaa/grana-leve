@@ -201,6 +201,7 @@ t.length              // 21
 🔎 **No projeto:**
 - `escapeHtml` em `js/ui/dom.js` troca `<`, `>`, `&` e aspas por códigos seguros. Veja a Lição 13: isso protege o app de ataques.
 - `parseMoneyText` em `js/domain/money.js` entende `"1.500,00"`, `"R$ 1.500"` e `"32.50"` com regex. Leia o comentário, depois as linhas.
+- `typeMoney`, no mesmo arquivo, faz o valor entrar pelos centavos como no app do banco (`1250` vira `12,50`); `js/ui/money-input.js` liga isso em todos os campos com `data-money`.
 - `js/domain/parser.js` é o leitor de "gastei 30 no mercado": vai pegar números e palavras com os mesmos truques.
 
 ✍️ Escreva `/^\d{2}\/\d{2}\/\d{4}$/.test('17/11/2026')` e depois com `'17-11-2026'`.

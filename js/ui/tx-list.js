@@ -22,6 +22,7 @@ import {Store} from '../data/store.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {qs, qsa, csvCell, optionsHtml, icon, saveFile, toast, escapeHtml, autoFocus} from './dom.js';
 import {openModal} from './modal.js';
+import {setMoneyMode} from './money-input.js';
 import {countMoney, isFresh, markFresh} from './motion.js';
 import {PAYMENT_LABELS} from './constants.js';
 import {paymentLabel, txRowHtml} from './home-tab.js';
@@ -199,7 +200,7 @@ export function syncTxFormVisibility(){
 // Uma linha “pessoa + parte” da divisão (a mesma no formulário da aba e no popup do +).
 export function splitRowHtml(i){
   return '<input class="sp-name" type="text" list="peopleList" autocomplete="off" maxlength="60" placeholder="Nome" aria-label="Nome da pessoa ' + i + '">' +
-    '<span class="money-input"><span class="sp-unit">R$</span><input class="sp-val" type="text" data-money autocomplete="off" inputmode="decimal" aria-label="Parte da pessoa ' + i + '"></span>' +
+    '<span class="money-input"><span class="sp-unit">R$</span><input class="sp-val" type="text" data-money autocomplete="off" inputmode="numeric" aria-label="Parte da pessoa ' + i + '"></span>' +
     '<button type="button" class="tx-del" data-sp-del aria-label="Remover pessoa ' + i + '" title="Remover">' + icon('trash') + '</button>';
 }
 export function splitSummaryText(total, list, pct){
@@ -218,7 +219,10 @@ export function addSplitRow(){
   return row;
 }
 export function splitPercent(){ return qs('input[name=txSplitMode]:checked').value === 'pct'; }
-export function syncSplitUnits(){ qsa('#txSplitRows .sp-unit').forEach(function(u){ u.textContent = splitPercent() ? '%' : 'R$'; }); }
+export function syncSplitUnits(){
+  qsa('#txSplitRows .sp-unit').forEach(function(u){ u.textContent = splitPercent() ? '%' : 'R$'; });
+  qsa('#txSplitRows .sp-val').forEach(function(el){ setMoneyMode(el, splitPercent()); });
+}
 export function splitTotal(){
   var n = document.getElementById('txPayment').value.indexOf('card:') === 0 ? clampInstall(document.getElementById('txInstall').value) : 1;
   return Tx.purchaseTotal(money(document.getElementById('txAmount').value), n, readInstallExtras(document, 'txIx', n).per);

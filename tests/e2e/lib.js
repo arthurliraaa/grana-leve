@@ -1,6 +1,7 @@
 // Utilitários dos testes E2E do Grana Leve (puppeteer-core + Chrome instalado no sistema).
 import puppeteer from 'puppeteer-core';
 import {existsSync} from 'node:fs';
+import {parseMoneyText} from '../../js/domain/money.js';
 
 // Relógio dos testes: começa sempre em 17/11/2026 às 12h (e anda normalmente a partir daí), no teste e no navegador.
 // Assim o resultado não depende do dia em que a bateria roda (fechamento de fatura, fim de mês...).
@@ -79,6 +80,12 @@ export async function signup(page, opts = {}){
   return email;
 }
 // Formulários de cadastro ficam recolhidos: antes de digitar ou clicar num campo escondido, toca no botão que abre.
+// Nos campos de dinheiro os números entram pelos centavos, como no app do banco: para R$ 100,00 a pessoa tecla 10000. Os testes continuam
+// escrevendo o valor em reais ('100', '1.500', '32,50'), e aqui ele vira as teclas.
+export function moneyKeys(text){
+  const v = parseMoneyText(text);
+  return v === '' || v === 'NaN' ? text : (v.startsWith('-') ? '-' : '') + Math.round(Math.abs(Number(v)) * 100);
+}
 function openFormsLikeAPerson(page){
   for (const act of ['type', 'click']){
     const original = page[act].bind(page);
@@ -90,6 +97,7 @@ function openFormsLikeAPerson(page){
         document.querySelector('[data-toggle-form="' + box.id + '"]').click(); return true;
       }, sel);
       if (opened) await sleep(500);   // a página rola até o formulário
+      if (act === 'type' && await page.$eval(sel, el => el.matches('input[data-money]:not([data-money="pct"])')).catch(() => false)) rest[0] = moneyKeys(rest[0]);
       return original(sel, ...rest);
     };
   }

@@ -168,7 +168,7 @@ export async function openReconcile(cardId, key){
     submitLabel: null, cancelLabel: 'Fechar', wide: true,
     onSubmit: function(){ return {keepOpen: true}; },   // Enter no campo do total não fecha
     body: '<p class="field-hint">Fatura de ' + Cards.invoiceLabel(key, card) + ' · vence ' + formatDateBr(Cards.invoiceDates(key, card).due) + '</p>' +
-      '<div id="rcManualHead"><div class="field"><label for="rcBank">Total da fatura no banco</label><span class="money-input"><span>R$</span><input id="rcBank" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div></div>' +
+      '<div id="rcManualHead"><div class="field"><label for="rcBank">Total da fatura no banco</label><span class="money-input"><span>R$</span><input id="rcBank" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span></div></div>' +
       '<div class="field rc-file"><label for="rcFile">Ou deixe o app comparar: escolha a fatura do banco</label><input id="rcFile" type="file" accept=".ofx,.qfx,.csv,.txt,.pdf,text/csv,application/x-ofx,application/pdf">' +
         '<span class="field-hint">PDF, OFX ou CSV (o OFX e o CSV são mais precisos). O arquivo é lido só neste aparelho.</span></div>' +
       '<div class="field" id="rcPassField" hidden><label for="rcPass">Este PDF tem senha</label><div class="is-pass"><input id="rcPass" type="password" autocomplete="off" placeholder="Senha do PDF"><button type="button" class="btn btn-ghost btn-sm" id="rcPassBtn">Abrir</button></div></div>' +

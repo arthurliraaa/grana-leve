@@ -3,7 +3,7 @@ import * as L from './lib.js';
 
 L.run(async ({page}) => {
   // Substitui o conteúdo do campo (seleciona tudo e digita), como a pessoa faria.
-  const typeIn = async (sel, txt) => { await page.$eval(sel, e => { e.focus(); e.select(); }); await page.keyboard.type(txt); };
+  const typeIn = async (sel, txt) => { await page.$eval(sel, e => { e.focus(); e.select(); }); await page.keyboard.type(L.moneyKeys(txt)); };
   await L.signup(page);
   await L.addCard(page, 'Cartão Azul', 2000, 28, 5);
   await L.addCard(page, 'Cartão Roxo', 1000, 28, 5);

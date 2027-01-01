@@ -12,7 +12,7 @@ L.run(async ({page}) => {
   L.ok(nav.every(n => areas.includes(n)), 'explica cada área do menu (' + nav.join(', ') + ')');
   L.ok(/Eu devo/.test(guide) && /Me devem/.test(guide) && /contas que se repetem/i.test(guide), 'fala de Eu devo / Me devem e de Contas fixas');
   L.ok(!/\bPainel\b/.test(guide) && !/só neste navegador/i.test(guide), 'sem nomes antigos (Painel) nem informação que não vale para todos');
-  L.ok(/1\.500,00/.test(guide) && /⋯/.test(guide) && /1 hora/.test(guide), 'dicas das novidades: valor no formato do banco, menu ⋯ e link de senha');
+  L.ok(/1250 vira 12,50/.test(guide) && /⋯/.test(guide) && /1 hora/.test(guide), 'dicas das novidades: valor no formato do banco, menu ⋯ e link de senha');
   await page.click('#howTo [data-go="fixas"]'); await L.sleep(200);
   L.ok(!(await page.$eval('#tab-fixas', el => el.hidden)), '“Ir para Contas fixas” abre a área');
 

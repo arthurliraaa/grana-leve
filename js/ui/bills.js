@@ -206,7 +206,7 @@ export async function payBill(id, key){
   var a = await openModal({
     title: 'Lançar ' + b.name,
     body: '<p>Vencimento de ' + monthLabelOf(key) + ': ' + formatDateFull(o.date) + '.</p>' +
-      '<div class="field"><label for="bpAmount">Valor</label><span class="money-input"><span>R$</span><input id="bpAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + o.amount + '"></span>' +
+      '<div class="field"><label for="bpAmount">Valor</label><span class="money-input"><span>R$</span><input id="bpAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + o.amount + '"></span>' +
         '<span class="field-hint">Conta que muda todo mês (luz, água)? Ajuste aqui o valor desta vez.</span></div>' +
       '<label class="check" id="bpKeepField" hidden><input type="checkbox" name="keep"> Usar este valor nos próximos meses também</label>' +
       '<div class="field"><label for="bpDate">Data</label><input id="bpDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + date + '"></div>' +
@@ -293,7 +293,7 @@ async function editBill(id){
       '<div class="field"><label for="beDay">Dia do pagamento (ou da compra no cartão)</label><input id="beDay" name="day" type="number" min="1" max="31" value="' + b.dueDay + '"></div>' +
       '<div class="field"><label for="bePay">Forma de pagamento</label><select id="bePay" name="pay">' + optionsHtml(ctx.paymentOptions().filter(function(x){ return x.id !== 'card:none'; }), b.pay) + '</select></div>' +
       '<fieldset class="brand-fieldset"><legend>Mudar o valor</legend>' +
-        '<div class="field"><label for="beAmount">Novo valor</label><span class="money-input"><span>R$</span><input id="beAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + billAmountFor(b, cur) + '"></span></div>' +
+        '<div class="field"><label for="beAmount">Novo valor</label><span class="money-input"><span>R$</span><input id="beAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + billAmountFor(b, cur) + '"></span></div>' +
         '<div class="field"><label for="beFrom">A partir de</label><input id="beFrom" name="from" type="month" value="' + cur + '"></div>' +
         '<p class="field-hint">Os meses anteriores continuam com o valor antigo.</p></fieldset>',
     submitLabel: 'Salvar',

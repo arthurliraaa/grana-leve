@@ -6,6 +6,7 @@
 import {money, fmtMoney} from '../domain/money.js';
 import {qs, qsa, autoFocus} from './dom.js';
 import {splitRowHtml, splitSummaryText} from './tx-list.js';
+import {setMoneyMode} from './money-input.js';
 
 export function othersHtml(){
   return '<details class="more-options" id="mOthers" hidden>' +
@@ -36,7 +37,7 @@ export function wireOthers(modal, ctx){
   var box = qs('#mOthers', modal), forOther = qs('#mForOther', modal), split = qs('#mSplit', modal);
   var rows = qs('#mSplitRows', modal);
   function pct(){ return qs('input[name=mSplitMode]:checked', modal).value === 'pct'; }
-  function units(){ qsa('.sp-unit', rows).forEach(function(u){ u.textContent = pct() ? '%' : 'R$'; }); }
+  function units(){ qsa('.sp-unit', rows).forEach(function(u){ u.textContent = pct() ? '%' : 'R$'; }); qsa('.sp-val', rows).forEach(function(el){ setMoneyMode(el, pct()); }); }
   function addRow(){
     var row = document.createElement('div');
     row.className = 'split-row';

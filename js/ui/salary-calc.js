@@ -12,6 +12,7 @@ import {getPrefs, setPref} from '../data/session.js';
 import {markSynced} from './synced-prefs.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast, autoFocus} from './dom.js';
 import {openModal, confirmAction} from './modal.js';
+import {setMoneyMode} from './money-input.js';
 import {renderSalaryNotice} from './home-tab.js';
 
 var GROSS_LABEL = {clt: 'Salário bruto (o da carteira)', servidor: 'Salário bruto', mei: 'Quanto você fatura por mês', autonomo: 'Quanto você recebe por mês',
@@ -37,7 +38,7 @@ export function createJob(name){ var s = addJob(jobsState(), name || ''); saveJo
 function netOfProfile(p){ var r = netSalary(Object.assign({}, p, {h50: 0, h100: 0, sobreaviso: 0})); return {gross: r.gross, fixedNet: r.fixedNet}; }
 // Todos os empregos: [{id, name, gross, fixedNet}] e os totais.
 export function jobsSummary(){ return summarizeJobs(jobsState(), netOfProfile); }
-function num(v){ var n = Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
+function num(v){ return Number(v) || 0; }   // os campos com data-money já devolvem "1250.5"
 function typesOf(kind){ return kind === 'bonus' ? BONUS_TYPES : DISCOUNT_TYPES; }
 function metaOf(kind, id){ return typesOf(kind).filter(function(t){ return t.id === id; })[0] || {}; }
 function typeOptions(kind, sel){ return typesOf(kind).map(function(t){ return '<option value="' + t.id + '"' + (t.id === sel ? ' selected' : '') + '>' + escapeHtml(t.label) + '</option>'; }).join(''); }
@@ -47,12 +48,12 @@ function typeOptions(kind, sel){ return typesOf(kind).map(function(t){ return '<
 function benefitPanelHtml(d){
   var now = new Date(), days = workdaysInMonth(now.getFullYear(), now.getMonth()), f = function(v){ return v === undefined || v === '' ? '' : String(v).replace('.', ','); };
   return '<div class="sc-d-ben">' +
-    '<div class="sc-ben-vt field"><label>Passagem por dia (ida e volta)</label><span class="money-input"><span>R$</span><input class="sc-b-daily" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + f(d.daily) + '"></span></div>' +
+    '<div class="sc-ben-vt field"><label>Passagem por dia (ida e volta)</label><span class="money-input"><span>R$</span><input class="sc-b-daily" type="text" data-money inputmode="numeric" autocomplete="off" placeholder="0,00" value="' + f(d.daily) + '"></span></div>' +
     '<div class="sc-ben-vt field"><label>Dias de uso no mês</label><input class="sc-b-days" type="number" min="0" max="31" step="1" value="' + days + '"></div>' +
     '<div class="sc-ben-vt field"><label>Desconto de até (% do salário)</label><input class="sc-b-pct-vt" type="number" min="0" max="100" step="0.5" value="' + (d.type === 'vt' && d.pct !== undefined ? d.pct : 6) + '"></div>' +
-    '<div class="sc-ben-other field"><label>Valor recebido no mês</label><span class="money-input"><span>R$</span><input class="sc-b-recv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + f(d.type !== 'vt' ? d.benefit : '') + '"></span></div>' +
+    '<div class="sc-ben-other field"><label>Valor recebido no mês</label><span class="money-input"><span>R$</span><input class="sc-b-recv" type="text" data-money inputmode="numeric" autocomplete="off" placeholder="0,00" value="' + f(d.type !== 'vt' ? d.benefit : '') + '"></span></div>' +
     '<div class="sc-ben-other field"><label>Desconto do benefício (%)</label><input class="sc-b-pct" type="number" min="0" max="100" step="0.5" value="' + (d.type !== 'vt' && d.pct !== undefined ? d.pct : 20) + '"></div>' +
-    '<div class="sc-ben-day field"><label>Cobrado no mês (R$)</label><span class="money-input"><span>R$</span><input class="sc-p-charged" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + f(d.charged) + '"></span></div>' +
+    '<div class="sc-ben-day field"><label>Cobrado no mês (R$)</label><span class="money-input"><span>R$</span><input class="sc-p-charged" type="text" data-money inputmode="numeric" autocomplete="off" placeholder="0,00" value="' + f(d.charged) + '"></span></div>' +
     '<div class="sc-ben-day field"><label>Em quantos dias de uso</label><input class="sc-p-ref" type="number" min="1" max="31" step="1" value="' + (d.refDays || days) + '"></div>' +
     '<div class="sc-ben-day field"><label>Dias de uso deste mês</label><input class="sc-p-days" type="number" min="0" max="31" step="1" value="' + days + '"></div>' +
     '<p class="sc-d-calc field-hint" aria-live="polite"></p></div>';
@@ -62,7 +63,7 @@ function rowHtml(kind, d){
   d = d || {type: bonus ? 'homeoffice' : 'vt', mode: 'fixed', value: '', varies: bonus ? !!metaOf(kind, 'homeoffice').varies : false};
   var meta = metaOf(kind, d.type), taxable = d.taxable === undefined ? meta.taxable !== false : !!d.taxable;
   return '<div class="sc-disc-row" data-kind="' + kind + '"><select class="sc-d-type" aria-label="' + (bonus ? 'Tipo de ganho extra' : 'Tipo de desconto') + '">' + typeOptions(kind, d.type) + '</select>' +
-    '<span class="money-input sc-d-val"><input class="sc-d-value" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor" value="' + (d.value === '' || d.value === undefined ? '' : String(d.value).replace('.', ',')) + '">' +
+    '<span class="money-input sc-d-val"><input class="sc-d-value" type="text" data-money' + (d.mode === 'pct' ? '="pct" inputmode="numeric"' : ' inputmode="numeric"') + ' autocomplete="off" placeholder="0,00" aria-label="Valor" value="' + (d.value === '' || d.value === undefined ? '' : String(d.value).replace('.', ',')) + '">' +
     '<select class="sc-d-mode" aria-label="Em reais, porcentagem ou pelo benefício"><option value="fixed"' + (d.mode === 'fixed' || !d.mode ? ' selected' : '') + '>R$</option><option value="pct"' + (d.mode === 'pct' ? ' selected' : '') + '>%</option>' + (bonus ? '' : '<option value="perday"' + (d.mode === 'perday' ? ' selected' : '') + '>por dias do mês</option><option value="benefit"' + (d.mode === 'benefit' ? ' selected' : '') + '>pelo benefício</option>') + '</select></span>' +
     (bonus ? '' : benefitPanelHtml(d)) +
     '<p class="sc-d-eq" aria-live="polite"></p>' +
@@ -88,7 +89,7 @@ function bodyHtml(config){
     (config && config.confirm ? '' : jobBarHtml()) +
     '<div class="field"><label for="scRegime">Como você trabalha</label><select id="scRegime" name="regime">' + optionsHtml(REGIMES, p.regime || 'clt') + '</select></div>' +
     '<div class="sc-grid">' +
-      '<div class="field"><label for="scGross" id="scGrossLbl">Salário bruto</label><span class="money-input"><span>R$</span><input id="scGross" name="gross" type="text" data-money autocomplete="off" inputmode="decimal"></span></div>' +
+      '<div class="field"><label for="scGross" id="scGrossLbl">Salário bruto</label><span class="money-input"><span>R$</span><input id="scGross" name="gross" type="text" data-money autocomplete="off" inputmode="numeric"></span></div>' +
       '<div class="field" data-for="servidor"><label for="scRpps">Previdência do servidor (%)</label><input id="scRpps" name="rpps" type="number" min="0" max="25" step="0.5" value="' + (p.rpps === undefined ? 14 : p.rpps) + '"></div>' +
       '<div class="field" data-for="mei"><label for="scMei">Sua atividade</label><select id="scMei" name="mei">' + optionsHtml([{id: 'services', label: 'Serviços'}, {id: 'commerce', label: 'Comércio ou indústria'}, {id: 'both', label: 'Comércio e serviços'}], p.meiKind || 'services') + '</select></div>' +
       '<div class="field" data-for="autonomo"><label for="scInss">INSS</label><select id="scInss" name="inss">' + optionsHtml([{id: 'normal', label: 'Contribuo (20%, até o teto)'}, {id: 'simplificado', label: 'Plano simplificado (11% do salário mínimo)'}, {id: 'none', label: 'Não contribuo'}], p.inssKind || 'normal') + '</select></div>' +
@@ -113,15 +114,15 @@ function bodyHtml(config){
       '<div class="field"><label for="scSa">Horas de sobreaviso</label><input id="scSa" name="sa" type="number" min="0" max="800" step="1" placeholder="0"></div>' +
       '<div class="field"><label for="scSaMode">Quanto paga cada hora de sobreaviso</label><select id="scSaMode" name="samode">' + optionsHtml(ON_CALL_MODES, p.onCallMode || 'third') + '</select></div>' +
       '<div class="field" data-sa="pct"><label for="scSaPct">Porcentagem da hora normal (%)</label><input id="scSaPct" name="sapct" type="number" min="0" max="1000" step="1" placeholder="Ex.: 50" value="' + (p.onCallMode === 'pct' && p.onCallValue ? p.onCallValue : '') + '"></div>' +
-      '<div class="field" data-sa="value"><label for="scSaVal">Valor por hora de sobreaviso</label><span class="money-input"><span>R$</span><input id="scSaVal" name="saval" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
+      '<div class="field" data-sa="value"><label for="scSaVal">Valor por hora de sobreaviso</label><span class="money-input"><span>R$</span><input id="scSaVal" name="saval" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span></div>' +
       '<div class="field"><label for="scWork">Dias de trabalho no mês</label><input id="scWork" name="work" type="number" min="1" max="31" step="1" placeholder="25"></div>' +
       '<div class="field"><label for="scRest">Domingos e feriados (repouso)</label><input id="scRest" name="rest" type="number" min="0" max="12" step="1" placeholder="5"></div></div>' +
       '<label class="check"><input type="checkbox" name="dsr" checked> Incluir o repouso semanal remunerado (DSR) sobre as horas extras</label></div></details>' +
     '<details class="sc-extra" data-for="clt,servidor"><summary>13º salário e férias <span class="opt" id="scExtraSum"></span></summary><div class="sc-extra-body">' +
-      '<div class="field"><label for="scTV">Já sabe o valor do 13º? <span class="opt">(bruto, opcional)</span></label><span class="money-input"><span>R$</span><input id="scTV" name="tv" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span>' +
+      '<div class="field"><label for="scTV">Já sabe o valor do 13º? <span class="opt">(bruto, opcional)</span></label><span class="money-input"><span>R$</span><input id="scTV" name="tv" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span>' +
         '<span class="field-hint">Não sabe a média de horas extras e adicionais? Informe aqui o valor do 13º inteiro (as duas parcelas somadas, antes dos descontos): ele vale no lugar do cálculo pelos meses e pela média abaixo.</span></div>' +
       '<div class="sc-grid"><div class="field"><label for="scTM">Meses trabalhados no ano (13º)</label><input id="scTM" name="tm" type="number" min="0" max="12" step="1" placeholder="12"></div>' +
-      '<div class="field"><label for="scVA">Média mensal de extras e adicionais</label><span class="money-input"><span>R$</span><input id="scVA" name="va" type="text" data-money autocomplete="off" inputmode="decimal" placeholder="0,00"></span></div>' +
+      '<div class="field"><label for="scVA">Média mensal de extras e adicionais</label><span class="money-input"><span>R$</span><input id="scVA" name="va" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00"></span></div>' +
       '<div class="field"><label for="scVD">Dias de férias</label><input id="scVD" name="vd" type="number" min="1" max="30" step="1" placeholder="30"></div>' +
       '<label class="check sc-vs"><input type="checkbox" name="vs"> Vender 10 dias (abono pecuniário)</label></div>' +
       '<p class="field-hint">Horas extras, adicionais e comissões entram no 13º e nas férias pela média do ano: informe a média mensal.</p>' +
@@ -144,6 +145,7 @@ function readRows(form, kind){
 // Mostra/esconde o que depende do tipo e do modo da linha (o modo “pelo benefício” só existe para vale-transporte e vale-refeição).
 function applyRow(row, gross){
   // Quanto o valor informado representa do salário (em %) ou em reais, para entender o desconto ou o ganho do mês.
+  setMoneyMode(qs('.sc-d-value', row), qs('.sc-d-mode', row).value === 'pct');
   var mode0 = qs('.sc-d-mode', row).value, v0 = num(qs('.sc-d-value', row).value), eq = qs('.sc-d-eq', row);
   if (mode0 === 'benefit' || mode0 === 'perday' || !(v0 > 0) || !(gross > 0)) eq.textContent = '';
   else eq.textContent = mode0 === 'pct' ? 'Equivale a ' + fmtMoney(gross * v0 / 100) + ' neste salário.' : 'Equivale a ' + String(Math.round(v0 / gross * 10000) / 100).replace('.', ',') + '% do salário.';

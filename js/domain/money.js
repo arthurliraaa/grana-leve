@@ -64,3 +64,14 @@ export function formatMoneyInput(v){
   var n = typeof v === 'number' ? v : Number(v);
   return isFinite(n) && String(v).trim() !== '' ? inputFmt.format(n) : String(v);
 }
+// Digitar como no app do banco: os números entram pelos centavos ("1" -> "0,01", "1250" -> "12,50"). Recebe o texto do campo e o
+// que foi teclado ('back' apaga o último número, '-' troca o sinal) e devolve o texto novo. Tudo apagado volta a '' (vazio não é zero).
+var MAX_DIGITS = 12;
+export function typeMoney(text, keys){
+  var back = keys === 'back', all = String(text) + (back ? '' : keys);
+  var sign = (all.match(/-/g) || []).length % 2 ? '-' : '', digits = all.replace(/\D/g, '');
+  if (back) digits = digits.slice(0, -1);
+  var cents = Number(digits.replace(/^0+/, '').slice(0, MAX_DIGITS));
+  if (!digits || (back && !cents)) return back && !/\d/.test(text) ? '' : sign;
+  return sign + inputFmt.format(fromCents(cents));
+}

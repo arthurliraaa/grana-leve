@@ -57,7 +57,7 @@ L.run(async ({page}) => {
   L.ok(/Sem gastos nos últimos 3 meses \(\d+\): Moradia/.test(await L.text(page, '#budgetList .budget-more summary')), 'as nunca usadas ficam recolhidas, com os nomes');
   await page.click('#budgetList .budget-more summary'); await L.sleep(100);
   await page.$eval('[data-budget-cat="moradia"]', el => { el.focus(); });
-  await page.keyboard.type('900'); await page.keyboard.press('Tab'); await L.sleep(250);
+  await page.keyboard.type(L.moneyKeys('900')); await page.keyboard.press('Tab'); await L.sleep(250);
   const vis2 = await page.$$eval('#budgetList > .budget-row [data-budget-cat]', is => is.map(i => i.getAttribute('data-budget-cat')));
   L.ok(vis2.includes('moradia'), 'pôr um limite numa categoria recolhida faz ela aparecer');
 });

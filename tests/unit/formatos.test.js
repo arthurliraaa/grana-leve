@@ -65,3 +65,31 @@ test('CSV: fórmula vira texto e quebras de linha ficam entre aspas', () => {
   assert.equal(csvCell('diz "oi"'), '"diz ""oi"""');
   assert.equal(csvCell(null), '');
 });
+
+test('digitar valor como no app do banco: os números entram pelos centavos', async () => {
+  const {typeMoney} = await import('../../js/domain/money.js');
+  const typed = keys => keys.split('').reduce((text, k) => typeMoney(text, k), '');
+  assert.deepEqual(['1', '12', '125', '1250', '125000', '123456789'].map(typed), ['0,01', '0,12', '1,25', '12,50', '1.250,00', '1.234.567,89']);
+  assert.equal(typed('0'), '0,00', 'zero digitado é um valor (limite zerado, conta sem saldo)');
+  assert.equal(typed('005'), '0,05');
+  assert.equal(typed('32,50'), '32,50', 'quem digita a vírgula chega ao mesmo valor');
+  assert.equal(typed('1.500,00'), '1.500,00');
+  assert.equal(typed('9'.repeat(20)), '9.999.999.999,99', 'para de crescer em vez de perder precisão');
+});
+
+test('digitar valor como no banco: apagar, sinal e texto pronto', async () => {
+  const {typeMoney} = await import('../../js/domain/money.js');
+  assert.equal(typeMoney('12,50', 'back'), '1,25');
+  assert.equal(typeMoney('1.000,00', 'back'), '100,00');
+  assert.equal(typeMoney('0,05', 'back'), '', 'apagou tudo: o campo volta a ficar vazio, e não com zero');
+  assert.equal(typeMoney('', 'back'), '');
+  assert.equal(typeMoney('', '-'), '-');
+  assert.equal(typeMoney('-', '5'), '-0,05');
+  assert.equal(typeMoney('20,00', '-'), '-20,00');
+  assert.equal(typeMoney('-20,00', '-'), '20,00');
+  assert.equal(typeMoney('-0,05', 'back'), '-');
+  assert.equal(typeMoney('-', 'back'), '');
+  assert.equal(typeMoney('', 'abc'), '', 'letras não contam');
+  assert.equal(typeMoney('1.500,00', ''), '1.500,00', 'refazer o mesmo texto não muda o valor');
+  for (const c of [1, 9, 10, 99, 100, 101, 1999, 2999, 110, 57, 29, 100000, 123456789]) assert.equal(Number(parseMoneyText(typeMoney('', String(c)))), c / 100, 'centavos ' + c);
+});

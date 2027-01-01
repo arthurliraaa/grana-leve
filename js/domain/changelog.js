@@ -5,6 +5,9 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2027-01-02', title: 'Digite o valor como no app do banco', items: [
+    {title: 'Os números entram pelos centavos', go: 'lancamentos', text: 'Nos campos de dinheiro, digite só os números: 1250 vira 12,50 e 5000 vira 50,00. Não precisa mais da vírgula, e apagar tira o último número.'}
+  ]},
   {id: '2027-01-01', title: 'O Grana Leve está de cara nova', items: [
     {title: 'Visual novo, com tudo que já tinha', go: 'dashboard', text: 'No celular, a barra de baixo tem Início, Extrato, o + para lançar, Cartões e Mais. Em Mais ficam metas, limites, compromissos, relatórios e o resto.'},
     {title: 'Anote até sem internet', go: 'lancamentos', text: 'Com o app já aberto uma vez no aparelho, o que você lançar sem conexão fica guardado e é enviado quando ela voltar.'},

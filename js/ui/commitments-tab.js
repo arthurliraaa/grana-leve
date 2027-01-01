@@ -205,7 +205,7 @@ export async function payDebt(id){
     title: 'Registrar pagamento',
     body: '<p>“' + escapeHtml(d.name) + '”: faltam ' + fmtMoney(remaining) + (per ? ' (cerca de ' + maxN + ' parcela(s) de ' + fmtMoney(per) + ')' : '') + '.</p>' +
       (per ? '<div class="field"><label for="dpN">Quantas parcelas você pagou?</label>' + installStepperHtml('dpN', 'n') + '</div>' : '') +
-      '<div class="field"><label for="dpAmount">Valor pago</label><span class="money-input"><span>R$</span><input id="dpAmount" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + money(per ? Math.min(per, remaining) : remaining) + '"></span>' +
+      '<div class="field"><label for="dpAmount">Valor pago</label><span class="money-input"><span>R$</span><input id="dpAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + money(per ? Math.min(per, remaining) : remaining) + '"></span>' +
         (per ? '<span class="field-hint">Muda sozinho com o número de parcelas; ajuste se pagou com juros ou desconto.</span>' : '') + '</div>' +
       accountSelectHtml('dpAcc', 'acc', 'De onde saiu o dinheiro?') +
       '<label class="check"><input type="checkbox" name="expense" checked> Contar como gasto do mês (categoria Dívidas)</label>' +
@@ -301,7 +301,7 @@ export async function editDebt(id){
       '<div class="field"><label for="edCreditor">A quem você deve</label><input id="edCreditor" name="creditor" type="text" list="peopleList" autocomplete="off" maxlength="50" value="' + escapeHtml(d.creditor || '') + '" placeholder="Ex: Banco X, João">' +
         '<span class="field-hint">As dívidas com o mesmo nome ficam juntas, com o total que você deve a cada um.</span></div>' +
       '<div class="field"><label for="edKind">Tipo</label><select id="edKind" name="kind">' + optionsHtml(DEBT_KINDS, d.kind) + '</select></div>' +
-      '<div class="field"><label for="edMonthly">Parcela mensal (opcional)</label><span class="money-input"><span>R$</span><input id="edMonthly" name="monthly" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (Number(d.monthlyPayment) || '') + '"></span></div>',
+      '<div class="field"><label for="edMonthly">Parcela mensal (opcional)</label><span class="money-input"><span>R$</span><input id="edMonthly" name="monthly" type="text" data-money autocomplete="off" inputmode="numeric" value="' + (Number(d.monthlyPayment) || '') + '"></span></div>',
     onSubmit: function(form){
       var name = form.name.value.trim();
       if (!name) return {error: 'Informe o nome da dívida.'};
@@ -618,7 +618,7 @@ export async function receiveReceivable(id){
           '<label class="check"><input type="radio" name="mode" value="parcela" checked> Valor da parcela (' + fmtMoney(suggested) + ')</label>' +
           '<label class="check"><input type="radio" name="mode" value="outro"> Outro valor (a mais, a menos ou várias parcelas)</label>' +
         '</fieldset>' : '') +
-      '<div class="field" id="rcvOtherField"' + (info ? ' hidden' : '') + '><label for="rcvOther">Valor recebido</label><span class="money-input"><span>R$</span><input id="rcvOther" name="amount" type="text" data-money autocomplete="off" inputmode="decimal" value="' + (info ? '' : remaining) + '"></span></div>' +
+      '<div class="field" id="rcvOtherField"' + (info ? ' hidden' : '') + '><label for="rcvOther">Valor recebido</label><span class="money-input"><span>R$</span><input id="rcvOther" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" value="' + (info ? '' : remaining) + '"></span></div>' +
       (State.accounts.length ? accountSelectHtml('rcvAcc', 'acc', 'Para onde foi o dinheiro?') : '') +
       '<fieldset class="radio-group"><legend>Como contar?</legend>' +
         '<label class="check"><input type="radio" name="as" value="refund"' + (refundDefault ? ' checked' : '') + '> Devolução: é dinheiro meu voltando (empréstimo ou algo que paguei pela pessoa). Não conta como ganho.</label>' +
