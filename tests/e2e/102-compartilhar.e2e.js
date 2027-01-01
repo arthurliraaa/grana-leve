@@ -3,24 +3,25 @@ import * as L from './lib.js';
 
 const OFX = 'OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>260<ACCTID>123<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>' +
   '<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261110<TRNAMT>-45.90<FITID>a1<MEMO>PADARIA CENTRAL</STMTTRN></BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>';
-// O mesmo POST que o sistema faz ao compartilhar (a página não pode enviar formulários, então vai por fetch) e a tela que ele abre.
+// Como o celular faz: abre uma página nova com um POST (de fora do app, que não pode enviar formulários). Assim vale até com a página anterior
+// ainda sem service worker no comando, o que acontece quando ela abriu no meio da instalação.
 async function share(page, o){
-  const to = await page.evaluate(async x => {
-    const f = new FormData();
-    if (x.text) f.append('texto', x.text);
-    if (x.file) f.append('arquivo', new File([x.file], x.name, {type: 'application/octet-stream'}));
-    const r = await fetch('./compartilhar', {method: 'POST', body: f, redirect: 'manual'});
-    return r.type;
-  }, o);
-  L.ok(to === 'opaqueredirect', 'o app recebe e redireciona');
-  await page.goto('about:blank'); await page.goto(L.BASE + '#/compartilhado', {waitUntil: 'domcontentloaded'}); await L.sleep(1500);
+  await page.goto('about:blank');
+  await page.setContent('<form method="post" enctype="multipart/form-data" action="' + L.BASE + 'compartilhar"><input name="texto"><input type="file" name="arquivo"></form>');
+  const [res] = await Promise.all([page.waitForNavigation({waitUntil: 'domcontentloaded'}), page.evaluate(x => {
+    const f = document.querySelector('form');
+    f.texto.value = x.text || '';
+    if (x.file){ const d = new DataTransfer(); d.items.add(new File([x.file], x.name, {type: 'application/octet-stream'})); f.arquivo.files = d.files; }
+    f.submit();
+  }, o)]);
+  L.ok(!!res && res.ok() && new URL(page.url()).pathname === new URL(L.BASE).pathname, 'o app recebe e abre');
+  await L.sleep(1500);
 }
 const left = page => page.evaluate(() => caches.has('grana-leve-share'));
 
 L.run(async ({page}) => {
   await L.signup(page);
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await L.sleep(500);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 
   L.section('Texto do banco');
   await share(page, {text: 'Compra aprovada no cartão final 1234 R$ 58,90 em PADARIA CENTRAL'});

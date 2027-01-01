@@ -21,7 +21,7 @@ L.run(async ({page}) => {
   await page.click('#pfNameForm button[type=submit]'); await L.sleep(100);
   L.ok(/Informe um nome/.test(await L.text(page, '#pfNameMsg')), 'nome vazio é recusado');
   await page.type('#pfName', 'Beatriz Souza');
-  await L.sleep(350);   // a trava de toque repetido (busy.js) ignora um segundo envio do mesmo formulário em menos de ~150 ms; uma pessoa leva mais que isso para corrigir
+  await page.waitForSelector('#pfNameForm button[type=submit]:not(:disabled)');   // a trava de toque repetido (busy.js) ignora um segundo envio do mesmo formulário logo em seguida
   await page.click('#pfNameForm button[type=submit]');
   await page.waitForFunction(() => /Olá,\s*Beatriz/.test((document.querySelector('#profileBtn') || {}).textContent || ''), {timeout: 6000}).catch(() => {});   // o tempo da gravação varia com a carga da máquina
   L.ok(/Olá,\s*Beatriz/.test(await L.text(page, '#profileBtn')) && await page.$eval('#profileBtn .avatar', el => el.textContent) === 'B', 'topo mostra o nome novo');
@@ -37,6 +37,7 @@ L.run(async ({page}) => {
   const pass = async (cur, a, b) => {
     for (const [sel, v] of [['#pfCurrent', cur], ['#pfNew', a], ['#pfNew2', b]]){ await page.$eval(sel, el => { el.value = ''; }); await page.type(sel, v); }
     await page.$eval('#pfPassMsg', el => { el.textContent = ''; });
+    await page.waitForSelector('#pfPassForm button[type=submit]:not(:disabled)');   // a trava de toque repetido (busy.js) ainda pode segurar o envio anterior: o teste digita mais rápido que uma pessoa
     await page.click('#pfPassForm button[type=submit]');
     await page.waitForFunction(() => document.getElementById('pfPassMsg').textContent, {timeout: 6000}).catch(() => {});   // conferir e gravar a senha leva um tempo que varia com a carga da máquina
     await L.sleep(100);
@@ -49,7 +50,8 @@ L.run(async ({page}) => {
   L.ok(await page.$eval('#pfPwRules [data-rule="symbol"]', el => el.classList.contains('bad') && getComputedStyle(el).color === getComputedStyle(document.querySelector('.form-error')).color), 'regra que falta aparece em vermelho');
   await page.$eval('#pfNew', el => { el.value = ''; }); await page.type('#pfNew', 'abc!');
   L.ok(await page.$$eval('#pfPwRules li', els => els.map(e => e.className + (e.querySelector('.pw-mark').textContent)).join(',')) === 'bad✗,ok✓,bad✗,ok✓', 'lista muda enquanto digita (letra e especial ok; tamanho e número faltam)');
-  L.ok(/Senha trocada/.test(await pass('senha@123', 'nova@1234', 'nova@1234')), 'senha trocada com a atual certa');
+  const changed = await pass('senha@123', 'nova@1234', 'nova@1234');
+  L.ok(/Senha trocada/.test(changed), 'senha trocada com a atual certa' + (/Senha trocada/.test(changed) ? '' : ' → a tela disse: ' + (changed || 'nada') + ' | campos: ' + await page.$$eval('#pfCurrent, #pfNew, #pfNew2', els => els.map(e => e.value.length).join(','))));
   L.ok(await page.$eval('#pfCurrent', el => el.value) === '', 'campos de senha são limpos');
   await page.click('#logoutBtn'); await L.sleep(150);
   await page.click('[data-action="go-login"]');
@@ -58,6 +60,7 @@ L.run(async ({page}) => {
   L.ok(/incorretos/.test(await L.text(page, '#loginError')), 'senha antiga não entra mais');
   await page.$eval('#loginPassword', el => { el.value = ''; });
   await page.type('#loginPassword', 'nova@1234');
+  await page.waitForSelector('#loginForm button[type=submit]:not(:disabled)');
   await page.click('#loginForm button[type=submit]');
   await page.waitForSelector('#viewApp:not([hidden])'); await L.sleep(300);
   L.ok(true, 'senha nova entra');

@@ -7,7 +7,7 @@ L.run(async ({page}) => {
   L.section('Pesquisa');
   const now = () => page.evaluate(() => [document.querySelector('[data-crowd-pct]').textContent, document.querySelector('[data-crowd-text]').textContent, document.querySelectorAll('.lp-people i').length, document.querySelectorAll('.lp-people i.on').length].join('|'));
   L.ok(await now() === '54%|esquecem de anotar os gastos no dia a dia|48|26', 'são 48 pessoas, e 26 acendem para 54%');
-  for (const [n, want] of [[1, '71%|só usariam algo fácil de mexer|48|34'], [2, '67%|têm algum tipo de dívida hoje|48|32'], [3, '79%|acessam a internet principalmente pelo celular|48|38']]){
+  for (const [n, want] of [[1, '71%|só usariam algo fácil de mexer|48|34'], [2, '67%|têm alguma dívida hoje|48|32'], [3, '79%|usam mais o celular para acessar a internet|48|38']]){
     await page.$$eval('[data-fact]', (b, n) => b[n].click(), n);
     L.ok(await now() === want && await page.$$eval('[data-fact]', (b, n) => b.every((x, i) => x.getAttribute('aria-pressed') === String(i === n)), n), 'escolher mostra ' + want.split('|')[0]);
   }
