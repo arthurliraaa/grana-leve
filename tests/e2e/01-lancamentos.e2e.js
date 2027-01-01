@@ -12,9 +12,12 @@ L.run(async ({page}) => {
   L.ok(/maior que zero/.test(await L.modalError(page)), 'sem valor mostra erro e não fecha');
   await L.closeModal(page);
 
-  await L.addTx(page, {amount: 50, category: 'alimentacao', desc: 'Mercado'});
-  L.ok(!(await L.modalOpen(page)), 'popup fecha depois de salvar');
-  L.ok(/Gasto de R\$\s?50,00 em .+ registrado/.test(await L.allToasts(page)), 'toast confirma o gasto');
+  await page.click('#fabAdd'); await L.sleep(150);
+  await L.setVal(page, '#mAmount', 50); await L.setVal(page, '#mCategory', 'alimentacao'); await page.type('#mDesc', 'Mercado');
+  await L.submitModal(page, {keep: true});
+  L.ok(await L.modalOpen(page), 'popup continua aberto depois de salvar');
+  L.ok(/Gasto de R\$\s?50,00 em .+ registrado/.test(await L.text(page, '#mSaved')), 'a janela confirma o gasto');
+  await L.closeModal(page);
   let d = await L.db(page);
   L.ok(d.transactions.length === 1 && d.transactions[0].amount === 50 && d.transactions[0].paymentMethod === 'conta', 'gasto salvo com valor e pagamento');
 

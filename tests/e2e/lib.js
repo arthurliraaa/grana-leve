@@ -150,11 +150,13 @@ export async function submitTxForm(page){
   if (!(await page.$eval('#txCategory', el => el.value))) await setVal(page, '#txCategory', 'compras');
   await page.click('#txForm button[type=submit]');
 }
-export async function submitModal(page){
+// Novo lançamento continua aberto depois de salvar: fecha em seguida, a não ser com {keep: true}.
+export async function submitModal(page, opts){
   // Novo lançamento: nada vem marcado. Sem categoria no teste e sem sugestão pela descrição, usa a primeira da lista.
   await page.evaluate(() => { const el = document.getElementById('mCategory'); if (!el || el.value) return;
     el.value = [...el.options].find(x => x.value && x.value !== '__new').value; el.dispatchEvent(new Event('change', {bubbles: true})); });
- await page.click('#modalRoot .modal-actions button[type=submit]'); await sleep(250); }
+ await page.click('#modalRoot .modal-actions button[type=submit]'); await sleep(250);
+  if (!(opts && opts.keep) && await page.$('#modalRoot .lq-saved')) await closeModal(page); }
 export async function closeModal(page){ if (await modalOpen(page)){ await page.click('#modalRoot .modal-x'); await sleep(150); } }
 export async function modalError(page){ return page.$eval('#modalRoot [data-modal-error]', el => el.textContent).catch(() => ''); }
 export async function setVal(page, sel, val){

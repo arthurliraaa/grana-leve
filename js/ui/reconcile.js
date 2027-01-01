@@ -233,6 +233,6 @@ export async function openReconcile(cardId, key){
   });
   // Abrir um lançamento fecha esta janela (uma por vez) e volta para a conferência depois.
   if (r && r.edit){ var t = findById(State.transactions, r.edit); if (t) await openTxModal(t); return openReconcile(cardId, key); }
-  if (r && r.missing){ await openTxModal({type: 'expense', amount: r.missing, date: dateInside(card, key), pay: 'card:' + card.id}); return openReconcile(cardId, key); }
+  if (r && r.missing){ await openTxModal({type: 'expense', once: true, amount: r.missing, date: dateInside(card, key), pay: 'card:' + card.id}); return openReconcile(cardId, key); }
   session = null;
 }

@@ -27,7 +27,7 @@ import {accountSelectHtml, addCategory, applyPayment, attachOthers, cardIdOf, fi
 import {payPicker} from './pay-picker.js';
 import {catPicker} from './cat-picker.js';
 import {categoryIcon} from './icons.js';
-import {markFresh, showDone} from './motion.js';
+import {markFresh, showDone, showSaved} from './motion.js';
 import {othersHtml, readOthers, wireOthers} from './tx-others.js';
 
 /* ---------- Popup de lançamento (botão + e edição) ---------- */
@@ -37,7 +37,7 @@ export function txModalBody(t, isEdit){
   function typeBtn(id, label){ return '<button type="button" data-type="' + id + '"' + (type === id ? ' class="active"' : '') + (inst ? ' disabled' : '') + '>' + label + '</button>'; }
   var today = todayKey(), date = t.date || today;
   function dayBtn(iso, label){ return '<button type="button" class="chip" data-m-day="' + iso + '" aria-pressed="' + (date === iso) + '">' + label + '</button>'; }
-  return '<div class="lq-top"><div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
+  return (t.saved ? savedStripHtml(t.saved) : '') + '<div class="lq-top"><div class="type-toggle" id="mType" role="group" aria-label="Tipo de lançamento">' + typeBtn('expense', 'Gasto') + typeBtn('income', 'Ganho') + '</div>' +
       (isEdit ? '' : '<button type="button" class="btn btn-ghost lq-write" data-m-chat title="Escreva do seu jeito, como “gastei 30 no mercado”">' + icon('chat') + 'Escrever</button>') + '</div>' +
     (isEdit || t.amount || t.description ? '' : againHtml()) +
     '<div class="field lq-value"><label for="mAmount">' + (inst ? 'Valor da parcela' : 'Valor') + '</label><span class="money-input"><span>R$</span><input id="mAmount" name="amount" type="text" data-money autocomplete="off" inputmode="numeric" placeholder="0,00" value="' + (t.amount || '') + '"></span>' +
@@ -46,7 +46,7 @@ export function txModalBody(t, isEdit){
     '<div class="field"><label for="mCategory">Categoria</label><select id="mCategory" name="category"></select><span class="field-hint" id="mCatHint" aria-live="polite" hidden></span></div>' +
     '<div class="field" id="mNewCatField" hidden><label for="mNewCat">Nome da nova categoria</label><input id="mNewCat" name="newCat" type="text" maxlength="30" placeholder="Ex: Pets, Academia"></div>' +
     '<div class="field" id="mPayField"><label for="mPay">Como pagou</label><select id="mPay" name="pay"' + (inst ? ' disabled' : '') + '></select></div>' +
-    accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : undefined) +
+    accountSelectHtml('mAcc', 'acc', 'Entrou em', isEdit ? (t.type === 'income' ? t.accountId : undefined) : t.acc) +
     (isEdit ? '' : '<div class="field lq-install" id="mInstallField" hidden><label for="mInstall">Parcelas</label>' + installStepperHtml('mInstall', 'install') + '<span class="field-hint tabular" id="mInstallHint">À vista</span>' + installExtrasHtml('mIx') + '</div>') +
     '<div class="field"><label for="mDate">Quando</label><div class="lq-days">' + (inst ? '' : dayBtn(today, 'Hoje') + dayBtn(dayBefore(today), 'Ontem')) +
       '<input id="mDate" name="date" type="date" min="1900-01-01" max="3000-12-31" value="' + escapeHtml(date) + '"' + (inst ? ' disabled' : '') + '></div></div>' +
@@ -72,12 +72,25 @@ function againHtml(){
 }
 function dayBefore(iso){ var d = parseDate(iso); d.setDate(d.getDate() - 1); return toDateKey(d); }
 
+// O que acabou de ser salvo, no alto da janela que continua aberta. O texto entra depois (role=status é lido quando muda).
+function savedStripHtml(s){
+  return '<div class="lq-saved">' + icon('check') + '<span role="status" id="mSaved"></span>' +
+    (s.list ? '<button type="button" class="linklike" data-m-undo>Desfazer</button>' : '') + '</div>';
+}
+// Lançamento novo: depois de salvar, a janela volta limpa para o próximo (mesmo tipo, data e forma de pagamento) até a pessoa fechar.
+// t.once: salva um só e fecha (ex.: o que faltava na conferência da fatura).
 export async function openTxModal(t){
+  var r = await txModal(t);
+  while (r && r.again) r = await txModal(r.again);
+  return r;
+}
+async function txModal(t){
   var isEdit = !!(t && t.id);
   t = t || {type: 'expense'};
   var inst = isEdit && t.installment;
   var mType = t.type || 'expense';
-  await openModal({
+  return openModal({
+    steady: !!t.saved, cancelLabel: t.saved ? 'Concluir' : undefined,
     title: isEdit ? 'Editar lançamento' : 'Novo lançamento', cls: 'modal-entry',
     body: txModalBody(t, isEdit),
     submitLabel: isEdit ? 'Salvar alterações' : 'Salvar gasto',
@@ -196,6 +209,16 @@ export async function openTxModal(t){
       if (revBtn) revBtn.addEventListener('click', function(){ close(null); reverseTx(t.id); });
       var grp = qs('[data-m-group]', modal);
       if (grp) grp.addEventListener('click', function(){ close(null); editInstallmentGroup(t.installment.group); });
+      if (t.saved){
+        setTimeout(function(){ var el = qs('#mSaved', modal); if (el) el.textContent = t.saved.msg; }, 60);
+        var undo = qs('[data-m-undo]', modal);
+        if (undo) undo.addEventListener('click', async function(){
+          undo.disabled = true;
+          if (!(await undoSaved(t.saved.list, true))){ undo.disabled = false; return; }
+          qs('#mSaved', modal).textContent = undoneText(t.saved.list);
+          qs('.lq-saved', modal).classList.add('undone'); undo.remove();
+        });
+      }
       var chat = qs('[data-m-chat]', modal);
       if (chat) chat.addEventListener('click', function(){ close(null); openQuickEntry(false); });
     },
@@ -249,13 +272,18 @@ export async function openTxModal(t){
         shares = linked.shares;
       }
       var savedNow = await saveTransactions(parts);
-      await showDone(btn);
+      // Durante a animação o formulário fica travado: um Enter a mais não grava de novo.
+      form.setAttribute('inert', '');
+      await showSaved(form.closest('.modal'), mType, money(tx.amount + (tx2 ? tx2.amount : 0)));
       if (savedNow[0]) markFresh(savedNow[0].id);
       renderAll();
-      if (shares || o.forOther) toast(othersToast(mType, tx, n, ex.start, shares, o.forOther));
-      else if (tx2) toast('Gasto de ' + fmtMoney(money(amount + amount2)) + ' registrado em duas formas: ' + fmtMoney(amount) + ' + ' + fmtMoney(amount2) + '.');
-      else savedToast(mType, tx, n, ex.start, savedNow);
-      return true;
+      var plain = !shares && !o.forOther && !tx2;
+      var msg = shares || o.forOther ? othersToast(mType, tx, n, ex.start, shares, o.forOther)
+        : tx2 ? 'Gasto de ' + fmtMoney(money(amount + amount2)) + ' registrado em duas formas: ' + fmtMoney(amount) + ' + ' + fmtMoney(amount2) + '.'
+        : savedText(mType, tx, n, ex.start);
+      if (t.once){ if (plain) savedToast(mType, tx, n, ex.start, savedNow); else toast(msg); return true; }
+      return {again: {type: mType, date: date, pay: mType === 'expense' ? form.pay.value : t.pay, acc: mType === 'income' ? tx.accountId : t.acc,
+        saved: {msg: msg, list: plain ? savedNow : null}}};
     }
   });
 }
@@ -584,19 +612,24 @@ export async function manageCategories(){
 }
 
 // Aviso de “registrado” com a categoria (para conferir) e “Desfazer”, que apaga o que acabou de ser salvo.
-export function savedToast(type, tx, n, start, saved, extra){
-  var msg = (type === 'expense' ? 'Gasto' : 'Ganho') + ' de ' + fmtMoney(tx.amount) + (n > 1 ? ' em ' + n + 'x' + (start > 1 ? ' (a partir da ' + start + 'ª)' : '') : '') +
-    ' em ' + catLabel(tx.category, type, tx.categoryLabel) + ' registrado.' + (extra || '');
-  toastAction(msg, 'Desfazer', function(){ undoSaved(saved); });
+function savedText(type, tx, n, start){
+  return (type === 'expense' ? 'Gasto' : 'Ganho') + ' de ' + fmtMoney(tx.amount) + (n > 1 ? ' em ' + n + 'x' + (start > 1 ? ' (a partir da ' + start + 'ª)' : '') : '') +
+    ' em ' + catLabel(tx.category, type, tx.categoryLabel) + ' registrado.';
 }
-export async function undoSaved(list){
+export function savedToast(type, tx, n, start, saved, extra){
+  toastAction(savedText(type, tx, n, start) + (extra || ''), 'Desfazer', function(){ undoSaved(saved); });
+}
+function undoneText(list){ return list.length > 1 ? 'Lançamentos desfeitos.' : 'Lançamento desfeito.'; }
+// quiet: quem chamou mostra o resultado. Devolve true quando desfez.
+export async function undoSaved(list, quiet){
   var ids = (list || []).map(function(t){ return t.id; });
-  if (!ids.length) return;
+  if (!ids.length) return false;
   try { await Store.removeMany(k(), 'transactions', ids); }
-  catch(e){ toast((e && e.userMessage) || 'Não deu para desfazer agora.'); return; }
+  catch(e){ toast((e && e.userMessage) || 'Não deu para desfazer agora.'); return false; }
   State.transactions = State.transactions.filter(function(t){ return ids.indexOf(t.id) < 0; });
   renderAll();
-  toast(ids.length > 1 ? 'Lançamentos desfeitos.' : 'Lançamento desfeito.');
+  if (!quiet) toast(undoneText(ids));
+  return true;
 }
 
 /* ---------- Compras parceladas ---------- */
@@ -623,6 +656,8 @@ export function showBudgetPopup(only, tries){
   if (!State.session || !root) return;
   // No meio do tutorial, o aviso abriria por baixo dele: espera terminar.
   if (document.body.classList.contains('tut-open')){ setTimeout(function(){ showBudgetPopup(only, tries); }, 1000); return; }
+  // Lançando vários seguidos: o aviso espera a pessoa fechar a janela, sem desistir.
+  if (!root.hidden && qs('.modal-entry', root)){ setTimeout(function(){ showBudgetPopup(only, tries); }, 400); return; }
   // Já tem um popup aberto: espera um pouco em vez de fechar o outro.
   if (!root.hidden){ if ((tries || 0) < 20) setTimeout(function(){ showBudgetPopup(only, (tries || 0) + 1); }, 400); return; }
   var cur = monthBounds(0).key, prefs = getPrefs().budgetAlertSeen || {}, seen = prefs[cur] || {};

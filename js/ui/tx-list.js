@@ -23,7 +23,7 @@ import {getPrefs, setPref} from '../data/session.js';
 import {qs, qsa, csvCell, optionsHtml, icon, saveFile, toast, escapeHtml, autoFocus} from './dom.js';
 import {openModal} from './modal.js';
 import {setMoneyMode} from './money-input.js';
-import {countMoney, isFresh, markFresh} from './motion.js';
+import {countMoney, isFresh, markFresh, showSaved} from './motion.js';
 import {PAYMENT_LABELS} from './constants.js';
 import {paymentLabel, txRowHtml} from './home-tab.js';
 import {renderBudgets} from './planning-tab.js';
@@ -745,6 +745,7 @@ export function wireTransactions(){
     document.getElementById('txDesc').value = '';
     document.getElementById('txInstall').value = '1';
     populateInstallSelect();
+    showSaved(document.getElementById('txForm'), type, tx.amount);
     markFresh(savedParts[0].id);
     renderAll();
     if (!shares && !forOther) savedToast(type, tx, n, ex.start, savedParts);

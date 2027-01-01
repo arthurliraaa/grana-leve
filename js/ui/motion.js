@@ -47,6 +47,21 @@ export function showDone(btn){
   return new Promise(function(ok){ setTimeout(ok, 620); });
 }
 
+// Lançamento salvo: um cartão cobre a janela (ou o formulário), o ✓ se desenha e o valor aparece. Um toque adianta. Devolve uma promessa.
+export function showSaved(host, type, amount){
+  if (!host || calm()) return Promise.resolve();
+  var el = document.createElement('div');
+  el.className = 'saved-pop ' + (type === 'income' ? 'income' : 'expense'); el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<span class="saved-mark"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="43"/><path d="M29 50l13 13 26-29"/></svg></span>' +
+    '<strong class="tabular">' + (type === 'income' ? '+ ' : '') + fmtMoney(amount) + '</strong><span>' + (type === 'income' ? 'Ganho registrado' : 'Gasto registrado') + '</span>';
+  host.appendChild(el);
+  return new Promise(function(ok){
+    var t = setTimeout(end, 1250);
+    function end(){ clearTimeout(t); el.classList.add('out'); setTimeout(function(){ el.remove(); }, 180); ok(); }
+    el.addEventListener('click', end, {once: true});
+  });
+}
+
 // Linha recém-gravada: fica marcada uma vez na próxima vez em que a lista for desenhada.
 var fresh = {id: '', until: 0};
 export function markFresh(id){ fresh = {id: String(id || ''), until: Date.now() + 2500}; }

@@ -5,6 +5,9 @@
  * item.go (opcional) = tela para onde o botão “Ver” leva (nome aceito por showTab: 'lancamentos', 'simular', 'dashboard', 'perfil'…).
  */
 export var CHANGELOG = [
+  {id: '2027-01-03', title: 'Lance vários de uma vez', items: [
+    {title: 'A janela continua aberta', go: 'lancamentos', text: 'Depois de salvar, ela volta limpa para o próximo lançamento, com a mesma data e forma de pagamento. Errou? Toque em Desfazer ali mesmo. Terminou? Toque em Concluir.'}
+  ]},
   {id: '2027-01-02', title: 'Digite o valor como no app do banco', items: [
     {title: 'Os números entram pelos centavos', go: 'lancamentos', text: 'Nos campos de dinheiro, digite só os números: 1250 vira 12,50 e 5000 vira 50,00. Não precisa mais da vírgula, e apagar tira o último número.'}
   ]},

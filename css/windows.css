@@ -54,6 +54,10 @@
 @keyframes modal-out{ to{ opacity:0; transform:translateY(16px) scale(.98); } }
 @keyframes sheet-out{ to{ transform:translateY(100%); } }
 
+/* A janela de lançamento volta limpa no mesmo lugar, sem entrar de novo. */
+.modal-root.is-steady:not([hidden]) :is(.modal, .modal-backdrop){ animation:none; }
+.modal-root.is-steady .modal-scroll{ animation:appear .28s ease-out; }
+
 .sheet-grip{ display:none; }
 @media (max-width: 620px){
   .modal-root, .modal-ghost{ place-items:end center; padding:0; }
@@ -110,6 +114,27 @@
 @media (max-width: 420px){ .split-row{ grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr) 44px; } }
 
 /* ---------- Novo lançamento (#fabAdd) ---------- */
+/* Salvou: cobre a janela com o ✓ e o valor (showSaved, em motion.js) */
+#txForm{ position:relative; }
+.saved-pop{ --tone:var(--brand); position:absolute; inset:0; z-index:5; display:grid; align-content:center; justify-items:center; gap:4px; padding:20px; border-radius:inherit; background:var(--surface); text-align:center; cursor:pointer; animation:appear .16s ease-out; }
+.saved-pop.income{ --tone:var(--good); }
+.saved-pop.out{ opacity:0; transition:opacity .18s; }
+.saved-mark{ position:relative; width:104px; height:104px; margin-bottom:14px; animation:saved-in .5s cubic-bezier(.3,1.7,.5,1) both; }
+.saved-mark::before{ content:""; position:absolute; inset:0; border-radius:50%; background:var(--tone); opacity:0; animation:saved-wave .8s .2s ease-out; }
+.saved-mark svg{ position:relative; display:block; width:100%; height:100%; }
+.saved-mark circle{ fill:var(--tone); }
+.saved-mark path{ fill:none; stroke:var(--surface); stroke-width:8; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:60; animation:saved-draw .34s .24s ease-out both; }
+.saved-pop strong{ font:600 2.1rem/1.2 "Outfit", system-ui, sans-serif; animation:rise .4s .28s var(--ease) both; }
+.saved-pop > span:last-child{ color:var(--text-secondary); animation:rise .4s .36s var(--ease) both; }
+@keyframes saved-in{ from{ opacity:0; transform:scale(.3); } }
+@keyframes saved-wave{ from{ opacity:.35; } to{ opacity:0; transform:scale(1.9); } }
+@keyframes saved-draw{ from{ stroke-dashoffset:60; } to{ stroke-dashoffset:0; } }
+.lq-saved{ display:flex; align-items:center; gap:10px; min-height:48px; padding:4px 14px; border-radius:16px; background:color-mix(in srgb, var(--good) 13%, transparent); font-size:.93rem; line-height:1.35; }
+.lq-saved > .ico{ flex:none; width:20px; height:20px; color:var(--good); }
+.lq-saved > span{ flex:1; min-width:0; overflow-wrap:anywhere; }
+.lq-saved .linklike{ flex:none; min-height:44px; }
+.lq-saved.undone{ background:var(--surface-2); }
+.lq-saved.undone > .ico{ display:none; }
 .lq-top{ display:flex; gap:8px; }
 .lq-top .type-toggle{ flex:1; }
 .lq-top .type-toggle button.active[data-type="expense"]{ background:var(--surface); color:var(--text-primary); }

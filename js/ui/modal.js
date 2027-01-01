@@ -5,7 +5,8 @@ import {getPrefs, setPref} from '../data/session.js';
 import {money, fmtMoney} from '../domain/money.js';
 
 // opts: {title, body, submitLabel, cancelLabel, danger, wide, cls (classe a mais na janela), onOpen(root, close), onSubmit(form) -> valor | {error},
-//        beforeClose() -> false para impedir que a pessoa feche (X, Cancelar, fundo ou Esc)}
+//        beforeClose() -> false para impedir que a pessoa feche (X, Cancelar, fundo ou Esc),
+//        steady: true para aparecer no lugar da anterior, sem animação de entrada}. Resultado {again}: fecha sem animação de saída.
 export function openModal(opts){
   return new Promise(function(resolve){
     var root = document.getElementById('modalRoot');
@@ -26,6 +27,7 @@ export function openModal(opts){
           '</div>' +
         '</form>' +
       '</div>';
+    root.classList.toggle('is-steady', !!opts.steady);
     root.hidden = false;
     document.body.classList.add('modal-open');
     // O resto da página fica inerte: o Tab não sai do popup e o leitor de tela não lê o fundo.
@@ -35,7 +37,7 @@ export function openModal(opts){
     var done = false;
     function close(val){
       if (done) return; done = true;
-      leave(root);
+      if (!(val && val.again)) leave(root);
       root.hidden = true; root.innerHTML = '';
       document.body.classList.remove('modal-open');
       behind.forEach(function(el){ el.removeAttribute('inert'); });

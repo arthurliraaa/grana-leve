@@ -10,14 +10,15 @@ L.run(async ({page}) => {
   await page.$eval('#firstSteps [data-first-tx]', el => el.click()); await L.sleep(250);
   L.ok(await L.modalTitle(page) === 'Novo lançamento', '“Lançar agora” abre o lançamento');
   await L.setVal(page, '#mAmount', 40); await L.setVal(page, '#mDesc', 'Mercado');
-  await L.submitModal(page); await L.sleep(300);
+  await L.submitModal(page, {keep: true}); await L.sleep(300);
   L.ok(/1 de 4/.test(await L.text(page, '#firstSteps .fs-count')) && await page.$$eval('#firstSteps li.done', l => l.length) === 1, 'lançar marca o passo como feito');
 
   L.section('Aviso com Desfazer');
-  const t = await page.$$eval('#toastWrap .toast-action', ts => ts.map(x => x.textContent).join(' | '));
+  const t = await L.text(page, '.lq-saved');
   L.ok(/Gasto de R\$\s?40,00 em .+ registrado\.Desfazer/.test(t), 'o aviso diz o valor e a categoria, com “Desfazer”');
-  await page.$eval('#toastWrap .toast-action .toast-btn', el => el.click()); await L.sleep(300);
-  L.ok((await L.db(page)).transactions.length === 0 && /Lançamento desfeito/.test(await L.allToasts(page)), '“Desfazer” apaga o que acabou de ser salvo');
+  await page.$eval('.lq-saved [data-m-undo]', el => el.click()); await L.sleep(300);
+  L.ok((await L.db(page)).transactions.length === 0 && /Lançamento desfeito/.test(await L.text(page, '#mSaved')), '“Desfazer” apaga o que acabou de ser salvo');
+  await L.closeModal(page);
   await page.$eval('#firstSteps [data-first-hide]', el => el.click()); await L.sleep(150);
   L.ok(await page.$eval('#firstSteps', el => el.hidden), '“Esconder” tira os primeiros passos');
 
