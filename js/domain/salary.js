@@ -2,17 +2,19 @@
  * Salário líquido (estimativa) e horas extras, de acordo com o jeito de trabalhar de cada pessoa.
  * Regime: 'clt' | 'servidor' | 'mei' | 'autonomo' | 'pj' | 'estagio' | 'outro'.
  *
- * As tabelas abaixo são as de 2026 e mudam todo ano: ficam todas em TABLES, para atualizar num lugar só.
- * Fontes: tabelas publicadas para 2026 (INSS: salário mínimo R$ 1.621,00 e teto R$ 8.475,55; IRRF mensal com o
- * desconto simplificado de R$ 607,20, dependente de R$ 189,59 e a redução da Lei 15.270/2025; DAS do MEI).
+ * As tabelas abaixo são as de 2027 e mudam todo ano: ficam todas em TABLES, para atualizar num lugar só.
+ * Fontes (conferidas em 01/01/2027): salário mínimo de R$ 1.743,00 (Decreto 13.219/2026); IRRF mensal sem tabela nova
+ * depois da de janeiro de 2026 (Lei 15.191/2025, desconto simplificado de R$ 607,20, dependente de R$ 189,59 e a redução
+ * da Lei 15.270/2025); DAS do MEI = 5% do salário mínimo + R$ 1 (comércio) e R$ 5 (serviços).
+ * PENDENTE: a tabela do INSS de 2027 sai por portaria, em janeiro. Até lá vale aqui a de 2026 (inss.year), e a tela avisa.
  * É só uma estimativa: o holerite pode ter adicionais, convenção coletiva e outros descontos.
  */
 import {money, sumMoney} from './money.js';
 
 export var TABLES = {
-  year: 2026,
-  minWage: 1621.00,
-  inss: {ceiling: 8475.55, brackets: [[1621.00, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]]},
+  year: 2027,
+  minWage: 1743.00,
+  inss: {year: 2026, ceiling: 8475.55, brackets: [[1621.00, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]]},
   irrf: {
     // [limite da base, alíquota, parcela a deduzir]
     brackets: [[2428.80, 0, 0], [2826.65, 0.075, 182.16], [3751.05, 0.15, 394.16], [4664.68, 0.225, 675.49], [Infinity, 0.275, 908.73]],
@@ -20,13 +22,15 @@ export var TABLES = {
     // Lei 15.270/2025: até 5.000 de rendimento mensal o imposto zera; de 5.000 a 7.350 a redução cai com a renda.
     reducer: {full: 5000, end: 7350, a: 978.62, b: 0.133145}
   },
-  mei: {commerce: 82.05, services: 86.05, both: 87.05},
+  mei: {commerce: 88.15, services: 92.15, both: 93.15},
   autonomo: {rate: 0.20, simplifiedRate: 0.11},
   // Hora extra: 50% em dia útil e 100% em domingo/feriado; reflexo no descanso semanal (DSR) estimado com 25 dias
   // úteis e 5 domingos/feriados por mês.
   overtime: {rate50: 0.5, rate100: 1, workDays: 25, restDays: 5},
   // Sobreaviso: cada hora à disposição da empresa (fora do expediente, aguardando ser chamado) paga 1/3 da hora normal.
   onCall: 1 / 3,
+  // Jornada máxima por semana na CLT (Emenda Constitucional 141/2026, sem baixar o salário): [vale desde, horas].
+  week: [['2027-12-16', 40], ['2026-12-16', 42], ['', 44]],
   // FGTS: a empresa deposita 8% da remuneração numa conta do trabalhador; não sai do salário.
   fgts: 0.08,
   vt: 0.06
@@ -61,7 +65,17 @@ export function irrfMonthly(opts, tables){
   return money(Math.max(0, tax - reduction));
 }
 
-// Valor da hora normal: o salário dividido pelo divisor da jornada (44h semanais = 220; 40h = 200; 36h = 180).
+// Jornada máxima por semana no dia informado (AAAA-MM-DD). A emenda não trata dos servidores: para eles fica a opção de 44 h.
+export function weekLimit(regime, day){
+  if (regime !== 'clt') return 44;
+  return Number(TABLES.week.filter(function(w){ return String(day || '') >= String(w[0]); })[0][1]);
+}
+// Jornadas que a pessoa pode escolher, da maior para a menor.
+export function weekChoices(regime, day){
+  var max = weekLimit(regime, day);
+  return [max].concat([40, 36, 30].filter(function(h){ return h < max; }));
+}
+// Valor da hora normal: o salário dividido pelo divisor da jornada (44h semanais = 220; 42h = 210; 40h = 200; 36h = 180).
 export function hourlyRate(salary, weeklyHours){
   var h = Number(weeklyHours) > 0 ? Number(weeklyHours) : 44;
   return (Number(salary) || 0) / (h * 5);

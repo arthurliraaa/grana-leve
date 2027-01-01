@@ -141,7 +141,7 @@ L.run(async ({page}) => {
 
   L.section('Jeito de trabalhar');
   await L.setVal(page, '#scRegime', 'mei'); await L.sleep(250);
-  L.ok(await page.$eval('[data-for="clt,servidor"]', e => e.hidden) && /DAS do MEI\s*− R\$\s?86,05/.test(await net()), 'MEI: some a parte de CLT e entra o DAS (serviços R$ 86,05)');
+  L.ok(await page.$eval('[data-for="clt,servidor"]', e => e.hidden) && /DAS do MEI\s*− R\$\s?92,15/.test(await net()), 'MEI: some a parte de CLT e entra o DAS (serviços R$ 92,15)');
   await L.setVal(page, '#scRegime', 'pj'); await L.sleep(250);
   L.ok(/Simples \(6%\)\s*− R\$\s?180,00/.test(await net()), 'PJ no Simples: 6% de imposto');
   await L.setVal(page, '#scRegime', 'clt'); await L.sleep(250);

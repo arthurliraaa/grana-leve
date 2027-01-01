@@ -58,9 +58,9 @@ test('total de todos os empregos: cada um calculado à parte e somado', () => {
   const r = summarizeJobs(s, p => { const n = netSalary(p); return {gross: n.gross, fixedNet: n.fixedNet}; });
   assert.equal(r.rows.length, 2);
   assert.equal(r.rows[0].fixedNet, 2751.4);
-  assert.equal(r.rows[1].fixedNet, 2000 - 86.05);
+  assert.equal(r.rows[1].fixedNet, 2000 - 92.15);
   assert.equal(r.gross, 5000);
-  assert.equal(r.fixedNet, 2751.4 + 1913.95);
+  assert.equal(r.fixedNet, 2751.4 + 1907.85);
   assert.equal(r.count, 2);
   const vazio = summarizeJobs(migrateJobs({}), p => netSalary(p));
   assert.equal(vazio.fixedNet, 0);

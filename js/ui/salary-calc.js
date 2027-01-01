@@ -7,7 +7,8 @@
  */
 import {fmtMoney, money} from '../domain/money.js';
 import {migrateJobs, activeJob, addJob, removeJob, setActive, renameJob, setProfile, ensureJob, jobById, summarizeJobs, MAX_JOBS} from '../domain/jobs.js';
-import {netSalary, thirteenth, vacation, discountAmount, workdaysInMonth, ON_CALL_MODES, REGIMES, TABLES, DISCOUNT_TYPES, BONUS_TYPES} from '../domain/salary.js';
+import {netSalary, thirteenth, vacation, discountAmount, workdaysInMonth, weekLimit, weekChoices, ON_CALL_MODES, REGIMES, TABLES, DISCOUNT_TYPES, BONUS_TYPES} from '../domain/salary.js';
+import {todayKey} from '../domain/dates.js';
 import {getPrefs, setPref} from '../data/session.js';
 import {markSynced} from './synced-prefs.js';
 import {qs, qsa, escapeHtml, optionsHtml, toast, autoFocus} from './dom.js';
@@ -83,9 +84,14 @@ function jobBarHtml(){
     '<div class="field"><label for="scJobName">Nome deste emprego</label><input id="scJobName" type="text" maxlength="40" autocomplete="off" value="' + escapeHtml(activeJob(st).name) + '"></div></div>' +
     '<button type="button" class="linklike sc-job-del" data-job-del>Remover este emprego</button></div>';
 }
+// Opções de jornada do regime: quem tinha salvo mais horas do que a lei permite hoje passa para o máximo atual.
+function weekHtml(regime, hours){
+  var day = todayKey(), max = weekLimit(regime, day);
+  return optionsHtml(weekChoices(regime, day).map(function(h){ return {id: String(h), label: h + ' horas'}; }), String(Math.min(Number(hours) || max, max)));
+}
 function bodyHtml(config){
   var p = profile(), discs = (p.discounts && p.discounts.length ? p.discounts : []), bonuses = (p.bonuses && p.bonuses.length ? p.bonuses : []);
-  return '<p class="field-hint">Estimativa com as tabelas de ' + TABLES.year + '. Confira no seu holerite: pode ter adicionais, convenção coletiva e outros descontos.</p>' +
+  return '<p class="field-hint">Estimativa com as tabelas de ' + TABLES.year + (TABLES.inss.year < TABLES.year ? ' (o INSS ainda é o de ' + TABLES.inss.year + ', até sair a tabela nova)' : '') + '. Confira no seu holerite: pode ter adicionais, convenção coletiva e outros descontos.</p>' +
     (config && config.confirm ? '' : jobBarHtml()) +
     '<div class="field"><label for="scRegime">Como você trabalha</label><select id="scRegime" name="regime">' + optionsHtml(REGIMES, p.regime || 'clt') + '</select></div>' +
     '<div class="sc-grid">' +
@@ -99,7 +105,7 @@ function bodyHtml(config){
     '<p class="sc-headline" id="scHeadline" aria-live="polite"></p>' +
     '<div class="sc-jobs-sum" id="scJobsSum" hidden></div>' +
     '<details class="sc-sec" data-sec="work" data-for="clt,servidor"><summary>Jornada e dependentes <span class="opt" data-sum="work"></span></summary><div class="sc-sec-body"><div class="sc-grid">' +
-      '<div class="field" data-for="clt,servidor"><label for="scWeek">Jornada por semana</label><select id="scWeek" name="week">' + optionsHtml([{id: '44', label: '44 horas'}, {id: '40', label: '40 horas'}, {id: '36', label: '36 horas'}, {id: '30', label: '30 horas'}], String(p.weeklyHours || 44)) + '</select></div>' +
+      '<div class="field" data-for="clt,servidor"><label for="scWeek">Jornada por semana</label><select id="scWeek" name="week">' + weekHtml(p.regime || 'clt', p.weeklyHours) + '</select></div>' +
       '<div class="field" data-for="clt,servidor"><label for="scDep">Dependentes (imposto de renda)</label><input id="scDep" name="dep" type="number" min="0" max="10" step="1" placeholder="0" value="' + (p.dependents || '') + '"></div>' +
     '</div></div></details>' +
     '<details class="sc-sec" data-sec="bonus"><summary>Ganhos além do salário <span class="opt" data-sum="bonus"></span></summary><div class="sc-sec-body"><div id="scBonusList" class="sc-list">' + bonuses.map(function(b){ return rowHtml('bonus', b); }).join('') + '</div>' +
@@ -177,7 +183,7 @@ function applyRow(row, gross){
 }
 function readOpts(form){
   var v = function(n){ return form.elements[n] ? form.elements[n].value : ''; };
-  return {regime: v('regime') || 'clt', gross: v('gross'), weeklyHours: Number(v('week')) || 44, dependents: Number(v('dep')) || 0,
+  return {regime: v('regime') || 'clt', gross: v('gross'), weeklyHours: Number(v('week')) || weekLimit(v('regime') || 'clt', todayKey()), dependents: Number(v('dep')) || 0,
     rpps: v('rpps') === '' ? 14 : Number(v('rpps')), meiKind: v('mei'), inssKind: v('inss'), simplesRate: v('simples') === '' ? 6 : Number(v('simples')), otherPct: Number(v('otherpct')) || 0,
     discounts: readRows(form, 'disc'), bonuses: readRows(form, 'bonus'), h50: Number(v('h50')) || 0, h100: Number(v('h100')) || 0, sobreaviso: Number(v('sa')) || 0, onCallMode: v('samode') || 'third', onCallValue: v('samode') === 'pct' ? Number(v('sapct')) || 0 : v('samode') === 'value' ? money(v('saval')) : 0, varAvg: Number(v('va')) || 0, thirdValue: Number(v('tv')) || 0, thirdMonths: v('tm') === '' ? undefined : Number(v('tm')), vacDays: v('vd') === '' ? undefined : Number(v('vd')), vacSell: !!(form.elements.vs && form.elements.vs.checked), workDays: Number(v('work')) || 0, restDays: v('rest') === '' ? undefined : Number(v('rest')),
     dsr: !!(form.elements.dsr && form.elements.dsr.checked)};
@@ -294,7 +300,10 @@ async function openCalculatorOnce(config){
         sec.open = (name === 'disc' && (saved.discounts || []).length > 0) || (name === 'bonus' && (saved.bonuses || []).length > 0) || (!!config.confirm && (name === 'disc' || name === 'bonus' || name === 'ot'));
       });
       if (config.open13){ var ex13 = qs('.sc-extra', modal); if (ex13) ex13.open = true; }   // “Registrar o 13º”: já abre na parte do 13º
+      var weekFor = saved.regime || 'clt';
       function sync(){
+        var regime = form.elements.regime.value, week = form.elements.week;
+        if (regime !== weekFor){ weekFor = regime; week.innerHTML = weekHtml(regime, week.value); }   // a jornada máxima muda com o regime
         var o = readOpts(form);
         qsa('[data-for]', modal).forEach(function(el){ el.hidden = el.getAttribute('data-for').split(',').indexOf(o.regime) < 0; });
         qs('#scGrossLbl', modal).textContent = GROSS_LABEL[o.regime];

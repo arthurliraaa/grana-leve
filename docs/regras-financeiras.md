@@ -135,7 +135,10 @@ Um lançamento é um ganho ou um gasto com valor, data e categoria.
   vale-transporte, por exemplo, costuma ser bem menos que 6%). Só o salário e os descontos que não variam são
   fixos: o “líquido fixo” é o que vira o salário fixo; horas extras, ganhos e descontos que variam (bonificação, adiantamento…) entram só no
   líquido do mês em que acontecem. O 13º salário (1ª parcela metade, sem descontos; INSS e imposto só na 2ª, sobre o 13º inteiro e à parte do salário) e as férias (dias + 1/3 constitucional, com a opção de vender 10 dias sem desconto) aparecem à parte, em estimativas separadas, só para CLT e servidor, e a média mensal de extras entra neles. O FGTS (8% da remuneração, só CLT) é depositado pela empresa: aparece
-  como informação e nunca entra no líquido. As tabelas são de 2026 e precisam ser conferidas todo ano.
+  como informação e nunca entra no líquido. As tabelas são de 2027 (salário mínimo de R$ 1.743,00 e DAS do MEI), com o INSS ainda na de 2026 até a
+  portaria de 2027 sair (a tela avisa), e precisam ser conferidas todo ano. A jornada máxima da CLT segue a data (Emenda
+  Constitucional 141/2026): 44 h até 15/12/2026, 42 h (divisor 210) até 15/12/2027 e 40 h (divisor 200) depois; quem tinha
+  44 h guardadas passa para o máximo atual, sem mudar o salário.
 
 - **Meu salário (previsão mensal)**: o líquido fixo calculado vira uma previsão de entrada que se repete todo mês, no dia
   escolhido (dia do mês ou enésimo dia útil; o sábado conta, o domingo não, e feriados não são conhecidos). Quando a

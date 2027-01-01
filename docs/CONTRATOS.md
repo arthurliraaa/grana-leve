@@ -140,7 +140,8 @@ inssEmployee(gross) -> reais                    // progressivo (7,5/9/12/14%) e 
 irrfMonthly({gross, pension, dependents, alimony}) -> reais
 //   base = gross − max(pension + dependentes × 189,59, simplificado 607,20); tabela mensal; depois a redução da
 //   Lei 15.270/2025: gross ≤ 5.000 zera o imposto; de 5.000 a 7.350: redutor = 978,62 − 0,133145 × gross
-hourlyRate(salary, weeklyHours) -> reais        // divisor = horas semanais × 5 (44h = 220)
+hourlyRate(salary, weeklyHours) -> reais        // divisor = horas semanais × 5 (42h = 210)
+weekLimit(regime, 'AAAA-MM-DD') -> horas       // jornada máxima no dia (CLT: 44 → 42 → 40); weekChoices(...) -> opções da tela
 onCallPay(salary, weeklyHours, hours, tables?, how?) -> reais   // sobreaviso: por padrão 1/3 da hora normal por hora à disposição (TABLES.onCall);
                                                                 //   how = {mode: 'third'|'two'|'pct'|'value', value}: 2/3 (prontidão), % da hora normal ou R$ por hora (ON_CALL_MODES)
 onCallLabel(how) -> texto   // 'xx% da hora', '2/3 da hora', 'R$ x por hora' ou '' no padrão (entra no rótulo do resultado)

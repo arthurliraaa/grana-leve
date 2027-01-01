@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {inssEmployee, irrfMonthly, hourlyRate, overtimePay, netSalary, monthBonuses, discountAmount, workdaysInMonth, onCallPay, onCallLabel, thirteenth, vacation, DISCOUNT_TYPES, BONUS_TYPES, TABLES} from '../../js/domain/salary.js';
+import {inssEmployee, irrfMonthly, hourlyRate, overtimePay, netSalary, monthBonuses, discountAmount, workdaysInMonth, onCallPay, onCallLabel, thirteenth, vacation, DISCOUNT_TYPES, BONUS_TYPES, TABLES, weekLimit, weekChoices} from '../../js/domain/salary.js';
 
 test('INSS do empregado: progressivo por faixa e limitado ao teto', () => {
   assert.equal(inssEmployee(1621), 121.58, '7,5% sobre o salário mínimo');
@@ -247,4 +247,21 @@ test('ganho recebido antes sai do líquido do mês (não do fixo) e não passa d
   assert.equal(netSalary({...base, paid: [{type: 'comissao', label: 'Comissão', amount: 50}]}).paidBeforeTotal, 0, 'ganho que não está na calculadora não tira nada');
   assert.equal(netSalary({...base, paid: [{type: 'ajuda', label: 'Ajuda de custo', amount: 100}, {type: 'ajuda', label: 'Ajuda de custo', amount: 100}]}).paidBeforeTotal, 100, 'o mesmo ganho não conta duas vezes');
   assert.deepEqual(monthBonuses({...base, bonuses: [...base.bonuses, {type: 'ajuda', mode: 'fixed', value: 40, separate: true}]}, 3000).map(x => x.amount), [150, 100], 'o que cai separado não entra na lista');
+});
+
+// Decreto 13.219/2026 (salário mínimo de R$ 1.743,00); no MEI, 5% dele de INSS + R$ 1 (comércio) e R$ 5 (serviços).
+test('2027: salário mínimo novo no DAS do MEI e no plano simplificado do autônomo', () => {
+  const das = kind => netSalary({regime: 'mei', gross: 5000, meiKind: kind}).lines.find(l => l.id === 'das').amount;
+  assert.deepEqual([das('commerce'), das('services'), das('both')], [88.15, 92.15, 93.15]);
+  assert.equal(netSalary({regime: 'autonomo', gross: 3000, inssKind: 'simplificado'}).lines.find(l => l.id === 'inss').amount, 191.73, '11% de 1.743,00');
+  assert.ok(TABLES.inss.year <= TABLES.year, 'a tabela do INSS diz de que ano é');
+});
+
+// Emenda Constitucional 141/2026: no máximo 42 h por semana desde 16/12/2026 e 40 h desde 16/12/2027, sem baixar o salário.
+test('jornada máxima da CLT acompanha a data; servidor fica como estava', () => {
+  assert.deepEqual(['2026-12-15', '2026-12-16', '2027-12-15', '2027-12-16'].map(d => weekLimit('clt', d)), [44, 42, 42, 40]);
+  assert.equal(weekLimit('servidor', '2027-01-01'), 44);
+  assert.deepEqual(weekChoices('clt', '2027-01-01'), [42, 40, 36, 30]);
+  assert.deepEqual(weekChoices('clt', '2027-12-16'), [40, 36, 30]);
+  assert.equal(hourlyRate(2100, 42), 10, '42h semanais = 210 horas por mês');
 });
