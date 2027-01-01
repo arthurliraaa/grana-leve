@@ -10,7 +10,8 @@ import {startServer} from './server.js';
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 5510);
 const only = process.argv.slice(2);
-const files = readdirSync(dir).filter(f => f.endsWith('.e2e.js') && (!only.length || only.some(o => f.includes(o)))).sort();
+const wanted = (f, o) => /^\d+$/.test(o) ? f.startsWith(o + '-') : f.includes(o);   // “04” é só o 04, e não o 104
+const files = readdirSync(dir).filter(f => f.endsWith('.e2e.js') && (!only.length || only.some(o => wanted(f, o)))).sort();
 const jobs = Math.max(1, Math.min(files.length, Number(process.env.E2E_JOBS) || Math.min(4, Math.max(1, Math.floor(cpus().length / 4)))));
 const server = await startServer(port);
 const failedFiles = [];

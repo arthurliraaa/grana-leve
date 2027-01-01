@@ -57,11 +57,16 @@ L.run(async ({page}) => {
   L.ok(!/Ligado/.test(await L.text(page, '#connWrap')), 'dá para desligar');
 
   L.section('Ligar o Telegram');
+  // O robô de teste entra trocando js/config.js no caminho. Na versão compactada esse arquivo não existe solto, então esta parte não se aplica.
+  const loose = await page.evaluate(() => performance.getEntriesByType('resource').some(r => /js\/config\.js/.test(r.name)));
+  if (!loose) console.log('  (pulado na versão compactada)');
+  else {
   bot = 'GranaLeveTesteBot';
   await open(); await L.tab(page, 'conexoes'); await L.sleep(500);
   await page.click('[data-conn="telegram"]'); await L.sleep(400);
   L.ok(await page.$eval('#modalRoot a.btn', a => a.href) === 'https://t.me/GranaLeveTesteBot?start=' + '0f'.repeat(16), 'abre a conversa com o código de uso único');
   await L.closeModal(page);
+  }
 
   L.section('Vencimentos na agenda');
   await page.evaluate(() => { const c = URL.createObjectURL; URL.createObjectURL = b => { b.text().then(x => { window.saved = x; }); return c.call(URL, b); }; });
