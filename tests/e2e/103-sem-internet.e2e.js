@@ -1,5 +1,6 @@
 // Conta online sem internet: anota, guarda no aparelho, abre de novo e envia quando a conexão volta. Usa um servidor de mentira.
 import * as L from './lib.js';
+import {TERMS_VERSION as version} from '../../js/domain/terms.js';   // lido aqui, e não na página: a versão publicada não tem os módulos soltos
 import {FAKE_CLIENT} from './supabase-de-mentira.js';
 
 L.run(async ({page}) => {
@@ -7,7 +8,6 @@ L.run(async ({page}) => {
   await page.setRequestInterception(true);
   page.on('request', r => /supabase\.umd\.js/.test(r.url()) ? r.respond({contentType: 'text/javascript', body: FAKE_CLIENT}) : r.continue());
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
-  const version = await page.evaluate(() => import('/js/domain/terms.js').then(m => m.TERMS_VERSION));
   await page.evaluate(v => { localStorage.clear();
     for (const k of ['granaleve_tutorial', 'granaleve_grana', 'granaleve_whatsnew']) localStorage.setItem(k, 'off');
     localStorage.setItem('FAKE_TERMS', JSON.stringify({version: v}));
@@ -52,7 +52,7 @@ L.run(async ({page}) => {
 
   L.section('Sair da conta');
   await net(false); await L.addTx(page, {amount: 8, desc: 'Suco', category: 'lazer'});
-  await page.evaluate(() => import('/js/ui/shell.js').then(m => m.logout())); await L.sleep(600);
+  await page.$eval('#logoutBtn', el => el.click()); await L.sleep(600);
   const disk = await page.evaluate(() => new Promise(ok => { const r = indexedDB.open('granaleve', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').count(); q.onsuccess = () => ok(q.result); }; }));
   L.ok(disk === 0 && /entrar na conta/.test(await bar()), 'a cópia dos dados sai do aparelho');
   await page.evaluate(() => { localStorage.setItem('FAKE_OFF', '0'); localStorage.removeItem('FAKE_OUT'); });

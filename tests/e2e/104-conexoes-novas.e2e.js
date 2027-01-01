@@ -1,5 +1,6 @@
 // Conexões: anotações que chegam pela Siri e pelo Telegram, janelas para ligar cada uma e vencimentos na agenda. Servidor de mentira.
 import * as L from './lib.js';
+import {TERMS_VERSION as version} from '../../js/domain/terms.js';   // lido aqui, e não na página: a versão publicada não tem os módulos soltos
 import {FAKE_CLIENT} from './supabase-de-mentira.js';
 
 const RPC = `window.FAKE_RPC = localStorage.getItem('FAKE_OLD') ? {} : {
@@ -14,7 +15,6 @@ L.run(async ({page}) => {
   page.on('request', r => /supabase\.umd\.js/.test(r.url()) ? r.respond({contentType: 'text/javascript', body: FAKE_CLIENT + RPC})
     : bot && /js\/config\.js/.test(r.url()) ? fetch(r.url()).then(x => x.text()).then(t => r.respond({contentType: 'text/javascript', body: t.replace("TELEGRAM_BOT = ''", "TELEGRAM_BOT = '" + bot + "'")})) : r.continue());
   await page.goto(L.BASE, {waitUntil: 'domcontentloaded'});
-  const version = await page.evaluate(() => import('/js/domain/terms.js').then(m => m.TERMS_VERSION));
   await page.evaluate(v => { localStorage.clear();
     for (const k of ['granaleve_tutorial', 'granaleve_grana', 'granaleve_whatsnew']) localStorage.setItem(k, 'off');
     localStorage.setItem('FAKE_TERMS', JSON.stringify({version: v})); localStorage.setItem('FAKE_OLD', '1');
